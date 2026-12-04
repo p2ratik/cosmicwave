@@ -294,6 +294,7 @@ The plugin options are in [Configure by hand](#configure-by-hand). Environment k
 | `COSMICWAVE_RELAY` | `off` stops the mesh window from sending reply pointers to this session. The note on the next prompt stays. |
 | `COSMICWAVE_LOG_FILE` | A file for the plugin's own log. |
 | `COSMICWAVE_HEARTBEAT_SECONDS` | The presence heartbeat, default 20, at least 5. |
+| `COSMICWAVE_ORG` | Leave it unset for a mesh with its own hub. Set, it signs the agent in to that organization: the value is the subject prefix (it wins over the `prefix` option and `agent.json`), the connect carries the token `org:<value>`, and replies come back on `_INBOX.<value>.<agent id>`. It must be a valid prefix. |
 
 Files in `~/.cosmicwave/`:
 

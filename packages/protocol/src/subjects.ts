@@ -84,5 +84,10 @@ export const consumerNames = {
   ingest: 'hub-ingest',
 };
 
-/** Per-participant inbox prefix, so a client can only see its own RPC replies. */
-export const inboxPrefix = (participantId: string): string => `_INBOX_${participantId}`;
+/**
+ * Per-participant inbox prefix, so a client can only see its own RPC replies. Signed in to an
+ * organization, the address carries it too (`_INBOX.{org}.{id}`): the same agent id in two
+ * organizations has two addresses.
+ */
+export const inboxPrefix = (participantId: string, org?: string): string =>
+  org ? `_INBOX.${org}.${participantId}` : `_INBOX_${participantId}`;
