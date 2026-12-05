@@ -45805,7 +45805,7 @@ var consumerNames = {
   /** The hub's reader of the ingest stream. */
   ingest: "hub-ingest"
 };
-var inboxPrefix = (participantId) => `_INBOX_${participantId}`;
+var inboxPrefix = (participantId, org) => org ? `_INBOX.${org}.${participantId}` : `_INBOX_${participantId}`;
 
 // ../../packages/protocol/src/enrollment.ts
 var PublicNkey = external_exports.string().regex(/^U[A-Z2-7]{55}$/, "a NATS user public key (U\u2026)");

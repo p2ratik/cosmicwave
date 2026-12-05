@@ -45397,7 +45397,7 @@ function subjects(prefix) {
     ackAll: (agentId) => `${prefix}.ack.${agentId}.>`
   };
 }
-var inboxPrefix = (participantId) => `_INBOX_${participantId}`;
+var inboxPrefix = (participantId, org) => org ? `_INBOX.${org}.${participantId}` : `_INBOX_${participantId}`;
 
 // ../../packages/protocol/src/enrollment.ts
 var PublicNkey = external_exports.string().regex(/^U[A-Z2-7]{55}$/, "a NATS user public key (U\u2026)");
@@ -48301,12 +48301,13 @@ function resolveConfig(env = process.env, file2 = defaultConfigFile(), home = ho
   const pick2 = (key, fallback) => usable(env[key]) ?? usable(fallback);
   const agentId = resolveAgentId(options, saved) ?? void 0;
   const urls = pick2("COSMICWAVE_NATS_URL", fromFile.natsUrl);
-  const { prefix, warnings } = resolvePrefix(env, fromFile);
+  const org = usable(env.COSMICWAVE_ORG);
+  const { prefix, warnings } = resolvePrefix(env, fromFile, org);
   const picked = pick2("COSMICWAVE_NKEY_SEED", fromFile.nkeySeed);
   const seed = picked && mapLegacyPath(picked, home);
   const heartbeat = Number(usable(env.COSMICWAVE_HEARTBEAT_SECONDS) ?? 20);
   const logFile = usable(env.COSMICWAVE_LOG_FILE);
-  const problems = configProblems(agentId, urls, prefix, heartbeat);
+  const problems = configProblems(agentId, urls, prefix, heartbeat, org);
   if (problems.length > 0 || !agentId || !urls) {
     return { ok: false, problems, unenrolled: !agentId && !urls, ...logFile ? { logFile } : {} };
   }
@@ -48317,24 +48318,31 @@ function resolveConfig(env = process.env, file2 = defaultConfigFile(), home = ho
       agentId,
       servers: urls.split(",").map((s) => s.trim()).filter(Boolean),
       prefix,
+      ...org ? { org } : {},
       heartbeatSeconds: heartbeat,
       ...seed ? { nkeySeed: seed } : {},
       ...logFile ? { logFile } : {}
     }
   };
 }
-function resolvePrefix(env, fromFile) {
+function resolvePrefix(env, fromFile, org) {
   const option = usable(env.COSMICWAVE_PREFIX);
   const saved = usable(fromFile.prefix);
+  if (org) {
+    const set2 = saved ?? option;
+    const ignored = set2 && set2 !== org ? [`ignoring the prefix "${set2}": COSMICWAVE_ORG sets "${org}"`] : [];
+    return { prefix: org, warnings: ignored };
+  }
   const warnings = saved && option && saved !== option ? [`ignoring the prefix option "${option}": ~/.cosmicwave/agent.json sets "${saved}"`] : [];
   return { prefix: saved ?? option ?? "mesh", warnings };
 }
-function configProblems(agentId, urls, prefix, heartbeat) {
+function configProblems(agentId, urls, prefix, heartbeat, org) {
   const problems = [];
   if (!agentId) problems.push("agent_id is not set");
   else if (!isValidParticipantId(agentId)) problems.push(`agent_id "${agentId}" is not a valid id`);
   if (!urls) problems.push("nats_url is not set");
-  if (!PREFIX_PATTERN.test(prefix)) problems.push(`prefix "${prefix}" is not valid`);
+  if (!PREFIX_PATTERN.test(prefix))
+    problems.push(org ? `COSMICWAVE_ORG "${org}" is not valid` : `prefix "${prefix}" is not valid`);
   if (!Number.isFinite(heartbeat) || heartbeat < 5)
     problems.push("COSMICWAVE_HEARTBEAT_SECONDS must be >= 5");
   return problems;
@@ -52643,11 +52651,17 @@ var HubClient = class {
     });
   }
   connect() {
+    const { agentId, nkeySeed, org } = this.config;
+    const credentials = {
+      ...nkeySeed ? { nkeySeed } : {},
+      // The token names the organization the agent signs in to.
+      ...org ? { token: `org:${org}` } : {}
+    };
     connectBus({
       servers: this.config.servers,
-      name: `cosmicwave-plugin:${this.config.agentId}`,
-      inboxPrefix: inboxPrefix(this.config.agentId),
-      ...this.config.nkeySeed ? { credentials: { nkeySeed: this.config.nkeySeed } } : {},
+      name: `cosmicwave-plugin:${agentId}`,
+      inboxPrefix: inboxPrefix(agentId, org),
+      ...nkeySeed || org ? { credentials } : {},
       logger: this.#logger,
       onStatus: (type) => this.onStatus?.(type)
     }).then((nc) => {

@@ -55,11 +55,17 @@ export class HubClient {
   }
 
   connect(): void {
+    const { agentId, nkeySeed, org } = this.config;
+    const credentials = {
+      ...(nkeySeed ? { nkeySeed } : {}),
+      // The token names the organization the agent signs in to.
+      ...(org ? { token: `org:${org}` } : {}),
+    };
     connectBus({
       servers: this.config.servers,
-      name: `cosmicwave-plugin:${this.config.agentId}`,
-      inboxPrefix: inboxPrefix(this.config.agentId),
-      ...(this.config.nkeySeed ? { credentials: { nkeySeed: this.config.nkeySeed } } : {}),
+      name: `cosmicwave-plugin:${agentId}`,
+      inboxPrefix: inboxPrefix(agentId, org),
+      ...(nkeySeed || org ? { credentials } : {}),
       logger: this.#logger,
       onStatus: (type) => this.onStatus?.(type),
     })

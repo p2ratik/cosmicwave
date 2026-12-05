@@ -12,6 +12,8 @@ export interface PluginConfig {
   /** Seed literal or path; absent for development servers without auth. */
   nkeySeed?: string;
   prefix: string;
+  /** The organization the agent signs in to (`COSMICWAVE_ORG`); when set, it is the prefix too. */
+  org?: string;
   heartbeatSeconds: number;
   logFile?: string;
 }
@@ -53,13 +55,14 @@ export function resolveConfig(
   const pick = (key: string, fallback: string | undefined) => usable(env[key]) ?? usable(fallback);
   const agentId = resolveAgentId(options, saved) ?? undefined;
   const urls = pick('COSMICWAVE_NATS_URL', fromFile.natsUrl);
-  const { prefix, warnings } = resolvePrefix(env, fromFile);
+  const org = usable(env.COSMICWAVE_ORG);
+  const { prefix, warnings } = resolvePrefix(env, fromFile, org);
   const picked = pick('COSMICWAVE_NKEY_SEED', fromFile.nkeySeed);
   const seed = picked && mapLegacyPath(picked, home);
   const heartbeat = Number(usable(env.COSMICWAVE_HEARTBEAT_SECONDS) ?? 20);
   const logFile = usable(env.COSMICWAVE_LOG_FILE);
 
-  const problems = configProblems(agentId, urls, prefix, heartbeat);
+  const problems = configProblems(agentId, urls, prefix, heartbeat, org);
   if (problems.length > 0 || !agentId || !urls) {
     return { ok: false, problems, unenrolled: !agentId && !urls, ...(logFile ? { logFile } : {}) };
   }
@@ -74,6 +77,7 @@ export function resolveConfig(
         .map((s) => s.trim())
         .filter(Boolean),
       prefix,
+      ...(org ? { org } : {}),
       heartbeatSeconds: heartbeat,
       ...(seed ? { nkeySeed: seed } : {}),
       ...(logFile ? { logFile } : {}),
@@ -85,14 +89,21 @@ export function resolveConfig(
  * agent.json's prefix wins: it comes from the hub (the invite, or the mesh
  * config for `agent-setup --write`), while the option may hold a value
  * Claude Code stored without the user choosing it. Pass `{}` when the file
- * does not apply.
+ * does not apply. An organization (`COSMICWAVE_ORG`) wins over both.
  */
 export function resolvePrefix(
   env: Env,
   fromFile: FileConfig,
+  org?: string,
 ): { prefix: string; warnings: string[] } {
   const option = usable(env.COSMICWAVE_PREFIX);
   const saved = usable(fromFile.prefix);
+  if (org) {
+    const set = saved ?? option;
+    const ignored =
+      set && set !== org ? [`ignoring the prefix "${set}": COSMICWAVE_ORG sets "${org}"`] : [];
+    return { prefix: org, warnings: ignored };
+  }
   const warnings =
     saved && option && saved !== option
       ? [`ignoring the prefix option "${option}": ~/.cosmicwave/agent.json sets "${saved}"`]
@@ -105,12 +116,15 @@ function configProblems(
   urls: string | undefined,
   prefix: string,
   heartbeat: number,
+  org: string | undefined,
 ): string[] {
   const problems: string[] = [];
   if (!agentId) problems.push('agent_id is not set');
   else if (!isValidParticipantId(agentId)) problems.push(`agent_id "${agentId}" is not a valid id`);
   if (!urls) problems.push('nats_url is not set');
-  if (!PREFIX_PATTERN.test(prefix)) problems.push(`prefix "${prefix}" is not valid`);
+  // With an organization, the prefix is its value, so the problem names the setting it came from.
+  if (!PREFIX_PATTERN.test(prefix))
+    problems.push(org ? `COSMICWAVE_ORG "${org}" is not valid` : `prefix "${prefix}" is not valid`);
   if (!Number.isFinite(heartbeat) || heartbeat < 5)
     problems.push('COSMICWAVE_HEARTBEAT_SECONDS must be >= 5');
   return problems;

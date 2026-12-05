@@ -1,7 +1,12 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { connectBus, type NatsConnection } from '@cosmicwave/bus';
 import { createLogger } from '@cosmicwave/common';
 import { describe, expect, it, vi } from 'vitest';
+import { resolveConfig } from './config';
 import { HubClient } from './hub';
+
+const missingFile = join(tmpdir(), 'cosmicwave-does-not-exist.json');
 
 vi.mock('@cosmicwave/bus', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@cosmicwave/bus')>()),
@@ -106,5 +111,65 @@ describe('HubClient', () => {
     await expect(bye()).rejects.toThrow('Unknown or closed session');
     expect(envelopes.map((e) => e.session)).toEqual(['s-aaaaaaaaaaaa', 's-aaaaaaaaaaaa']);
     expect(lost).not.toHaveBeenCalled();
+  });
+});
+
+describe('HubClient.connect, from the settings', () => {
+  const enrolled = {
+    COSMICWAVE_AGENT_ID: 'alice-agent',
+    COSMICWAVE_NATS_URL: 'tls://hub:4222',
+    COSMICWAVE_NKEY_SEED: '/keys/alice.nk',
+  };
+
+  /** The options the plugin connects with, and the subject of its first call. */
+  async function connectWith(env: { COSMICWAVE_ORG?: string }) {
+    const subjects: string[] = [];
+    const nc = {
+      getServer: () => 'tls://hub:4222',
+      request: async (subject: string) => {
+        subjects.push(subject);
+        return { json: () => ok() };
+      },
+    } as unknown as NatsConnection;
+    vi.mocked(connectBus).mockClear().mockResolvedValue(nc);
+    const resolved = resolveConfig({ ...enrolled, ...env }, missingFile);
+    if (!resolved.ok) throw new Error(resolved.problems.join('; '));
+    const logger = createLogger('test', { level: 'silent', destination: 'stderr' });
+    const hub = new HubClient(resolved.config, logger);
+    hub.connect();
+    await hub.whenConnected();
+    hub.sessionId = 's-aaaaaaaaaaaa';
+    await hub.call('session.bye', {});
+    expect(connectBus).toHaveBeenCalledOnce();
+    const call = vi.mocked(connectBus).mock.calls[0]?.[0];
+    if (!call) throw new Error('the plugin never connected');
+    const { logger: _logger, onStatus: _onStatus, ...options } = call;
+    return { options, subject: subjects[0] };
+  }
+
+  it('connects as it always has when COSMICWAVE_ORG is unset or empty', async () => {
+    for (const env of [{}, { COSMICWAVE_ORG: '' }]) {
+      expect(await connectWith(env)).toEqual({
+        options: {
+          servers: ['tls://hub:4222'],
+          name: 'cosmicwave-plugin:alice-agent',
+          inboxPrefix: '_INBOX_alice-agent',
+          credentials: { nkeySeed: '/keys/alice.nk' },
+        },
+        subject: 'mesh.rpc.alice-agent.session.bye',
+      });
+    }
+  });
+
+  it('with COSMICWAVE_ORG, changes the prefix, the token and the reply address together', async () => {
+    expect(await connectWith({ COSMICWAVE_ORG: 'acme' })).toEqual({
+      options: {
+        servers: ['tls://hub:4222'],
+        name: 'cosmicwave-plugin:alice-agent',
+        inboxPrefix: '_INBOX.acme.alice-agent',
+        credentials: { nkeySeed: '/keys/alice.nk', token: 'org:acme' },
+      },
+      subject: 'acme.rpc.alice-agent.session.bye',
+    });
   });
 });
