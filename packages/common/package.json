@@ -3,6 +3,7 @@
   "version": "0.8.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./mesh-home": "./src/mesh-home.ts",
