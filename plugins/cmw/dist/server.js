@@ -48442,7 +48442,7 @@ function sanitizeMeta(raw) {
   return meta3;
 }
 function oneLine(text3) {
-  return text3.replace(/[\s\u0085]+/g, " ").replace(new RegExp("\\p{Cc}", "gu"), "").trim().slice(0, 300);
+  return text3.replace(new RegExp("(?![\\s\\u0085])\\p{Cc}", "gu"), "").replace(/[\s\u0085]+/g, " ").trim().slice(0, 300);
 }
 
 // src/pull/watcher.ts

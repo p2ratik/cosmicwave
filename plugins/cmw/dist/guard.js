@@ -895,6 +895,7 @@ function guardEvent(input2, d) {
 }
 
 // src/guard/io.ts
+var UNMARKED_STDIN_MS = 1e3;
 function readAll(stream, capMs) {
   return new Promise((resolve4, reject) => {
     const chunks = [];
@@ -1037,7 +1038,6 @@ function writeGuardStamp(dir, now, version) {
 }
 
 // src/guard.ts
-var UNMARKED_STDIN_MS = 1e3;
 var FAILED = "mesh window: the guard failed on this call, so it is refused";
 var input = null;
 function parse(text) {

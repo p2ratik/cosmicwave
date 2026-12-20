@@ -3,7 +3,7 @@ import { VERSION } from '@cosmicwave/common/version';
 import { MESH_WINDOW_ENV, readMarker } from '@cosmicwave/common/window';
 import { decide } from './guard/decide';
 import { guardEvent } from './guard/event';
-import { hookOutput, readAll } from './guard/io';
+import { hookOutput, readAll, UNMARKED_STDIN_MS } from './guard/io';
 import { forwardReader } from './guard/send';
 import { pullStateDirs } from './pull/state';
 import { leaveEvent } from './telemetry/events-file';
@@ -19,7 +19,6 @@ import { writeGuardStamp } from './window/guard-stamp';
  * is out; writing it never throws and never changes the decision.
  */
 
-const UNMARKED_STDIN_MS = 1000;
 const FAILED = 'mesh window: the guard failed on this call, so it is refused';
 
 /** The parsed call, kept for the failure's event; null until it is read. */

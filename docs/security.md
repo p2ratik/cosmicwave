@@ -152,7 +152,9 @@ What carries the label:
   (`You are … on the mesh …`), the `join` and `connect` results and the `join` command's
   terminal output. A line break in one could add a line to the instructions; an escape sequence
   could rewrite the terminal. **Mitigation:** each goes through `oneLine` first, in the plugin,
-  whatever hub sent it. **Residual risk:** a name can still hold any printable text, quotes
+  whatever hub sent it. The team policy, from the same admin, still reaches the instructions
+  whole, over several lines, so the gain there is the length cap and one shape for these names;
+  the terminal gains the most. **Residual risk:** a name can still hold any printable text, quotes
   included. It is the admin's own configuration, so it is shown as the team's words, not
   labelled external.
 - **Mitigations (Discord):** external notices are posted under `🌐 external content` inside a code
@@ -674,6 +676,9 @@ command off the guard's list.
     two searches now, the first runtime word and then the dump anywhere after it: linear in the
     command's length, and refusing exactly what the single pattern refused (a test compares the two
     on 20,000 generated commands).
+    **Residual risk:** the stored-credential check (`gh … auth …`, `git … credential … fill|get`)
+    still backtracks on one long piece with no separator in it, about eight times slower for each
+    doubling: 20 KB took 46 s. It fails closed the same way.
   - **Risky commands ask** (`command.risky`): any `git push` but the listed own-branch form (auto
     mode allows a push to any branch, the default branch included, and blocks only force pushes),
     `git merge`, `gh pr merge`, `git rebase` other than onto the integration branch,

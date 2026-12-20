@@ -17,10 +17,10 @@ const BEFORE = new RegExp(
 );
 
 describe('dumpsAnywhere on a long command', () => {
-  // About 400 KB each, with a runtime word and a near miss every few characters. Measured on the
-  // old pattern: doubling the length quadrupled the time, 1.8 s at 152 KB, so this size takes it
-  // tens of seconds; split, it takes a few milliseconds. The bound is two orders of magnitude
-  // above that, so only the old growth can cross it, not a busy machine.
+  // About 400 KB each, with a runtime word and a near miss every few characters. Measured: the old
+  // pattern took 13.8 s and 19.4 s on these (it quadrupled with each doubling); the split check
+  // takes 1-2 ms, the whole guard check about 30 ms. The 1 s bound is hundreds of times the
+  // split check's time, so only the old growth can cross it, not a busy machine.
   const cases = {
     node: 'node process.env.X '.repeat(21_000),
     python: 'py os.environ.x '.repeat(25_000),
@@ -29,10 +29,11 @@ describe('dumpsAnywhere on a long command', () => {
   for (const [name, command] of Object.entries(cases)) {
     it(`checks a ${name} command of ${command.length} characters in bounded time`, () => {
       const started = performance.now();
-      const result = secretUse(command);
+      const dumps = dumpsAnywhere(command);
       const elapsed = performance.now() - started;
-      expect(result).toBeNull();
+      expect(dumps).toBe(false);
       expect(elapsed).toBeLessThan(1_000);
+      expect(secretUse(command)).toBeNull();
     });
   }
 });
@@ -69,9 +70,10 @@ describe('dumpsAnywhere refuses what the single pattern refused', () => {
       'OS.ENVIRON',
     ],
   ];
+  // Park-Miller: the products stay below 2^53, so every bit of the seed is exact.
   let seed = 7;
   const next = () => {
-    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+    seed = (seed * 48_271) % 2_147_483_647;
     return seed;
   };
   const commands = Array.from({ length: 20_000 }, () =>

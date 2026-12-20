@@ -152,13 +152,13 @@ export function sanitizeMeta(
   return meta;
 }
 
-/** Text from elsewhere as one plain line of at most 300 characters: line breaks and other spaces
- * fold into one space (`\s` misses U+0085, NEL, which some readers break lines on), and the
- * other control characters, such as a terminal's escape, go. */
+/** Text from elsewhere as one plain line of at most 300 characters: control characters that are
+ * not spaces, such as a terminal's escape, go; then line breaks and other spaces fold into one
+ * space (`\s` misses U+0085, NEL, which some readers break lines on). */
 export function oneLine(text: string): string {
   return text
+    .replace(/(?![\s\u0085])\p{Cc}/gu, '')
     .replace(/[\s\u0085]+/g, ' ')
-    .replace(/\p{Cc}/gu, '')
     .trim()
     .slice(0, 300);
 }

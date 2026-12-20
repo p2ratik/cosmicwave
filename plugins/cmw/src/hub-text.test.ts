@@ -17,6 +17,8 @@ describe('oneLine', () => {
   it('drops control characters and folds line breaks and other spaces into one space', () => {
     expect(oneLine(HOSTILE_NAME)).toBe(SHOWN_NAME);
     expect(oneLine(' a\r\n\tb\x1b[31mc\x00\x7fd\u0085e\u2029f ')).toBe('a b[31mcd e f');
+    // A control between two spaces leaves one space, not two.
+    expect(oneLine('a \x1b b \x00\n c')).toBe('a b c');
   });
 
   it('caps the line at 300 characters, counted after cleaning', () => {

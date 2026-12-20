@@ -1,6 +1,6 @@
 import { PassThrough, Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { hookOutput, readAll } from './io';
+import { hookOutput, readAll, UNMARKED_STDIN_MS } from './io';
 
 describe('readAll', () => {
   it('reads a 5 MB tool call whole', async () => {
@@ -20,6 +20,12 @@ describe('readAll', () => {
     const stream = new PassThrough();
     stream.write('{"a":');
     expect(await readAll(stream, 50)).toBe('{"a":');
+  });
+
+  // Outside the mesh window the guard waits at most this long for its input; guard.entry.test.ts
+  // checks it gives up on its own, so this pins how soon.
+  it('caps the wait outside the mesh window at a second', () => {
+    expect(UNMARKED_STDIN_MS).toBe(1_000);
   });
 
   it('rejects when the stream fails', async () => {
