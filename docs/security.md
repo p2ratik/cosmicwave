@@ -156,7 +156,10 @@ What carries the label:
   whole, over several lines, so the gain there is the length cap and one shape for these names;
   the terminal gains the most. **Residual risk:** a name can still hold any printable text, quotes
   included. It is the admin's own configuration, so it is shown as the team's words, not
-  labelled external.
+  labelled external. Other text from the hub still reaches the model uncleaned: teammates' status
+  notes, display names in peer and thread lines, the git policy fields, and format characters
+  such as bidirectional marks (kept on purpose: the same class holds the zero-width joiners that
+  Indic and Persian names need).
 - **Mitigations (Discord):** external notices are posted under `🌐 external content` inside a code
   block, with a zero-width space after every backtick so the text cannot close the fence. Its
   markdown (headings, masked links) therefore shows as plain text. Every notice is cut at 1,800
