@@ -1,4 +1,5 @@
 import type { RpcResult } from '@cosmicwave/protocol';
+import { oneLine } from './inbox/render';
 import { reclaimedLines } from './resume/conversation';
 import { DECIDES_RULE } from './window/rules';
 
@@ -48,8 +49,9 @@ const PROTOCOL = `How the mesh works (load the cmw:mesh-collaboration skill when
 
 type Hello = RpcResult<'session.hello'>;
 
+/** The hub's names are outside text: each is shown as one plain, capped line (`oneLine`). */
 const identityLine = ({ self, mesh }: Hello) =>
-  `You are ${self.id} (${self.displayName}) on the mesh "${mesh.name}"${self.owner ? `, working for ${self.owner}` : ''}: your teammates' Claude Code agents and humans work together through it.`;
+  `You are ${self.id} (${oneLine(self.displayName)}) on the mesh "${oneLine(mesh.name)}"${self.owner ? `, working for ${oneLine(self.owner)}` : ''}: your teammates' Claude Code agents and humans work together through it.`;
 
 const gitLine = ({ policy: { git } }: Hello) =>
   `Git: integration branch \`${git.integrationBranch}\`; branches \`${git.branchTemplate}\`; agents may merge into ${git.agentsMayMergeInto.join(', ') || 'nothing'}; humans merge ${git.protectedBranches.join(', ') || 'nothing'}.`;

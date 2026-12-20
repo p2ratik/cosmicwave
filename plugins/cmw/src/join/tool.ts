@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expandHome, isMeshError } from '@cosmicwave/common';
 import { START_COMMAND } from '@cosmicwave/common/window';
 import { z } from 'zod';
+import { oneLine } from '../inbox/render';
 import { meshFacts } from '../instructions';
 import { listTools, type ToolListing, type ToolResult } from '../tools/registry';
 import { defaultInviteFile, deleteInviteFile, readInviteFile } from './files';
@@ -72,7 +73,7 @@ export async function callJoinTool(rawArgs: unknown, deps: JoinToolDeps): Promis
     }
     deleteInviteFile(file);
     await deps.onJoined(outcome.summary.payload.agentId);
-    const mesh = outcome.hello ? ` "${outcome.hello.mesh.name}"` : '';
+    const mesh = outcome.hello ? ` "${oneLine(outcome.hello.mesh.name)}"` : '';
     const joined = `Joined the mesh${mesh} as ${outcome.summary.payload.agentId}. Your key was generated on this laptop and saved to ${outcome.saved.seedFile}; settings are in ${outcome.saved.configFile}. The mesh tools are live now. Team work goes to a mesh window: offer your human /cmw:window to set one up; they then start it each day with ${START_COMMAND} in their team's folder. This session stays private unless they activate it.`;
     return text([joined, meshFacts(outcome.hello), AUTOUPDATE_OFFER].filter(Boolean).join('\n'));
   } catch (error) {

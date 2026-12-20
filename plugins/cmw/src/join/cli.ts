@@ -3,6 +3,7 @@ import type { Interface } from 'node:readline/promises';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { expandHome, isMeshError } from '@cosmicwave/common';
+import { oneLine } from '../inbox/render';
 import { deleteInviteFile, readInviteFile } from './files';
 import { type JoinOutcome, runJoin } from './flow';
 import { confirmationText } from './invite';
@@ -37,10 +38,11 @@ function parseJoinArgs(argv: string[]): JoinArgs | string {
   }
 }
 
-function joinedText(done: Extract<JoinOutcome, { kind: 'joined' }>): string {
+/** What the command prints once joined; the hub's mesh name is shown as one plain line. */
+export function joinedText(done: Extract<JoinOutcome, { kind: 'joined' }>): string {
   const { agentId, natsUrl } = done.summary.payload;
   return [
-    `Joined${done.hello ? ` "${done.hello.mesh.name}"` : ' the mesh'} as ${agentId}.`,
+    `Joined${done.hello ? ` "${oneLine(done.hello.mesh.name)}"` : ' the mesh'} as ${agentId}.`,
     `  key       ${done.saved.seedFile} (generated here, private)`,
     `  settings  ${done.saved.configFile}`,
     '',
