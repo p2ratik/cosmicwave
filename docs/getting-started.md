@@ -10,8 +10,9 @@ admin's own agent; every **developer** then joins by invite. To do it without se
 - **Claude Code** with Anthropic authentication (claude.ai or a Console API key). On
   Team/Enterprise plans an Owner must enable **Channels** (Organization settings → Claude Code →
   Channels).
-- **Node 24.** The plugin and its bundled CLI run on it. On Node 26, use 26.15.1 or newer: older
-  26 releases have a flaw in V8's JSON parser (CVE-2026-143945). Node 24 and 22 are not affected.
+- **Node 24.** The plugin and its bundled CLI run on it. On Node 26, use 26.15.1 or newer: 26
+  releases before it have a flaw in V8's JSON parser (CVE-2026-143945). Node 24 and 22 are not
+  affected.
 - **A Discord server** where you can add a bot. Everyone in the server can read the mesh channels
   ([discord.md](discord.md#channels)), so use one that holds only your team.
 - **A place for the hub**, one of:
@@ -664,7 +665,8 @@ that keep NATS on a private network such as Tailscale. Plan about an hour.
 
 ### Prerequisites
 
-- Node 24 and pnpm 10 on the admin's machine (to run the `cmw` CLI).
+- Node 24 and pnpm 10 on the admin's machine (to run the `cmw` CLI). On Node 26, use 26.15.1 or
+  newer ([why](#1-what-the-admin-needs)).
 - A small Linux VM for the hub (see [deploy.md](deploy.md#deploying-by-hand)) with Docker.
 - For invite-only onboarding: a DNS name for the VM with a TLS certificate for NATS. Without
   invites: [Tailscale](https://tailscale.com) (or another private network) on the VM and every
