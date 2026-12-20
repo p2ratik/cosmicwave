@@ -120,11 +120,14 @@ describe('rule actions mask what they build', () => {
     };
     // 64 characters, 100 KB and 1 MB.
     const [short, long, huge] = [8, 12_500, 125_000].map((n) => redacted('token=x '.repeat(n)));
-    vi.restoreAllMocks();
+    redaction.mockRestore();
     // Counted, not timed: a time measures the laptop's load as much as the code. Masked whole, the
-    // 1 MB subject and title took 210–290 ms each. A short text must differ from 100 KB, or the
-    // spy no longer sees the subject and the title and the second check passes on nothing.
+    // 1 MB subject and title took 210–290 ms each. The spy must see the subject and the title
+    // themselves: of a long text each is handed over as the head it keeps (a few KB), larger than
+    // any other call. Without that the last check passes on nothing, since the other calls (the
+    // task's message and description) still differ between the short and the long text.
     expect(short).not.toEqual(long);
+    expect(long.filter((length) => length > 1_000)).toHaveLength(2);
     expect(huge).toEqual(long);
     const masked = /^token=\[REDACTED\] token=\[REDACTED\]/;
     const notified = (await s.drain()).get('bob-agent') ?? [];
