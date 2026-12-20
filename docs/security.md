@@ -144,6 +144,17 @@ What carries the label:
   - `<channel` and `</channel` (any case, with spaces) are escaped as `&lt;channel` in push
     content. Meta values cannot hold `"`, `<` or `>`.
   - Task titles are kept on one line and tagged when external; descriptions are quoted.
+  - Thread subjects, task titles and the hub's names are put on one line by `oneLine`: line
+    breaks fold into a space, other control characters (C0, DEL and C1, such as a terminal's
+    escape) are dropped, and the line is cut at 300 characters.
+- **Threat: the hub's names forging a line (2026-12-20).** The mesh name, the agent's display name
+  and its owner come from the hub's hello. They went as they were into the session's instructions
+  (`You are … on the mesh …`), the `join` and `connect` results and the `join` command's
+  terminal output. A line break in one could add a line to the instructions; an escape sequence
+  could rewrite the terminal. **Mitigation:** each goes through `oneLine` first, in the plugin,
+  whatever hub sent it. **Residual risk:** a name can still hold any printable text, quotes
+  included. It is the admin's own configuration, so it is shown as the team's words, not
+  labelled external.
 - **Mitigations (Discord):** external notices are posted under `🌐 external content` inside a code
   block, with a zero-width space after every backtick so the text cannot close the fence. Its
   markdown (headings, masked links) therefore shows as plain text. Every notice is cut at 1,800
@@ -655,6 +666,14 @@ command off the guard's list.
       where NAME contains `TOKEN`, `SECRET`, `PASSW`, `API_KEY`/`APIKEY`, `PRIVATE_KEY`, `SEED`,
       `CREDENTIAL` or `AUTH` (any case), and `COSMICWAVE_MESH_WINDOW` itself. The window's
       environment holds its marker token, and may hold teammates' tokens.
+  - **Threat: a long command stalling the guard (2026-12-20).** The check for `node` or `python`
+    printing the whole environment was one pattern with `[\s\S]*` between the runtime and the
+    dump. On a long command with many runtime words its work grew with the square of the length:
+    19 s for 400 KB. A guard still running at its 60 s hook timeout refuses the call
+    (`onFailure: "block"`), so nothing got through, but the window stalled. **Mitigation:** it is
+    two searches now, the first runtime word and then the dump anywhere after it: linear in the
+    command's length, and refusing exactly what the single pattern refused (a test compares the two
+    on 20,000 generated commands).
   - **Risky commands ask** (`command.risky`): any `git push` but the listed own-branch form (auto
     mode allows a push to any branch, the default branch included, and blocks only force pushes),
     `git merge`, `gh pr merge`, `git rebase` other than onto the integration branch,
