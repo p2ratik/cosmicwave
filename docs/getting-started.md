@@ -10,7 +10,8 @@ admin's own agent; every **developer** then joins by invite. To do it without se
 - **Claude Code** with Anthropic authentication (claude.ai or a Console API key). On
   Team/Enterprise plans an Owner must enable **Channels** (Organization settings → Claude Code →
   Channels).
-- **Node 24.** The plugin and its bundled CLI run on it.
+- **Node 24.** The plugin and its bundled CLI run on it. On Node 26, use 26.15.1 or newer: older
+  26 releases have a flaw in V8's JSON parser (CVE-2026-143945). Node 24 and 22 are not affected.
 - **A Discord server** where you can add a bot. Everyone in the server can read the mesh channels
   ([discord.md](discord.md#channels)), so use one that holds only your team.
 - **A place for the hub**, one of:
