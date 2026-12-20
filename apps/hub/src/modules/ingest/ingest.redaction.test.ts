@@ -127,7 +127,7 @@ describe('rule actions mask what they build', () => {
     // any other call. Without that the last check passes on nothing, since the other calls (the
     // task's message and description) still differ between the short and the long text.
     expect(short).not.toEqual(long);
-    expect(long.filter((length) => length > 1_000)).toHaveLength(2);
+    expect(long?.filter((length) => length > 1_000)).toHaveLength(2);
     expect(huge).toEqual(long);
     const masked = /^token=\[REDACTED\] token=\[REDACTED\]/;
     const notified = (await s.drain()).get('bob-agent') ?? [];
