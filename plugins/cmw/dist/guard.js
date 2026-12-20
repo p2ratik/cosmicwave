@@ -502,13 +502,32 @@ var CONTINUATION = /\\\r?\n/g;
 var unfold = (command) => command.replace(CONTINUATION, " ");
 var SEPARATORS = /&&|\|\||\$\(|[;&|\n\r()`{}"'<>]/;
 var segments = (command) => unfold(command).split(SEPARATORS).map((s) => s.trim().replace(/\s+/g, " ")).filter(Boolean);
-var CREDENTIAL = new RegExp(
-  [
-    String.raw`${AT}gh(?:\.exe)?\s(?:.*\s)?auth\s(?:.*\s)?(?:token|status\s(?:.*\s)?(?:--show-token|-t))${END}`,
-    String.raw`${AT}git(?:\.exe)?(?:\s(?:.*\s)?|-)credential(?:-[\w.-]+)?(?:\.exe)?\s(?:.*\s)?(?:fill|get)${END}`
-  ].join("|"),
-  "i"
-);
+var word = (pattern) => new RegExp(String.raw`(?<=\s)${pattern}`, "gi");
+var GH = new RegExp(String.raw`${AT}gh(?:\.exe)?\s`, "gi");
+var AUTH = word(String.raw`auth\s`);
+var TOKEN = word(`token${END}`);
+var STATUS = word(String.raw`status\s`);
+var SHOW_TOKEN = word(`(?:--show-token|-t)${END}`);
+var GIT = new RegExp(String.raw`${AT}git(?:\.exe)?\s`, "gi");
+var HELPER = String.raw`credential(?:-[\w.-]+)?(?:\.exe)?\s`;
+var GIT_DASH_HELPER = new RegExp(String.raw`(?<=${AT}git(?:\.exe)?-)${HELPER}`, "gi");
+var HELPER_WORD = word(HELPER);
+var FILL = word(`(?:fill|get)${END}`);
+function after(step, text, from) {
+  if (from < 0) return -1;
+  step.lastIndex = from;
+  const found = step.exec(text);
+  return found === null ? -1 : found.index + found[0].length;
+}
+function printsCredential(piece) {
+  const auth = after(AUTH, piece, after(GH, piece, 0));
+  if (after(TOKEN, piece, auth) >= 0) return true;
+  if (after(SHOW_TOKEN, piece, after(STATUS, piece, auth)) >= 0) return true;
+  const spaced = after(HELPER_WORD, piece, after(GIT, piece, 0));
+  const dashed = after(GIT_DASH_HELPER, piece, 0);
+  const helper = spaced < 0 || dashed < 0 ? Math.max(spaced, dashed) : Math.min(spaced, dashed);
+  return after(FILL, piece, helper) >= 0;
+}
 var DUMP_ANYWHERE = new RegExp(
   [
     String.raw`(?<![\w-])printenv(?![\w-])`,
@@ -547,7 +566,7 @@ function secretUse(command) {
     return "secret.path";
   }
   const pieces2 = segments(command);
-  if (pieces2.some((s) => CREDENTIAL.test(s))) return "secret.credential";
+  if (pieces2.some(printsCredential)) return "secret.credential";
   const dumps = dumpsAnywhere(text) || pieces2.some((s) => DUMP_SEGMENT.test(s));
   return dumps || readsSecretVariable(text) ? "secret.env_dump" : null;
 }
@@ -574,10 +593,10 @@ function cdTargets(command, cwd) {
   return dirs;
 }
 function meshNamed(command, cwd) {
-  return words(command).flatMap((word) => {
-    const hit = MESH2.exec(word);
+  return words(command).flatMap((word2) => {
+    const hit = MESH2.exec(word2);
     if (!hit) return [];
-    const upTo = word.slice(0, hit.index + hit[0].length);
+    const upTo = word2.slice(0, hit.index + hit[0].length);
     const tail = upTo.slice(Math.max(...[" ", "=", ";", "("].map((c) => upTo.lastIndexOf(c))) + 1);
     return [upTo.replace(/^[({`]+/, "").replace(/^[\w-]+=/, ""), tail].map((p) => resolve3(cwd, p));
   });
@@ -880,11 +899,11 @@ function decide(input2, ctx) {
 }
 
 // src/guard/event.ts
-var TOKEN = /^[A-Za-z0-9_.+-]{1,64}$/;
+var TOKEN2 = /^[A-Za-z0-9_.+-]{1,64}$/;
 function toolName(input2) {
   const name = typeof input2 === "object" && input2 !== null ? input2.tool_name : void 0;
   const short = typeof name === "string" ? name.slice(0, 64) : "";
-  return TOKEN.test(short) ? short : "unknown";
+  return TOKEN2.test(short) ? short : "unknown";
 }
 function guardEvent(input2, d) {
   if (d.kind === "deny" || d.kind === "ask") {

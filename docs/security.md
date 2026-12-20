@@ -668,17 +668,19 @@ command off the guard's list.
       where NAME contains `TOKEN`, `SECRET`, `PASSW`, `API_KEY`/`APIKEY`, `PRIVATE_KEY`, `SEED`,
       `CREDENTIAL` or `AUTH` (any case), and `COSMICWAVE_MESH_WINDOW` itself. The window's
       environment holds its marker token, and may hold teammates' tokens.
-  - **Threat: a long command stalling the guard (2026-12-20).** The check for `node` or `python`
-    printing the whole environment was one pattern with `[\s\S]*` between the runtime and the
-    dump. On a long command with many runtime words its work grew with the square of the length:
-    19 s for 400 KB. A guard still running at its 60 s hook timeout refuses the call
-    (`onFailure: "block"`), so nothing got through, but the window stalled. **Mitigation:** it is
-    two searches now, the first runtime word and then the dump anywhere after it: linear in the
-    command's length, and refusing exactly what the single pattern refused (a test compares the two
-    on 20,000 generated commands).
-    **Residual risk:** the stored-credential check (`gh … auth …`, `git … credential … fill|get`)
-    still backtracks on one long piece with no separator in it, about eight times slower for each
-    doubling: 20 KB took 46 s. It fails closed the same way.
+  - **Threat: a long command stalling the guard (2026-12-20).** Two checks were single patterns
+    that retried a span from every later word. The check for `node` or `python` printing the whole
+    environment (`[\s\S]*` between the runtime and the dump) grew with the square of the command's
+    length: 19 s for 400 KB. The stored-credential check (`gh … auth …`,
+    `git … credential … fill|get`, with `(?:.*\s)?` between the words) grew with the cube of one
+    piece's length: 46 s for 20 KB. A guard still running at its 60 s hook timeout refuses the
+    call (`onFailure: "block"`), so nothing got through, but the window stalled. **Mitigation:**
+    each is now a search per word, each from where the one before it first ended: linear in the
+    command's length (a few milliseconds at 400 KB), and refusing exactly what the single pattern
+    refused (tests compare each with its old pattern on 20,000 generated commands).
+    **Residual risk:** after the fix, the whole secret check took at most 110 ms on a 200 KB
+    command for each repeated near miss tried (runtime words, wrappers, variable spellings, secret
+    names); inputs not tried are not proven. A check that did stall would still fail closed.
   - **Risky commands ask** (`command.risky`): any `git push` but the listed own-branch form (auto
     mode allows a push to any branch, the default branch included, and blocks only force pushes),
     `git merge`, `gh pr merge`, `git rebase` other than onto the integration branch,
