@@ -65,18 +65,34 @@ const CREDENTIAL = new RegExp(
   'i',
 );
 
-/** `printenv` anywhere, a process's environment file, .NET's whole environment, and a runtime
- * printing its whole environment object. */
+/** `printenv` anywhere, a process's environment file and .NET's whole environment. */
 const DUMP_ANYWHERE = new RegExp(
   [
     String.raw`(?<![\w-])printenv(?![\w-])`,
     String.raw`\/proc\/[^/\s]+\/environ`,
     String.raw`GetEnvironmentVariables\s*\(`,
-    String.raw`(?<![\w-])(?:node|nodejs|bun|deno)(?:\.exe)?\s[\s\S]*process\.env(?![\w.$[])`,
-    String.raw`(?<![\w-])(?:python[\d.]*|py)(?:\.exe)?\s[\s\S]*os\.environ(?:\.(?:items|keys|values|copy)\(\s*\))?(?![\w.[])`,
   ].join('|'),
   'i',
 );
+/** A runtime run by name, then anywhere after it its whole environment object. Two searches from
+ * the first runtime word: one pattern with `[\s\S]*` between them retried that span from every
+ * later runtime word, so a long command took time growing with the square of its length. */
+const RUNTIME_DUMPS: readonly (readonly [RegExp, RegExp])[] = [
+  [/(?<![\w-])(?:node|nodejs|bun|deno)(?:\.exe)?\s/i, /process\.env(?![\w.$[])/i],
+  [
+    /(?<![\w-])(?:python[\d.]*|py)(?:\.exe)?\s/i,
+    /os\.environ(?:\.(?:items|keys|values|copy)\(\s*\))?(?![\w.[])/i,
+  ],
+];
+
+/** Whether `text` dumps the environment wherever it says so (not a whole piece, see below). */
+export function dumpsAnywhere(text: string): boolean {
+  if (DUMP_ANYWHERE.test(text)) return true;
+  return RUNTIME_DUMPS.some(([runtime, dump]) => {
+    const found = runtime.exec(text);
+    return found !== null && dump.test(text.slice(found.index + found[0].length));
+  });
+}
 
 /** Wrappers that run what follows them. */
 const WRAP = String.raw`(?:(?:sudo|doas|exec|nohup|time|builtin)(?: -\S+)* )*`;
@@ -113,6 +129,6 @@ export function secretUse(command: string): ReasonCode | null {
   }
   const pieces = segments(command);
   if (pieces.some((s) => CREDENTIAL.test(s))) return 'secret.credential';
-  const dumps = DUMP_ANYWHERE.test(text) || pieces.some((s) => DUMP_SEGMENT.test(s));
+  const dumps = dumpsAnywhere(text) || pieces.some((s) => DUMP_SEGMENT.test(s));
   return dumps || readsSecretVariable(text) ? 'secret.env_dump' : null;
 }

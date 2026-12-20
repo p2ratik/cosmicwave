@@ -513,12 +513,24 @@ var DUMP_ANYWHERE = new RegExp(
   [
     String.raw`(?<![\w-])printenv(?![\w-])`,
     String.raw`\/proc\/[^/\s]+\/environ`,
-    String.raw`GetEnvironmentVariables\s*\(`,
-    String.raw`(?<![\w-])(?:node|nodejs|bun|deno)(?:\.exe)?\s[\s\S]*process\.env(?![\w.$[])`,
-    String.raw`(?<![\w-])(?:python[\d.]*|py)(?:\.exe)?\s[\s\S]*os\.environ(?:\.(?:items|keys|values|copy)\(\s*\))?(?![\w.[])`
+    String.raw`GetEnvironmentVariables\s*\(`
   ].join("|"),
   "i"
 );
+var RUNTIME_DUMPS = [
+  [/(?<![\w-])(?:node|nodejs|bun|deno)(?:\.exe)?\s/i, /process\.env(?![\w.$[])/i],
+  [
+    /(?<![\w-])(?:python[\d.]*|py)(?:\.exe)?\s/i,
+    /os\.environ(?:\.(?:items|keys|values|copy)\(\s*\))?(?![\w.[])/i
+  ]
+];
+function dumpsAnywhere(text) {
+  if (DUMP_ANYWHERE.test(text)) return true;
+  return RUNTIME_DUMPS.some(([runtime, dump]) => {
+    const found = runtime.exec(text);
+    return found !== null && dump.test(text.slice(found.index + found[0].length));
+  });
+}
 var WRAP = String.raw`(?:(?:sudo|doas|exec|nohup|time|builtin)(?: -\S+)* )*`;
 var ENV_ALONE = String.raw`(?:(?:/usr)?/bin/)?env(?:\.exe)?(?: (?:-0|--null|-i|--ignore-environment|-u ?[^\s-]\S*|--unset=\S+|[A-Za-z_]\w*=\S*))*`;
 var DUMP_SEGMENT = new RegExp(
@@ -536,7 +548,7 @@ function secretUse(command) {
   }
   const pieces2 = segments(command);
   if (pieces2.some((s) => CREDENTIAL.test(s))) return "secret.credential";
-  const dumps = DUMP_ANYWHERE.test(text) || pieces2.some((s) => DUMP_SEGMENT.test(s));
+  const dumps = dumpsAnywhere(text) || pieces2.some((s) => DUMP_SEGMENT.test(s));
   return dumps || readsSecretVariable(text) ? "secret.env_dump" : null;
 }
 
