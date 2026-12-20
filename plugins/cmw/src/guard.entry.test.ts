@@ -63,7 +63,8 @@ function guard(input: unknown, env: Record<string, string>, stdin?: number) {
   });
 }
 
-/** Runs the guard with `partial` written to a stdin that is never closed; killed after 10 s. */
+/** Runs the guard with `partial` written to a stdin that is never closed. A guard still running
+ * after a minute is killed: its status is then null, never 0. */
 async function guardOpenStdin(partial: string) {
   const child = spawn(process.execPath, ARGS, { cwd: ROOT, env: environment({}) });
   let stdout = '';
@@ -75,12 +76,15 @@ async function guardOpenStdin(partial: string) {
     stderr += c;
   });
   child.stdin.write(partial);
-  const kill = setTimeout(() => child.kill(), 10_000);
+  const kill = setTimeout(() => child.kill(), STUCK_MS);
   const status = await new Promise<number | null>((r) => child.on('close', (code) => r(code)));
   clearTimeout(kill);
   child.stdin.destroy();
   return { status, stdout, stderr };
 }
+
+/** Far beyond a cold start on a loaded machine: only a guard waiting for stdin to close gets there. */
+const STUCK_MS = 60_000;
 
 /** A stdin the guard can't read: a file opened only for writing. */
 function unreadable<T>(run: (fd: number) => T): T {
@@ -99,12 +103,14 @@ describe('dist/guard.js (from source)', () => {
     expect(r.stdout).toBe('');
   });
 
-  it('stops waiting for stdin after a second outside the mesh window', async () => {
-    const started = Date.now();
+  // Outside the mesh window the guard must not wait for a stdin that never closes. It exits on
+  // its own, 0 and silent, with stdin still open; how long it waits (a second) is readAll's cap,
+  // tested in guard/io.test.ts. No time is asserted, so a slow start cannot fail this.
+  it('stops waiting for an open stdin outside the mesh window', {
+    timeout: STUCK_MS + 30_000,
+  }, async () => {
     const r = await guardOpenStdin('{"tool_name":"Edit","tool_input":');
     expect(r).toEqual({ status: 0, stdout: '', stderr: '' });
-    // The guard gives up after 1 s; the rest is a cold tsx start on a loaded CI runner.
-    expect(Date.now() - started).toBeLessThan(5000);
   });
 
   it('refuses an edit outside a task worktree in the mesh window', () => {
