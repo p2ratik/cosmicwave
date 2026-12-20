@@ -44,8 +44,10 @@ the irreversible decisions.
   - **Threat: one member growing nats-server's memory**, say with millions of subscriptions on
     one connection. **Mitigation:** the rendered `nats.conf` sets `max_subscriptions: 100` per
     connection; the plugin needs two (its reply inbox and its session subject), the hub and the
-    bridge a handful. It is a server option because nats-server 2.15 ignores the `subs` and
-    `payload` limits in user JWTs that an auth callout issues. A single message stays capped by the
+    bridge a handful. It is a server option: the user JWT the callout issues states `subs`, `data`
+    and `payload` as `-1`, no limit at the user, so nats.conf's caps hold. nats-server 2.15.1
+    ignores those claims; 2.15.3 and newer apply them and read a missing one as 0, which refused
+    every subscription and payload until the hub stated them. A single message stays capped by the
     server's `max_payload` (1 MB by default), as before. Deployments rendered before
     this change get the cap only after regenerating `nats.conf` (`cmw nats-config`) and
     restarting NATS. **Residual risk:** a member can open more connections, each admitted by the
