@@ -46,10 +46,10 @@ the irreversible decisions.
     connection; the plugin needs two (its reply inbox and its session subject), the hub and the
     bridge a handful. It is a server option: the user JWT the callout issues states `subs`, `data`
     and `payload` as `-1`, no limit at the user, so nats.conf's caps hold. nats-server 2.15.1
-    ignores those claims; 2.15.3 and newer apply them and read a missing one as 0, which refused
+    ignores those claims (2.15.2 was not tested); 2.15.3 and newer apply them and read a missing one as 0, which refused
     every subscription and payload until the hub stated them. A single message stays capped by the
     server's `max_payload` (1 MB by default), as before. Deployments rendered before
-    this change get the cap only after regenerating `nats.conf` (`cmw nats-config`) and
+    `max_subscriptions` was added get the cap only after regenerating `nats.conf` (`cmw nats-config`) and
     restarting NATS. **Residual risk:** a member can open more connections, each admitted by the
     callout and counted against their address's connect budget.
   - Removing a member revokes them first, then kicks every connection the callout admitted them
