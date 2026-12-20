@@ -77,12 +77,13 @@ function after(step: RegExp, text: string, from: number): number {
   return found === null ? -1 : found.index + found[0].length;
 }
 
-/** Whether a piece prints a stored credential: `gh ... auth ... token` or `... status ...
- * --show-token|-t`, or `git ... credential[-helper] ... fill|get` (also `git-credential-*`). One
- * search per word, each from where the one before it first ended: the earliest end leaves the
- * most text after it, so this refuses exactly what the single pattern with `(?:.*\s)?` between
- * the words refused (on a piece, which has no line breaks), and that pattern retried each span
- * from every later word: its time grew with the cube of the piece's length. */
+/** Whether a piece from `segments` prints a stored credential: `gh ... auth ... token` or
+ * `... status ... --show-token|-t`, or `git ... credential[-helper] ... fill|get` (also
+ * `git-credential-*`). One search per word, each from where the one before it first ended: the
+ * earliest end leaves the most text after it, so this refuses exactly what the single pattern
+ * with `(?:.*\s)?` between the words refused (on a piece, which has no line breaks), and that
+ * pattern retried each span from every later word: its time grew with the cube of the piece's
+ * length. */
 export function printsCredential(piece: string): boolean {
   const auth = after(AUTH, piece, after(GH, piece, 0));
   if (after(TOKEN, piece, auth) >= 0) return true;

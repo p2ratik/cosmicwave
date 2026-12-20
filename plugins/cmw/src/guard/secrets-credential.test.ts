@@ -76,7 +76,7 @@ describe('printsCredential refuses what the single pattern refused', () => {
   it('agrees with it on every generated piece', () => {
     const differ = commands.filter((c) => printsCredential(c) !== before(c));
     expect(differ).toEqual([]);
-    // Both outcomes occur, for each command, so the comparison is not over pieces that all pass.
+    // Both outcomes occur, for each spelling, so the comparison is not over pieces that all pass.
     expect(commands.filter((c) => BEFORE_GH.test(c)).length).toBeGreaterThan(100);
     expect(commands.filter((c) => BEFORE_GIT.test(c)).length).toBeGreaterThan(100);
     expect(commands.filter((c) => !before(c)).length).toBeGreaterThan(100);
