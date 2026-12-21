@@ -231,9 +231,13 @@ export class CalloutService {
           type: 'user',
           version: 2,
           pub: { allow: perms.publish },
-          // No subs/payload limits: nats-server 2.15 ignores them in callout-issued JWTs, so
-          // nats.conf caps subscriptions per connection instead (`max_subscriptions`).
           sub: { allow: perms.subscribe },
+          // No limit at the user (-1), so nats.conf's caps hold (`max_subscriptions`,
+          // `max_payload`). nats-server 2.15.3 and newer apply these claims and read a missing one
+          // as 0, which refuses every subscription and every payload.
+          subs: -1,
+          data: -1,
+          payload: -1,
         },
       },
       now,

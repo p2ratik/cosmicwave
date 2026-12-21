@@ -1,6 +1,7 @@
+import * as common from '@cosmicwave/common';
 import type { IngestSource } from '@cosmicwave/config';
 import type { IngestEvent } from '@cosmicwave/protocol';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Actor } from '../../contracts';
 import { internalId } from '../../core/ids';
 import { testTeamConfig } from '../../testing/fixtures';
@@ -104,24 +105,34 @@ describe('rule actions mask what they build', () => {
     const s = setup();
     const leak = s.ctx.index.config.rules.find((rule) => rule.id === 'leak');
     const deps = { ctx: s.ctx, messaging: s.messaging, tasks: s.tasks, presence: s.presence };
-    const run = (text: string) => {
+    const redaction = vi.spyOn(common, 'redactSecrets');
+    // The length of every text the leak rule's actions hand the redaction.
+    const redacted = (text: string) => {
       const event: RuleContext = {
         ...{ id: 'hermes:l3', source: 'hermes', type: 'leak.found', severity: 'error' },
         ...{ summary: null, url: null, occurredAt: null, payload: { subject: text, title: text } },
       };
-      const started = performance.now();
+      redaction.mockClear();
       s.ctx.db.transaction(() => {
         for (const action of leak?.actions ?? []) runAction(deps, action, event);
       });
-      return performance.now() - started;
+      return redaction.mock.calls.map(([handed]) => handed.length);
     };
-    run('warm up');
-    // Masked whole, the subject and the title took 210–290 ms each.
-    expect(run('token=x '.repeat(125_000))).toBeLessThan(50);
+    // 64 characters, 100 KB and 1 MB.
+    const [short, long, huge] = [8, 12_500, 125_000].map((n) => redacted('token=x '.repeat(n)));
+    redaction.mockRestore();
+    // Counted, not timed: a time measures the laptop's load as much as the code. Masked whole, the
+    // 1 MB subject and title took 210–290 ms each. The spy must see the subject and the title
+    // themselves: of a long text each is handed over as the head it keeps (a few KB), larger than
+    // any other call. Without that the last check passes on nothing, since the other calls (the
+    // task's message and description) still differ between the short and the long text.
+    expect(short).not.toEqual(long);
+    expect(long?.filter((length) => length > 1_000)).toHaveLength(2);
+    expect(huge).toEqual(long);
     const masked = /^token=\[REDACTED\] token=\[REDACTED\]/;
     const notified = (await s.drain()).get('bob-agent') ?? [];
     expect(notified.filter((m) => m.kind === 'event').at(-1)?.subject).toMatch(masked);
-    expect(s.tasks.get(2, alice).title).toMatch(masked);
+    expect(s.tasks.get(3, alice).title).toMatch(masked);
   });
 
   it('masks a private key split across template values in the posted body', async () => {

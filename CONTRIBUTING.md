@@ -18,6 +18,8 @@ COSMICWAVE_TEST_NATS=nats://localhost:4222 COSMICWAVE_TEST_NATS_BIN=$(which nats
 ## Run a local mesh (5 minutes)
 
 Requires Node 24, pnpm 10 and a NATS server with JetStream (Docker or the `nats-server` binary).
+On Node 26, use 26.15.1 or newer: 26 releases before it have a flaw in V8's JSON parser
+(CVE-2026-143945).
 
 ```bash
 pnpm install && pnpm build

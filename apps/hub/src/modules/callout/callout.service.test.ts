@@ -200,3 +200,20 @@ describe('callout observability', () => {
     expect(recorded(s)).toEqual(['denied', 'denied']);
   });
 });
+
+describe('the user JWT the callout issues', () => {
+  const alice = createUser();
+  const team = { agents: [{ id: 'alice-agent', owner: 'alice', nkey: alice.getPublicKey() }] };
+
+  // nats-server 2.15.3 and newer apply a callout-issued JWT's limits and read a missing one as 0:
+  // no subscriptions and a max_payload of 0. -1 is no limit at the user, so nats.conf's caps
+  // (max_subscriptions, max_payload) are the ones that hold.
+  it('states no subscription, data or payload limit of its own', async () => {
+    const s = setup(team);
+    const answer = (await s.connect('203.0.113.7', s.signed(alice))) as { jwt?: string } | null;
+    const user = verifiedClaims(answer?.jwt ?? '')?.nats as Record<string, unknown> | undefined;
+    expect(user).toMatchObject({ type: 'user', subs: -1, data: -1, payload: -1 });
+    expect(user?.pub).toBeDefined();
+    expect(user?.sub).toBeDefined();
+  });
+});

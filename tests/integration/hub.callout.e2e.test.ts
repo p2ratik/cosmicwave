@@ -170,9 +170,11 @@ describe.skipIf(!NATS_BIN || !existsSync(NATS_BIN))('hub auth callout', () => {
     expect(typeof (await asAgent(erin, 'erin-agent'))).toBe('string');
   }, 30_000);
 
-  // nats-server ignores subs limits in callout-issued JWTs; nats.conf's max_subscriptions holds.
+  // The callout's JWT states subs, data and payload as -1 (no limit at the user), so nats.conf's
+  // max_subscriptions and max_payload hold on every server version, 2.15.3 and newer included.
   it('caps an admitted agent at the subscriptions nats.conf allows per connection', async () => {
     const nc = connected(await asAgent(k.alice, 'alice-agent'));
+    expect(nc.info?.max_payload).toBe(1024 * 1024);
     const errors: string[] = [];
     void (async () => {
       for await (const s of nc.status()) if (s.type === 'error') errors.push(String(s.error));

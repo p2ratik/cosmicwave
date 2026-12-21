@@ -153,6 +153,8 @@ jetstream {
 - **`max_subscriptions: 100`**, per connection. An agent holds two, the hub and the bridge a handful.
 - **`max_payload: 1MB`** is NATS's default, which the hub sizes its deliveries to. It is written out
   so that it is never raised by accident.
+- These caps hold for agents the auth callout admits on nats-server 2.15.3 and newer as well: the
+  user JWT the hub issues sets no limits of its own.
 - **`strict: true`** pins JetStream's strict mode, which NATS 2.15 already defaults to: the
   JetStream API refuses malformed requests instead of guessing.
 - Pings and the write deadline keep NATS's defaults (every 2 minutes; 10 seconds).

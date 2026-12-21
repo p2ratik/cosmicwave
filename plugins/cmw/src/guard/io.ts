@@ -1,6 +1,9 @@
 // Built-ins only: the worktree guard bundle (dist/guard.js) imports this.
 import type { GuardDecision } from './decide';
 
+/** How long the guard reads stdin outside the mesh window, where it decides nothing. */
+export const UNMARKED_STDIN_MS = 1000;
+
 /** The whole stream as UTF-8, with no size limit: a Write call carries the file's full content.
  * With `capMs`, what has arrived by then (outside the mesh window nothing is decided from it).
  * A stream error rejects. */

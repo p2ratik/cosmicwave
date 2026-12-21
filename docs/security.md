@@ -44,10 +44,12 @@ the irreversible decisions.
   - **Threat: one member growing nats-server's memory**, say with millions of subscriptions on
     one connection. **Mitigation:** the rendered `nats.conf` sets `max_subscriptions: 100` per
     connection; the plugin needs two (its reply inbox and its session subject), the hub and the
-    bridge a handful. It is a server option because nats-server 2.15 ignores the `subs` and
-    `payload` limits in user JWTs that an auth callout issues. A single message stays capped by the
+    bridge a handful. It is a server option: the user JWT the callout issues states `subs`, `data`
+    and `payload` as `-1`, no limit at the user, so nats.conf's caps hold. nats-server 2.15.1
+    ignores those claims (2.15.2 was not tested); 2.15.3 and newer apply them and read a missing one as 0, which refused
+    every subscription and payload until the hub stated them. A single message stays capped by the
     server's `max_payload` (1 MB by default), as before. Deployments rendered before
-    this change get the cap only after regenerating `nats.conf` (`cmw nats-config`) and
+    `max_subscriptions` was added get the cap only after regenerating `nats.conf` (`cmw nats-config`) and
     restarting NATS. **Residual risk:** a member can open more connections, each admitted by the
     callout and counted against their address's connect budget.
   - Removing a member revokes them first, then kicks every connection the callout admitted them
@@ -142,6 +144,22 @@ What carries the label:
   - `<channel` and `</channel` (any case, with spaces) are escaped as `&lt;channel` in push
     content. Meta values cannot hold `"`, `<` or `>`.
   - Task titles are kept on one line and tagged when external; descriptions are quoted.
+  - Thread subjects, task titles and the hub's names are put on one line by `oneLine`: line
+    breaks fold into a space, other control characters (C0, DEL and C1, such as a terminal's
+    escape) are dropped, and the line is cut at 300 characters.
+- **Threat: the hub's names forging a line (2026-12-20).** The mesh name, the agent's display name
+  and its owner come from the hub's hello. They went as they were into the session's instructions
+  (`You are … on the mesh …`), the `join` and `connect` results and the `join` command's
+  terminal output. A line break in one could add a line to the instructions; an escape sequence
+  could rewrite the terminal. **Mitigation:** each goes through `oneLine` first, in the plugin,
+  whatever hub sent it. The team policy, from the same admin, still reaches the instructions
+  whole, over several lines, so the gain there is the length cap and one shape for these names;
+  the terminal gains the most. **Residual risk:** a name can still hold any printable text, quotes
+  included. It is the admin's own configuration, so it is shown as the team's words, not
+  labelled external. Other text from the hub still reaches the model uncleaned, such as teammates'
+  status notes, skills and areas, display names in peer lines and message headers, the git policy
+  fields, and format characters such as bidirectional marks (kept on purpose: the same class
+  holds the zero-width joiners that Indic and Persian names need).
 - **Mitigations (Discord):** external notices are posted under `🌐 external content` inside a code
   block, with a zero-width space after every backtick so the text cannot close the fence. Its
   markdown (headings, masked links) therefore shows as plain text. Every notice is cut at 1,800
@@ -653,6 +671,19 @@ command off the guard's list.
       where NAME contains `TOKEN`, `SECRET`, `PASSW`, `API_KEY`/`APIKEY`, `PRIVATE_KEY`, `SEED`,
       `CREDENTIAL` or `AUTH` (any case), and `COSMICWAVE_MESH_WINDOW` itself. The window's
       environment holds its marker token, and may hold teammates' tokens.
+  - **Threat: a long command stalling the guard (2026-12-20).** Two checks were single patterns
+    that retried a span from every later word. The check for `node` or `python` printing the whole
+    environment (`[\s\S]*` between the runtime and the dump) grew with the square of the command's
+    length: 19 s for 400 KB. The stored-credential check (`gh … auth …`,
+    `git … credential … fill|get`, with `(?:.*\s)?` between the words) grew with the cube of one
+    piece's length: 46 s for 20 KB. A guard still running at its 60 s hook timeout refuses the
+    call (`onFailure: "block"`), so nothing got through, but the window stalled. **Mitigation:**
+    each is now a search per word, each from where the one before it first ended: linear in the
+    command's length (a few milliseconds at 400 KB), and refusing exactly what the single pattern
+    refused (tests compare each with its old pattern on 20,000 generated commands).
+    **Residual risk:** after the fix, the whole secret check took at most 110 ms on a 200 KB
+    command for each repeated near miss tried (runtime words, wrappers, variable spellings, secret
+    names); inputs not tried are not proven. A check that did stall would still fail closed.
   - **Risky commands ask** (`command.risky`): any `git push` but the listed own-branch form (auto
     mode allows a push to any branch, the default branch included, and blocks only force pushes),
     `git merge`, `gh pr merge`, `git rebase` other than onto the integration branch,

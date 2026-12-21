@@ -56,27 +56,72 @@ export const segments = (command: string): string[] =>
     .map((s) => s.trim().replace(/\s+/g, ' '))
     .filter(Boolean);
 
-/** A command that prints a stored credential: gh's token, or git's credential helpers. */
-const CREDENTIAL = new RegExp(
-  [
-    String.raw`${AT}gh(?:\.exe)?\s(?:.*\s)?auth\s(?:.*\s)?(?:token|status\s(?:.*\s)?(?:--show-token|-t))${END}`,
-    String.raw`${AT}git(?:\.exe)?(?:\s(?:.*\s)?|-)credential(?:-[\w.-]+)?(?:\.exe)?\s(?:.*\s)?(?:fill|get)${END}`,
-  ].join('|'),
-  'i',
-);
+/** A word after a space, as a step of the search below. */
+const word = (pattern: string) => new RegExp(String.raw`(?<=\s)${pattern}`, 'gi');
+const GH = new RegExp(String.raw`${AT}gh(?:\.exe)?\s`, 'gi');
+const AUTH = word(String.raw`auth\s`);
+const TOKEN = word(`token${END}`);
+const STATUS = word(String.raw`status\s`);
+const SHOW_TOKEN = word(`(?:--show-token|-t)${END}`);
+const GIT = new RegExp(String.raw`${AT}git(?:\.exe)?\s`, 'gi');
+const HELPER = String.raw`credential(?:-[\w.-]+)?(?:\.exe)?\s`;
+const GIT_DASH_HELPER = new RegExp(String.raw`(?<=${AT}git(?:\.exe)?-)${HELPER}`, 'gi');
+const HELPER_WORD = word(HELPER);
+const FILL = word(`(?:fill|get)${END}`);
 
-/** `printenv` anywhere, a process's environment file, .NET's whole environment, and a runtime
- * printing its whole environment object. */
+/** Where the first match of `step` at or after `from` ends, or -1 (also when `from` is -1). */
+function after(step: RegExp, text: string, from: number): number {
+  if (from < 0) return -1;
+  step.lastIndex = from;
+  const found = step.exec(text);
+  return found === null ? -1 : found.index + found[0].length;
+}
+
+/** Whether a piece from `segments` prints a stored credential: `gh ... auth ... token` or
+ * `... status ... --show-token|-t`, or `git ... credential[-helper] ... fill|get` (also
+ * `git-credential-*`). One search per word, each from where the one before it first ended: the
+ * earliest end leaves the most text after it, so this refuses exactly what the single pattern
+ * with `(?:.*\s)?` between the words refused (on a piece, which has no line breaks), and that
+ * pattern retried each span from every later word: its time grew with the cube of the piece's
+ * length. */
+export function printsCredential(piece: string): boolean {
+  const auth = after(AUTH, piece, after(GH, piece, 0));
+  if (after(TOKEN, piece, auth) >= 0) return true;
+  if (after(SHOW_TOKEN, piece, after(STATUS, piece, auth)) >= 0) return true;
+  const spaced = after(HELPER_WORD, piece, after(GIT, piece, 0));
+  const dashed = after(GIT_DASH_HELPER, piece, 0);
+  const helper = spaced < 0 || dashed < 0 ? Math.max(spaced, dashed) : Math.min(spaced, dashed);
+  return after(FILL, piece, helper) >= 0;
+}
+
+/** `printenv` anywhere, a process's environment file and .NET's whole environment. */
 const DUMP_ANYWHERE = new RegExp(
   [
     String.raw`(?<![\w-])printenv(?![\w-])`,
     String.raw`\/proc\/[^/\s]+\/environ`,
     String.raw`GetEnvironmentVariables\s*\(`,
-    String.raw`(?<![\w-])(?:node|nodejs|bun|deno)(?:\.exe)?\s[\s\S]*process\.env(?![\w.$[])`,
-    String.raw`(?<![\w-])(?:python[\d.]*|py)(?:\.exe)?\s[\s\S]*os\.environ(?:\.(?:items|keys|values|copy)\(\s*\))?(?![\w.[])`,
   ].join('|'),
   'i',
 );
+/** A runtime run by name, then anywhere after it its whole environment object. Two searches from
+ * the first runtime word: one pattern with `[\s\S]*` between them retried that span from every
+ * later runtime word, so a long command took time growing with the square of its length. */
+const RUNTIME_DUMPS: readonly (readonly [RegExp, RegExp])[] = [
+  [/(?<![\w-])(?:node|nodejs|bun|deno)(?:\.exe)?\s/i, /process\.env(?![\w.$[])/i],
+  [
+    /(?<![\w-])(?:python[\d.]*|py)(?:\.exe)?\s/i,
+    /os\.environ(?:\.(?:items|keys|values|copy)\(\s*\))?(?![\w.[])/i,
+  ],
+];
+
+/** Whether `text` dumps the environment wherever it says so (not a whole piece, see below). */
+export function dumpsAnywhere(text: string): boolean {
+  if (DUMP_ANYWHERE.test(text)) return true;
+  return RUNTIME_DUMPS.some(([runtime, dump]) => {
+    const found = runtime.exec(text);
+    return found !== null && dump.test(text.slice(found.index + found[0].length));
+  });
+}
 
 /** Wrappers that run what follows them. */
 const WRAP = String.raw`(?:(?:sudo|doas|exec|nohup|time|builtin)(?: -\S+)* )*`;
@@ -112,7 +157,7 @@ export function secretUse(command: string): ReasonCode | null {
     return 'secret.path';
   }
   const pieces = segments(command);
-  if (pieces.some((s) => CREDENTIAL.test(s))) return 'secret.credential';
-  const dumps = DUMP_ANYWHERE.test(text) || pieces.some((s) => DUMP_SEGMENT.test(s));
+  if (pieces.some(printsCredential)) return 'secret.credential';
+  const dumps = dumpsAnywhere(text) || pieces.some((s) => DUMP_SEGMENT.test(s));
   return dumps || readsSecretVariable(text) ? 'secret.env_dump' : null;
 }

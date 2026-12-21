@@ -152,9 +152,12 @@ export function sanitizeMeta(
   return meta;
 }
 
-/** `\s` misses U+0085 (NEL), which some readers break lines on. */
+/** Text from elsewhere as one plain line of at most 300 characters: control characters that are
+ * not spaces, such as a terminal's escape, go; then line breaks and other spaces fold into one
+ * space (`\s` misses U+0085, NEL, which some readers break lines on). */
 export function oneLine(text: string): string {
   return text
+    .replace(/(?![\s\u0085])\p{Cc}/gu, '')
     .replace(/[\s\u0085]+/g, ' ')
     .trim()
     .slice(0, 300);
