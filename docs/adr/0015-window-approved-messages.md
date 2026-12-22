@@ -13,7 +13,7 @@ reply pointer the plugin pushed, once, and denies every other `SendMessage` and 
 injected teammate text can't make the window message a private session. Consults are by hand: the
 window drafts a question and the human pastes it.
 
-A member asked for the window to message his own sessions when he tells it to, and to run an
+A member asked for the window to message their own sessions when they tell it to, and to run an
 orchestrator session. ADR 0009 named the missing piece: a human-approved `SendMessage`, after a
 live check that Claude Code shows a prompt for a hook's "ask" on it.
 
@@ -50,6 +50,10 @@ messaging. Edits outside task worktrees and a window mode with its checks off ar
   ownership moves only by `take`, on the receiving session's own human's word.
 - **The relay is unchanged.** Pointers and approved messages have different fixed first lines, and
   each parser requires its whole form, so neither passes as the other.
+- **A pointer never asks.** The maintainer, 2026-12-23: "its okay if its a message but what if its a relay ?? If its a relay I dont want any dialog box or warning in either sessions this can be considered only if its a message from another session not a relay ." The pointer path raises no
+  prompt, dialog or warning from the plugin in the window or the receiving session. Approval and
+  warnings are for approved messages only. Claude Code's own hold in a receiver that bypasses
+  permission prompts is outside the plugin's control: no setting accepts one sender only.
 
 ## Consequences
 
@@ -80,8 +84,10 @@ messaging. Edits outside task worktrees and a window mode with its checks off ar
 
 Q1 pre-approved hand-offs (recommended: not in v1), Q2 a grant for more than one message
 (recommended: no), Q3 auto mode (recommended: allow, residual documented), Q4 receiver opt-in
-(recommended: none beyond `COSMICWAVE_RELAY=off`), Q6 receivers that bypass permission prompts
-(recommended: send and warn). See design §9. Design Appendix A records a separate finding in
+(recommended: none beyond `COSMICWAVE_RELAY=off`), Q6 approved messages to receivers that bypass
+permission prompts (recommended: send and warn), Q7 a visible signal for a dropped pointer
+(recommended: none new), Q8 an opt-in command that sets `crossSessionInbound: accept` (recommended:
+no; document it). See design §9. Design Appendix A records a separate finding in
 today's relay: pointers to bypassing sessions are held and can expire unseen.
 
 ## Amendment to ADR 0009 (to apply with the build)

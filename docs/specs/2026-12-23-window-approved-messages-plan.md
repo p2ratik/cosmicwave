@@ -31,6 +31,9 @@ stay built-ins only.
 - The reply-pointer path (`pointerText`, `parsePointer`, forward records, the claim and the pass)
   keeps its behaviour; `sendMessage` only routes a body that parses as a frame first. The pointer
   tests stay green unedited.
+- A pointer never asks or warns (the maintainer's decision, design summary): no prompt, dialog or
+  line from the plugin about a pointer, in the window or the receiving session. Warnings are for
+  approved messages only.
 - Windows only: `udsHex` gates every address, as for the relay.
 - The guard never passes an approved message: `ask` or `deny`.
 - No address, message text or folder path in a log, the hub, an event or Discord. Events carry

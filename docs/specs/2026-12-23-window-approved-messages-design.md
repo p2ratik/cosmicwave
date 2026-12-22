@@ -40,7 +40,16 @@ not part of this. The reply-pointer relay stays exactly as it is.
    mode with bypass available) shows its own dialog for every approved message, with the sender
    and a preview, and drops it after five minutes unanswered by default. Receivers in default,
    `acceptEdits`, auto or `dontAsk` mode get it with no second dialog. The window tells the owner
-   which case applies before asking (5.2), and never changes the receiver's settings.
+   which case applies before asking (5.2), and never changes the receiver's settings. This is for
+   approved messages only.
+
+**A reply pointer never asks.** The maintainer's decision (2026-12-23), in the maintainer's own words: "its okay if its a message but what if its a relay ?? If its a relay I dont want any dialog box or warning in either sessions this can be considered only if its a message from another session not a relay ."
+So the relay's pointer path raises no prompt, no dialog and no warning from the plugin, in the
+window or in the receiving session: the guard passes the exact pointer as today, and no hook adds
+a line about it. Prompts, warnings and the bypass hint's use in front of the owner apply only to
+approved messages. Anyone changing the pointer path keeps it that way; a prompt there needs a new
+decision. What the plugin can't prevent is Claude Code's own hold in a receiver that bypasses
+permission prompts (D9, D18): that dialog is Claude Code's, and no setting lets one sender through.
 
 **What enforces "the owner told the window to":** the permission prompt, which only the person at
 the keyboard (or the owner's own Remote Control) can answer. The typed `/cmw:send` is a filter in
@@ -65,9 +74,15 @@ lock. Manual mode closes this (every unlisted command asks). Section 5.1 has the
 - Q4. Whether a private session must opt in to be reachable. *Recommended: no; `COSMICWAVE_RELAY=off`
   already opts a session out of pointers and also opts it out of this.*
 - Q5. New ADR 0015, or a part 4 in ADR 0009. *Recommended: ADR 0015.*
-- Q6. A receiver that bypasses permission prompts approves each message again, there, within five
-  minutes. Send to it with a warning, refuse it, or send only to prompting sessions?
-  *Recommended: send, and warn the owner in the window first.*
+- Q6. An approved *message* (never a pointer) to a receiver that bypasses permission prompts is
+  approved again there, within five minutes. Send it with a warning in the window, refuse it, or
+  send only to prompting sessions? *Recommended: send, and warn the owner in the window first.*
+- Q7. A pointer held and dropped in a bypassing session is lost without a sign. Add one visible
+  signal? *Recommended: no new signal; the existing unread line stays as it is, and the docs say
+  why a pointer can expire.*
+- Q8. Offer an opt-in way for the owner to set `crossSessionInbound: accept` in their own user
+  settings, so bypassing sessions stop holding pointers? *Recommended: no command; document the
+  setting and its cost, and advise running sessions that should get pointers in auto mode.*
 
 **What the maintainer does at the keyboard (section 8):** one live check, about 40 minutes, with
 two scratch Claude Code sessions and a 20-line scratch hook. It needs no mesh. It answers what the
@@ -86,8 +101,8 @@ and the hub's `forwarded` stage means only that the window's model was handed th
 
 ADR 0009 part 3 left one gap on purpose. The window cannot learn anything from its owner's private
 sessions except by hand: it drafts a question and the human pastes it. A member asked for the
-window to message his own sessions when he tells it to. He also wants to run an **orchestrator**,
-a private session that coordinates his other sessions and his mesh threads.
+window to message their own sessions when they tell it to. They also want to run an **orchestrator**,
+a private session that coordinates their other sessions and their mesh threads.
 
 The old design named the missing piece: "A human-approved `SendMessage` for consults waits for a
 live check that Claude Code shows a prompt for a hook's 'ask' on it."
@@ -135,6 +150,7 @@ tests those live.
 | D10 | Addressing: "One session answers to the name: Claude Code delivers the message on the name alone." Since 2.1.225, "SendMessage can now start a conversation with your Remote Control sessions on other machines by name." `CLAUDE_CODE_MESSAGING_SOCKET` is documented and exported to hooks, shown in `/status` "prefixed with `uds:`". | cross-session-messaging, [changelog#2-1-225](https://code.claude.com/docs/en/changelog#2-1-225) |
 | D11 | `SendMessage`'s only documented input field is `notify_when_idle`. The names `to`, `message`, `summary`, `recipient`, `recipient_kind`, `content`, `type`: not documented (the guard learned them from hook inputs, ADR 0009 part 3). | [cross-session-messaging#ask-for-a-notice](https://code.claude.com/docs/en/cross-session-messaging#ask-for-a-notice) |
 | D16 | Observed in this repository's own hooks and probes, **not documented**: the `CLAUDE_PID` environment variable in hooks (the grant binding rests on it), and the `<cross-session-message from="…">` wrapper a received message arrives in (the docs say a message "arrives as plain text" "with the sender's name and a reply address"). On native Windows, posting to a session's socket needs the `CLAUDE_CODE_MESSAGING_TOKEN` auth line first. `RemoteTrigger` appears in a Claude Code session's tool list but not in the tools reference (which lists `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`). | `plugins/cmw/src/hook.ts`, `hook/prompt.ts`; [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging); [tools-reference](https://code.claude.com/docs/en/tools-reference) |
+| D18 | No way to accept one sender or one kind of message only: `crossSessionInbound` is "string, one of" `accept`, `hold`, `refuse`, and applies to every message; inbound permission rules are not documented (only deny rules on `SendMessage` and `ListAgents`, outbound); no hook or `PermissionRequest` answer releases a held message (not documented); a mod's `session.receive` can only consume or pass on, and "`next(e)` rejects when the message isn't delivered". The docs warn the sender's name "is whatever the sender wrote" and `from` "is forgeable by any same-user process". The one built-in exception, messages "from the session's own child processes", is verified on native Windows only by the receiver's `CLAUDE_CODE_MESSAGING_TOKEN`; a sibling session never qualifies in any documented example, and handing it that token would be handing over a credential. `accept` in user settings "applies to every session you run", for every local sender of that OS user, unless managed settings or `--settings` set a value, and a stricter project or local value still wins; whether it covers remote or Remote Control senders: not stated. The docs: "Use `accept` only when you trust the sessions that can message the app." | [settings-reference#crosssessioninbound](https://code.claude.com/docs/en/settings-reference#crosssessioninbound), [https://code.claude.com/docs/en/cross-session-messaging#the-sessions-inbox-socket](https://code.claude.com/docs/en/cross-session-messaging#the-sessions-inbox-socket), [plugins/mods/api](https://code.claude.com/docs/en/plugins/mods/api), [agent-sdk/typescript#peer-origin-fields](https://code.claude.com/docs/en/agent-sdk/typescript#peer-origin-fields) |
 | D12 | PreToolUse input: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`, `agent_id`, `tool_name`, `tool_input`, `tool_use_id`. `updatedInput` "Replaces the entire input object"; combined with `"ask"` it shows "the modified input to the user", and rules are evaluated "against the input your hook returns". | [hooks#common-input-fields](https://code.claude.com/docs/en/hooks#common-input-fields), [hooks#pretooluse-decision-control](https://code.claude.com/docs/en/hooks#pretooluse-decision-control) |
 | D13 | For a typed slash command or skill, `UserPromptSubmit` "receives that line as you typed it rather than the expanded skill content" (in VS Code the prompt "can include your open file's path or selected text before the command"). To match a command's name or arguments the docs point to the `UserPromptExpansion` event. `disable-model-invocation: true` keeps Claude "from invoking it through the Skill tool" and keeps a scheduled task from running it; when the user's own message names the skill, Claude may still call it. | [hooks#userpromptsubmit-input](https://code.claude.com/docs/en/hooks#userpromptsubmit-input), [skills#restrict-claudes-skill-access](https://code.claude.com/docs/en/skills#restrict-claudes-skill-access) |
 | D14 | "`UserPromptSubmit` hooks don't fire only on prompts you type": also "a session-scoped scheduled task firing, including a `/loop` iteration", "a background subagent reporting back", and "a message another session sends". What `prompt` starts with for each, and whether a channel push, a Monitor event or Remote Control input fires it: not documented. The hook input has no field saying where a prompt came from. | [hooks#userpromptsubmit](https://code.claude.com/docs/en/hooks#userpromptsubmit) |
@@ -290,6 +306,14 @@ The guard's answer for `SendMessage` in the window:
 | Any other text, extra keys, `notify_when_idle` | **deny** (unchanged codes) |
 | `ListAgents` | **deny** (unchanged) |
 | `CronCreate`, `ScheduleWakeup`, `RemoteTrigger` | **deny** (`tool.schedule`, new) |
+
+**The pointer row stays a pass, with nothing shown.** The maintainer's decision (2026-12-23), in the maintainer's own words: "its okay if its a message but what if its a relay ?? If its a relay I dont want any dialog box or warning in either sessions this can be considered only if its a message from another session not a relay ."
+So the relay's pointer path raises no prompt, no dialog and no warning from the plugin, in the
+window or in the receiving session: the guard passes the exact pointer as today, and no hook adds
+a line about it. Prompts, warnings and the bypass hint's use in front of the owner apply only to
+approved messages. Anyone changing the pointer path keeps it that way; a prompt there needs a new
+decision. What the plugin can't prevent is Claude Code's own hold in a receiver that bypasses
+permission prompts (D9, D18): that dialog is Claude Code's, and no setting lets one sender through.
 
 Why `content` and `summary` are strict for frames: the pointer path lets `summary` be any short
 label and `content` a preview ending in "…". If Claude Code draws the prompt from either (not
@@ -745,13 +769,42 @@ folder. The log holds no message text, only lengths and the first 40 characters 
 - **Q4. Opt-in for receivers.** Require a private session to opt in (say `/cmw:reachable`) before
   the window may address it? **Recommended: no.** A record already needs a mesh call, the owner
   approves each message, and `COSMICWAVE_RELAY=off` opts out.
-- **Q6. Receivers that bypass permission prompts.** Claude Code holds every message to them for a
-  second approval in their own terminal, dropped after about five minutes (5.2). Options: (a) send,
-  and warn in the candidate list and the prompt; (b) refuse approved messages to them; (c) refuse
-  them and tell the owner to switch that session to a prompting mode. **Recommended: (a).** The
+- **Q6. Approved messages to receivers that bypass permission prompts.** This is about approved
+  messages only; pointers never ask or warn (summary). Claude Code holds every approved message
+  to such a receiver for a second approval in its own terminal, dropped after about five minutes
+  (5.2). Options: (a) send, and warn in the window's candidate list and prompt; (b) refuse
+  approved messages to them; (c) refuse them and tell the owner to switch that session to a
+  prompting mode. **Recommended: (a).** The
   second dialog is Claude Code's own protection for a session that runs without prompts, so it
   is useful rather than redundant; refusing would push owners towards `crossSessionInbound:
   accept`, which is wider. Never set that setting for anyone.
+- **Q7. A visible signal for a lost pointer.** A pointer held in a bypassing session and dropped
+  after the deadline leaves no sign from the plugin; the hub's reason (Appendix A) is seen only by
+  someone reading the timeline. Options: (a) no new signal; (b) a line in the receiving session
+  when it starts or on its next prompt ("a pointer from your mesh window may have been held");
+  (c) a line in the window. **Recommended: (a).** The maintainer ruled out a dialog or warning
+  for relays in either session, and nothing is lost: the reply stays unread at the hub, and the
+  unread line that every session already shows on its prompts while a reply waits is unchanged
+  (it reports unread replies, not holds, and is not new). Docs explain the expiry and advise a
+  prompting mode.
+- **Q8. An opt-in command for `crossSessionInbound: accept`.** Should the plugin offer the owner a
+  documented, opt-in way (as `/cmw:autoupdate` sets one setting) to set `accept` in their own user
+  settings, so sessions that bypass prompts stop holding pointers?
+  - Gives: pointers (and approved messages) reach bypassing sessions with no Claude Code dialog
+    and no five-minute loss, which is what the maintainer wants for relays.
+  - Costs: `accept` is one user-wide value (D18). Every session that OS user runs, in every
+    project, would take every message from every local session with no human check, including
+    the sessions that run without prompts, which are the ones the hold protects. Any local
+    process that can reach a socket (an injected session, a script) could then drive a bypassing
+    session. It also removes the second approval for approved messages (Q6). Whether remote
+    senders are covered is not stated. Managed settings or `--settings` override it, and a project
+    or local `hold` or `refuse` still wins, so it may not even take effect. And it would be the
+    plugin's first change to a protection setting; `/cmw:autoupdate` changes a convenience one.
+    Claude Code's own advice: "Use `accept` only when you trust the sessions that can message".
+  - **Recommended: no command.** Document the setting, what it covers and its cost, as the
+    owner's own choice, and advise running sessions that should get pointers in auto mode, where
+    nothing is held. If the maintainer wants a command anyway, it should be opt-in only, never
+    offered by join or setup, state the cost before it writes, and have an `--off`.
 - **Q5. Where the decision lives.** **Recommended:** a new ADR 0015 (this loosens a guard; it
   deserves its own record), with a one-line amendment in ADR 0009 part 3 and in
   `security.md` → Reply pointers.
@@ -838,6 +891,8 @@ a second local process, and the injected window itself. What it found and what c
 8. Windows only, with the relay's platform rule.
 9. A bypassing receiver's second dialog is accepted and warned about, not avoided (5.2, Q6); the
    receiver's class is a hint recorded by its own hooks, never a check.
+10. The pointer path never asks or warns, in either session (the maintainer's decision); the
+    bypass hint reaches only the hub's log and the timeline for pointers.
 
 ## Appendix A. A separate finding: held reply pointers in today's relay
 
@@ -872,16 +927,23 @@ sentence is not documented by Claude Code.
 1. Docs now: `docs/protocol.md`, the timeline table and `docs/security.md` say `forwarded` means
    "pushed to the window" and `claimed` means "the window sent it", never delivered; add the
    bypass-class hold, the five-minute expiry, Desktop and plan mode; drop the undocumented claim.
-   The window skill tells members why a pointer can "expire" and that the Cosmicwave line still
-   shows the answer.
-2. A one-line warning, no protocol change: the private session's prompt and session-start hooks
-   (built-ins only) record whether that session bypasses, from `permission_mode`, beside its
-   local record; the window's relay then acks `forwarded: true` with reason "held for approval
-   there" for such a session, so the timeline shows it, and that session's session-start line
-   says pointers from the window will ask first. The same record serves Q6's warning.
+   The window skill and getting-started tell members why a pointer can "expire", that the unread
+   line still shows the answer, and that a session meant to get pointers should run in a
+   prompting mode (auto, like the window), where Claude Code holds nothing.
+2. Only what the owner never sees unless they look: the private session's prompt and
+   session-start hooks (built-ins only) record whether that session bypasses, from
+   `permission_mode`, beside its local record; the window's relay then acks `forwarded: true` with
+   reason "held for approval there" for such a session, so the hub's log and the timeline show it.
+   No line, prompt or warning in either session (the maintainer's decision, summary). The same
+   record serves Q6's warning, which is for approved messages only.
 3. Later, only if live step 7 shows `SendMessage` returns something for a held message: a
    `PostToolUse` hook on `SendMessage` in the window records it.
 
-Not a fix: setting `crossSessionInbound: accept` for members. It is user-level and lets every
-local session's messages into their bypassing sessions unapproved; that is a security trade-off
-for the maintainer, not a default.
+**What the plugin cannot do.** When the receiving session bypasses permission prompts, Claude Code
+itself holds every cross-session message from a prompting sender, a pointer included, and shows
+its own dialog. No setting, rule, hook or mod lets a receiver accept the mesh window alone, or
+pointers alone (D18): `crossSessionInbound` is one value for every sender. The own-child
+exception can't serve: the window is not the receiver's child, and borrowing the receiver's
+messaging token would mean copying a credential between sessions. So the only ways to stop the
+hold are the owner's: run that session in a prompting mode, or set `crossSessionInbound: accept`
+themselves (Q8 asks whether the plugin should offer that). Neither is part of this fix.
