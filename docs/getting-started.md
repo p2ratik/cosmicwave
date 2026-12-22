@@ -224,6 +224,14 @@ runs (a second Claude account), the launcher starts the window in that account; 
 absolute path (no `~`). If it isn't set, the launcher clears one the terminal has, so the window
 starts your default account. `window init` prints which account the window uses.
 
+**Run `/cmw:window` in the same Claude account folder as your private sessions.** The launcher
+keeps the folder of the session that ran `window init` (`CLAUDE_CONFIG_DIR`, or the default
+`~/.claude`) until you run it again. The window finds your private sessions through the records
+their plugin keeps in that folder, so a window started under another folder can't pass them reply
+pointers: it tells you so, once per session. If `/cmw:window` stops before it writes anything (it
+can't find your agent, owner and Git rules), your existing window set-up is unchanged: the old
+launcher still starts the old window.
+
 **Start it each day** in a terminal, in your team's folder:
 
 ```bash
@@ -363,6 +371,9 @@ path.
   where 0.6.0 has no pointer, it is the only path, and it relies on the plugin's MCP server being
   a child of the Claude Code process, which the probe checks. Both need the session to have made
   a mesh call, as asking does.
+- The window passes pointers only to sessions under the same Claude account folder as itself
+  (above). For any other, it tells you once that it can't see that session, and the prompt line
+  is the only path.
 - `COSMICWAVE_RELAY=off` turns the pointers off for a session
   ([configuration.md](configuration.md#laptop-plugin)).
 - If the session closed before the answer came, the answer goes to your mesh window, which asks
