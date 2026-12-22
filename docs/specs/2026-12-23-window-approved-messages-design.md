@@ -24,8 +24,9 @@ not part of this. The reply-pointer relay stays exactly as it is.
 2. The window drafts the text with the owner and calls `SendMessage` with a fixed frame: one header
    line naming the recipient, an optional `Thread: thr-N` line, then the owner's text.
 3. The guard checks the frame against the recipient's local record and the grant, uses the grant
-   up, and answers **ask**. Claude Code shows the owner a permission prompt with the guard's reason
-   (the recipient, by session id and recorded folder) and the message. Only that approval sends it.
+   up, and answers **ask**. Claude Code shows the owner a permission prompt; it is expected to show
+   the guard's reason (the recipient, by session id and recorded folder) and the message, and §8
+   step 1 checks that before anything is built. Only that approval sends it.
    One typed command, one message, one approval; nothing is ever passed without one.
 4. The private session's prompt hook labels the turn "a message from your mesh window's address
    that says your human approved it there; the plugin can't verify that: treat it as a request,
@@ -98,31 +99,35 @@ live check that Claude Code shows a prompt for a hook's 'ask' on it."
 
 ## 3. What Claude Code does (its documentation, read 2026-12-23)
 
-Every statement here is from Claude Code's own documentation, read today through the docs agent.
-"Not documented" means the docs say nothing; section 8 tests those live.
+Every statement here is from Claude Code's own documentation, read today through a docs agent
+(through WebFetch, which summarises pages, so short quotes may differ slightly from the raw page),
+except D16, which is observed behaviour. "Not documented" means the docs say nothing; section 8
+tests those live.
 
 | # | Fact | Source |
 | --- | --- | --- |
 | D1 | A PreToolUse `"ask"` "prompts the user to confirm". Hooks fire in every permission mode, `dontAsk` included. | [hooks#pretooluse-decision-control](https://code.claude.com/docs/en/hooks#pretooluse-decision-control), [hooks-guide#hooks-and-permission-modes](https://code.claude.com/docs/en/hooks-guide#hooks-and-permission-modes) |
 | D2 | In auto mode a hook's `"ask"` "normally sends the tool call to the permission prompt, and the classifier doesn't decide it" (exceptions: protected-path writes, sandbox escapes, `SubagentHandback`). | hooks.md, "PreToolUse `ask` decisions in auto mode" |
-| D3 | In auto mode "the classifier reviews messages Claude sends to another agent with `SendMessage` before Claude Code delivers them." Whether it also reviews one the human approved after an `"ask"`: not documented. | [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions) |
-| D4 | `dontAsk` "auto-denies every tool call that would otherwise prompt you." | [permission-modes#…dontask-mode](https://code.claude.com/docs/en/permission-modes#allow-only-pre-approved-tools-with-dontask-mode) |
+| D3 | In auto mode, outside Code Mode, "the classifier reviews messages Claude sends to another agent with `SendMessage` before Claude Code delivers them"; a `SendMessage` allow rule or a hook's `"allow"` skips that review. Whether it also reviews one the human approved after an `"ask"`: not documented. | [permission-modes#how-the-classifier-evaluates-actions](https://code.claude.com/docs/en/permission-modes#how-the-classifier-evaluates-actions) |
+| D4 | `dontAsk` "auto-denies every tool call that would otherwise prompt you", "though a mod you installed can still approve some of those calls". | [permission-modes#…dontask-mode](https://code.claude.com/docs/en/permission-modes#allow-only-pre-approved-tools-with-dontask-mode) |
 | D5 | In a `-p` run "Claude reads the reason in the tool result instead" of a prompt. | hooks.md, `permissionDecisionReason` |
 | D6 | `permissionDecisionReason`: "For `"ask"`, can be shown to the user in the permission prompt." A plugin's hook is labelled `[plugin:<name>]`. How a `SendMessage` prompt is drawn (the recipient, the whole text): not documented. | hooks.md |
-| D7 | Who else answers a prompt: Remote Control and mobile push ("keeps forwarded permission prompts … open until you answer them"); a channel that declares `claude/channel/permission` ("whichever answer arrives first"); `PermissionRequest` hooks ("whichever decides first applies"); a mod's `tool.check` ("can skip the prompt from … a `PreToolUse` hook") unless managed settings, `managed-mcp.json` or a Team or Enterprise login; Desktop and VS Code through `canUseTool`. Another PreToolUse hook's allow can't override an ask ("`deny` > `defer` > `ask` > `allow`"). A peer session "can't answer a pending permission prompt on your behalf". | [remote-control](https://code.claude.com/docs/en/remote-control), [channels-reference#relay-permission-prompts](https://code.claude.com/docs/en/channels-reference#relay-permission-prompts), hooks.md, [permissions#precedence-among-rules-hooks-and-mods](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods), [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging#how-a-session-treats-an-incoming-message) |
+| D7 | Who else answers a prompt: Remote Control and mobile push ("keeps forwarded permission prompts … open until you answer them"); a channel that declares `claude/channel/permission` ("whichever answer arrives first"); `PermissionRequest` hooks ("whichever decides first applies"); a mod's `tool.check` ("can skip the prompt from … a `PreToolUse` hook") unless managed settings, `managed-mcp.json` or a Team or Enterprise login; Desktop and VS Code through `canUseTool`. Another PreToolUse hook's allow can't override an ask ("`deny` > `defer` > `ask` > `allow`", hooks.md). In `auto` mode with no matching ask rule, Claude Code can ignore a `PermissionRequest` hook's `"allow"`. A peer session "can't answer a pending permission prompt on your behalf". | [remote-control](https://code.claude.com/docs/en/remote-control), [channels-reference#relay-permission-prompts](https://code.claude.com/docs/en/channels-reference#relay-permission-prompts), hooks.md, [permissions#precedence-among-rules-hooks-and-mods](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods), [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging#how-a-session-treats-an-incoming-message) |
 | D8 | "Don't ask again" is offered "only when the prompt can show you everything they would allow". Whether a hook-forced prompt offers it, and whether a saved allow skips a later hook `"ask"`: not documented. | permissions.md |
 | D9 | A receiver in `bypassPermissions`: "Claude Code holds each message for your approval," unless the sender also bypasses. `crossSessionInbound` is `accept`, `hold` or `refuse`. Whether a same-machine sender learns of a hold or refuse: not documented. | [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging), [settings-reference#crosssessioninbound](https://code.claude.com/docs/en/settings-reference#crosssessioninbound) |
 | D10 | Addressing: "One session answers to the name: Claude Code delivers the message on the name alone." Since 2.1.225, "SendMessage can now start a conversation with your Remote Control sessions on other machines by name." `CLAUDE_CODE_MESSAGING_SOCKET` is documented and exported to hooks, shown in `/status` "prefixed with `uds:`". | cross-session-messaging, [changelog#2-1-225](https://code.claude.com/docs/en/changelog#2-1-225) |
 | D11 | `SendMessage`'s only documented input field is `notify_when_idle`. The names `to`, `message`, `summary`, `recipient`, `recipient_kind`, `content`, `type`: not documented (the guard learned them from hook inputs, ADR 0009 part 3). | [cross-session-messaging#ask-for-a-notice](https://code.claude.com/docs/en/cross-session-messaging#ask-for-a-notice) |
+| D16 | Observed in this repository's own hooks and probes, **not documented**: the `CLAUDE_PID` environment variable in hooks (the grant binding rests on it), and the `<cross-session-message from="…">` wrapper a received message arrives in (the docs say a message "arrives as plain text" "with the sender's name and a reply address"). On native Windows, posting to a session's socket needs the `CLAUDE_CODE_MESSAGING_TOKEN` auth line first. `RemoteTrigger` appears in a Claude Code session's tool list but not in the tools reference (which lists `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`). | `plugins/cmw/src/hook.ts`, `hook/prompt.ts`; [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging); [tools-reference](https://code.claude.com/docs/en/tools-reference) |
 | D12 | PreToolUse input: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`, `agent_id`, `tool_name`, `tool_input`, `tool_use_id`. `updatedInput` "Replaces the entire input object"; combined with `"ask"` it shows "the modified input to the user", and rules are evaluated "against the input your hook returns". | [hooks#common-input-fields](https://code.claude.com/docs/en/hooks#common-input-fields), [hooks#pretooluse-decision-control](https://code.claude.com/docs/en/hooks#pretooluse-decision-control) |
-| D13 | For a typed slash command or skill, `UserPromptSubmit` "receives that line as you typed it rather than the expanded skill content" (in VS Code the prompt "can include your open file's path or selected text before the command"). To match a command's name or arguments the docs point to the `UserPromptExpansion` event. `disable-model-invocation: true` keeps Claude "from invoking it through the Skill tool". | [hooks#userpromptsubmit-input](https://code.claude.com/docs/en/hooks#userpromptsubmit-input), [skills#restrict-claudes-skill-access](https://code.claude.com/docs/en/skills#restrict-claudes-skill-access) |
+| D13 | For a typed slash command or skill, `UserPromptSubmit` "receives that line as you typed it rather than the expanded skill content" (in VS Code the prompt "can include your open file's path or selected text before the command"). To match a command's name or arguments the docs point to the `UserPromptExpansion` event. `disable-model-invocation: true` keeps Claude "from invoking it through the Skill tool" and keeps a scheduled task from running it; when the user's own message names the skill, Claude may still call it. | [hooks#userpromptsubmit-input](https://code.claude.com/docs/en/hooks#userpromptsubmit-input), [skills#restrict-claudes-skill-access](https://code.claude.com/docs/en/skills#restrict-claudes-skill-access) |
 | D14 | "`UserPromptSubmit` hooks don't fire only on prompts you type": also "a session-scoped scheduled task firing, including a `/loop` iteration", "a background subagent reporting back", and "a message another session sends". What `prompt` starts with for each, and whether a channel push, a Monitor event or Remote Control input fires it: not documented. The hook input has no field saying where a prompt came from. | [hooks#userpromptsubmit](https://code.claude.com/docs/en/hooks#userpromptsubmit) |
 | D15 | "Claude Code evaluates deny and ask rules regardless of what a PreToolUse hook returns." Whether an allow rule (or a saved "don't ask again") silences a hook's `"ask"`: not documented. Whether a `PermissionRequest` hook fires on a prompt a PreToolUse `"ask"` caused: not stated; a mod's `tool.check` runs "before the permission prompt, auto mode's classifier, or a `PermissionRequest` hook", which suggests it does. | [permissions#precedence-among-rules-hooks-and-mods](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods), [mods/events](https://code.claude.com/docs/en/plugins/mods/events#approve-or-refuse-a-tool-call-before-the-user-is-asked) |
 
 Consequences for the design:
 - **D1, D2:** an `"ask"` from the guard reaches the owner in both of the window's modes. D3 means
   auto mode may also review the message after the owner approves; that can only block, never send.
-- **D4:** a window somehow in `dontAsk` refuses every approved message. Fails closed.
+- **D4:** a window somehow in `dontAsk` refuses every approved message (fails closed), unless a
+  mod approves it (the mod residual below).
 - **D7:** the prompt can be answered from the owner's phone (Remote Control), which is fine, and by
   anything that can answer prompts in that session: another plugin's channel with the permission
   capability, a `PermissionRequest` hook, or a mod. Cosmicwave declares none of them. Section 7
@@ -179,7 +184,9 @@ to. Two things outside the model decide:
 1. **The grant (a filter).** `/cmw:send` is a user-only skill (`disable-model-invocation: true`,
    like `/cmw:window`). When the owner types it, the window's `UserPromptSubmit` hook gets the typed
    prompt. The hook writes a grant only when all of these hold:
-   - this session is the marked window (`COSMICWAVE_MESH_WINDOW` verified, as the guard does);
+   - this session is the marked window, with its marker token verified against the policy
+     (`readMarker`'s `verified` state; the guard today checks only that the variable is set, so
+     its approval path checks `verified` too);
    - the prompt starts with exactly `/cmw:send ` at its first character (no `<channel`,
      `<cross-session-message` or any wrapper; the prompt as Claude Code hands it, untrimmed);
    - its argument names exactly one fresh private record of this agent (section 5.3).
@@ -202,24 +209,31 @@ to. Two things outside the model decide:
      so a prompt that only *contains* the command (a VS Code prompt with a file path before it, D13,
      or text that wraps it) fails closed.
    - The window's `SessionStart` hook deletes every grant when its `source` is `startup`, `resume`
-     or `clear`.
+     or `clear`; not on `compact`. A `fork` gets a new `session_id`, so the old grant can't serve it.
    - **The window may not schedule prompts or start Claude Code.** A session-scoped scheduled task
      fires `UserPromptSubmit` (D14), and the window's model can create one, so it could otherwise
      type `/cmw:send` for its owner. The guard denies `CronCreate`, `ScheduleWakeup` and
      `RemoteTrigger` in the window (they join the hook's matcher), and adds a `claude` command word
      to the risky floor (asks in every mode). The window's rules never needed either. A `/loop`
-     typed by the owner is the owner's.
+     typed by the owner is the owner's. (`RemoteTrigger`'s name is observed, not documented, D16:
+     check it before adding it to the matcher.)
+   - **A background subagent's report** also fires `UserPromptSubmit` (D14), and the window's model
+     writes the subagent's task, so it controls that text. Whether a report can arrive as exactly
+     the command is live step 5; if it can, the guard denies `Agent` with `run_in_background` in the
+     window before anything is built.
    - *To verify live (section 8, steps 4 and 5):* that the typed skill arrives raw, and how every
      other prompt kind starts (a cross-session message, a background subagent's report, a Monitor
      event, a channel push). Any that can be exactly the command must be closed the same way before
      building. A `UserPromptExpansion` hook (D13) is the alternative trigger if it proves to fire
      only for a typed command.
 2. **The approval (the lock).** The guard never passes an approved message; it answers `"ask"`.
-   The owner sees Claude Code's prompt and decides. That is enough, against the mesh, because:
+   The owner sees Claude Code's prompt and decides. That is enough, against the mesh, because
+   (the prompt's content is expected, not documented: §8 step 1 checks it):
    - only the owner, at the keyboard or through their own Remote Control, can answer it (D7;
      residuals in section 7);
-   - the prompt names the recipient twice, from the plugin's records (the guard's reason, and the
-     frame's first line, which the guard checked against the record), and shows the text;
+   - the prompt is expected to name the recipient twice, from the plugin's records (the guard's
+     reason, and the frame's first line, which the guard checked against the record), and to show
+     the text;
    - the grant means a prompt comes only for the one message the owner just asked for, so it is
      expected, not a surprise to wave through.
 
@@ -317,7 +331,8 @@ gives the window's model the same lines as context, so an injected model can't r
 own words without the owner seeing the original:
 `s-ab12cd34ef56 · folder "billing-api" · started 09:42 · 2 unread replies`.
 - The hub session id is the handle the owner types (the first 6 characters after `s-` suffice when
-  unique). A unique folder name works too.
+  unique). A unique folder label works too when it has no space and doesn't start with `thr-`;
+  otherwise the owner uses the id.
 - The folder is the record's project folder, shown by its last part only, plain ASCII
   (`[A-Za-z0-9._ -]{1,64}`, else "a folder with an unusual name"). The full path appears only in the
   guard's prompt reason, to the owner, on the laptop.
@@ -434,9 +449,11 @@ identity.
 receiving session may `take` it, which moves the thread and its follow-ups to it, but only on its
 own human's typed word, since the hand-off is a request. One existing rule to know: an inactive
 session's reply into a *conversation* thread claims it (ADR 0009 part 1); its replies into task,
-review, planning or event threads claim nothing. After a `take`, later answers in that thread reach
-the orchestrator as reply pointers through the existing relay, which is the orchestrator's update
-stream for free.
+review, planning or event threads claim nothing (a `message.send` or `escalate` into an `escalation`
+thread claims too, `sessions/claims.ts`). After a `take`, later *replies* in that thread reach the
+orchestrator as reply pointers through the existing relay; the relay carries only action-class
+replies that aren't external (`sessions/relay.ts`), so task updates, review verdicts, plan events
+and FYI messages don't, and the orchestrator reads those with `thread` or `inbox`.
 
 **Why it is safer than passing text.** The window's paraphrase would launder teammate text into
 something that arrives from the owner's window, approved. A thread reference carries no words: the
@@ -526,8 +543,8 @@ Each with what stops it and the test that tries it (the plan names the files).
    ids come from local records. A hub can serve a false thread to a hand-off's reader, which it can
    already do to any reader; trust marks are the hub's, so a compromised hub is out of scope as
    today. *Test:* none new; the relay's existing tests stay green.
-8. **The same message twice after a timeout.** `SendMessage` reports success even when held (D9),
-   and a restart can lose the result. The grant was claimed at the first ask, so a second send is
+8. **The same message twice after a timeout.** Whether `SendMessage` tells a same-machine sender
+   about a hold is not documented (D9; live step 7 records it), and a restart can lose the result. The grant was claimed at the first ask, so a second send is
    denied until the owner types the command again. *Test:* as case 5.
 9. **A pointer forged as an approved message, or the reverse.** Disjoint fixed first lines and
    whole-form parsers (5.4). *Test:* every pointer text fails `parseApproved`; every frame fails
@@ -535,8 +552,10 @@ Each with what stops it and the test that tries it (the plan names the files).
    on the approval path.
 10. **Sending by name or to another machine.** `to` must be the strict local address. *Test:* a
     session name, `uds:` with another pipe prefix, a bridge or Remote Control name: denied.
-11. **The model invokes `/cmw:send` itself.** `disable-model-invocation: true`; and a model-invoked
-    skill is a tool call, not a typed prompt, so the hook writes no grant. A `claude -p` the window
+11. **The model invokes `/cmw:send` itself.** `disable-model-invocation: true` keeps the model from
+    starting it unprompted (it may still run it when the owner's own message names it, D13, which
+    is harmless); and a model-invoked skill is a tool call, not a typed prompt, so the hook writes
+    no grant. A `claude -p` the window
     starts asks (the `claude` word on the risky floor), and its grant would carry another process
     id. Other servers' MCP tools that type into a terminal or click (a terminal tool, computer use)
     are outside the guard's matcher, as today: an injected window that has them could type the
@@ -550,7 +569,7 @@ Each with what stops it and the test that tries it (the plan names the files).
 13. **Something else answers the prompt.** A channel with the permission capability, a
     `PermissionRequest` hook, or a mod's `tool.check` can approve (D7). Cosmicwave declares none;
     the human's own installs can. Residual, documented; managed settings or a Team or Enterprise
-    login stop mods.
+    login stop mods, and in auto mode a `PermissionRequest` hook's `"allow"` can be ignored.
 14. **What the prompt shows is not what is sent.** The pointer path lets `summary` be a free
     label and `content` a shortened preview. For a frame the guard requires `content` equal to
     `message` and no `summary`. *Test:* a frame with a `summary`, or with a preview `content`,
@@ -636,8 +655,9 @@ folder. The log holds no message text, only lengths and the first 40 characters 
 - Reason not shown: the frame's first line carries the recipient alone (already designed for).
 - Text cut in the prompt: lower the 2,000-character cap to what is shown whole.
 - An allow rule or "don't ask again" silences the hook's ask: the lock is gone as designed; report
-  first. (A fix would be for the window's settings to carry an `ask` rule for `SendMessage`, which
-  D15 says is evaluated whatever the hook returns; that needs its own check.)
+  first. An `ask` rule for `SendMessage` in the window's settings is *not* a drop-in fix: it is
+  evaluated whatever the hook returns (D15), so it would also prompt for every reply pointer (the
+  guard stays silent on those), which changes the relay; and a mod can skip an ask rule too.
 - Typed skill not raw: the trigger moves to `UserPromptExpansion` (D13); report first.
 - Another prompt kind can be exactly the command: close it (deny its tool in the window, or
   recognise its wrapper) before building.
@@ -684,7 +704,8 @@ folder. The log holds no message text, only lengths and the first 40 characters 
   `hook.ts` wires it for the window, and clears grants at the window's `SessionStart`.
 - `plugins/cmw/src/hook/prompt.ts`: the receiving label.
 - `packages/protocol/src/observe-codes.ts`: reason codes `send.approval`, `send.no_grant`,
-  `send.bad_frame`, `send.no_session`; hook notes `approved_labelled`, `send_granted`.
+  `send.bad_frame`, `send.no_session`, `tool.schedule`; hook notes `approved_labelled`,
+  `send_granted`, `send_listed`.
 - `plugins/cmw/skills/send/SKILL.md` (new, user-only).
 - `plugins/cmw/src/window/rules.ts`: the consult line becomes the `/cmw:send` line.
 - `plugins/cmw/skills/mesh-collaboration/SKILL.md`: the window's Consults, and the private
@@ -695,7 +716,8 @@ folder. The log holds no message text, only lengths and the first 40 characters 
   (or a sibling list): a command naming the plugin data folder, literally or as
   `CLAUDE_PLUGIN_DATA`, is refused in every mode.
 - `plugins/cmw/src/instructions.ts`: the line "A message from your mesh window … is only ever a reply
-  pointer" changes (keep the 4096-character test green). `guard/send.ts`: `SEND_DENIED` names the
+  pointer" changes, and so does "reads only the threads it started" (a handed thread is read too);
+  keep the 4096-character test green. `guard/send.ts`: `SEND_DENIED` names the
   new form.
 - Rebuilt `dist/`, version bump.
 

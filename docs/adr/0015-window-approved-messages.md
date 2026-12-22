@@ -31,8 +31,9 @@ messaging. Edits outside task worktrees and a window mode with its checks off ar
 - **Every message is approved.** The guard answers `"ask"` for a `SendMessage` whose text is the
   approved-message frame, to the address of the one fresh local record of the owner's private
   session that matches the frame, made by the window itself (not a subagent), with `content` equal
-  to `message` and no `summary`, under an unused grant that matches. Claude Code's permission prompt shows the owner the
-  guard's reason (the recipient's session id and folder) and the text. Without a grant, or with any
+  to `message` and no `summary`, under an unused grant that matches. Claude Code's permission prompt is expected to show the
+  owner the guard's reason (the recipient's session id and recorded folder) and the text; the live
+  check confirms that before anything is built. Without a grant, or with any
   mismatch, it denies. It never passes one.
 - **Only the owner's own sessions on this laptop.** Recipients come from the plugin's own records:
   the same agent and mesh, fresh, relay on, not the window, a strict local address. `ListAgents`

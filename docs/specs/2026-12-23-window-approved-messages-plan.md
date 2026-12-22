@@ -7,7 +7,8 @@
 
 **Goal:** The owner types `/cmw:send <session> [thr-N…]` in the mesh window; the window's
 `SendMessage` of a fixed frame to that private session is asked about (never passed) by the guard,
-and the receiving private session labels it a request from the window that its human approved.
+and the receiving private session labels it a request from the window's address that says its
+human approved it (which the receiver can't verify).
 
 **Architecture:** The window's `UserPromptSubmit` hook turns a typed `/cmw:send` into a one-message
 grant file bound to the window's Claude Code session and process and to the typed threads. The guard's `SendMessage` check gains a second path: a valid frame, to the address of a
@@ -72,14 +73,14 @@ answer, as design §8 "What each answer changes" says.
 
 **Files:**
 - Modify: `packages/protocol/src/observe-codes.ts`
-- Test: `packages/protocol/src/observe-codes.test.ts` (existing list tests)
+- Test: `packages/protocol/src/observe.test.ts` (existing list tests)
 
 **Interfaces:**
 - Produces: reason codes `send.approval`, `send.no_grant`, `send.bad_frame`, `send.no_session`,
   `tool.schedule`; hook notes `approved_labelled`, `send_granted`, `send_listed`.
 
 - [ ] **Step 1:** Add the codes to the existing tests' expected lists; run
-  `pnpm vitest run packages/protocol/src/observe-codes.test.ts`; expect FAIL.
+  `pnpm vitest run packages/protocol/src/observe.test.ts`; expect FAIL.
 - [ ] **Step 2:** Add them to `REASON_CODES` and `HOOK_NOTES`; run again; expect PASS.
 - [ ] **Step 3:** Update `docs/security.md#reason-codes` with one line each. Commit.
 
@@ -161,7 +162,9 @@ with `\n`. Plain ASCII with no apostrophe, as the pointer, so a retyped quote fa
   - `clearGrants(dir: string): void`
   - `GRANT_MS = 10 * 60_000`
   - `parseSendCommand(prompt: unknown): { handle: string | null; threads: string[] } | null`
-    — null unless the whole prompt matches `^/cmw:send(?: (\S+))?((?: thr-[1-9]\d{0,11}){0,5})$`
+    — null unless the whole prompt matches `^/cmw:send(?: (\S+))?((?: thr-[1-9]\d{0,11}){0,5})$`,
+    and the handle, when present, doesn't start with `thr-` (so `/cmw:send thr-3` is refused, not
+    read as a handle)
   - `sendCommandLine(cmd, sessions: LocalSession[], now: number, write: (g: SendGrant) => void): PromptLine`
     — no handle: the candidate list (`send_listed`); one match by hub session id, its unique
     6+-character prefix after `s-`, or a unique `folderLabel`: write the grant (with the hook
@@ -172,7 +175,7 @@ with `\n`. Plain ASCII with no apostrophe, as the pointer, so a retyped quote fa
 
 - [ ] **Step 1: Failing tests** (`send-command.test.ts`): `parseSendCommand` is null for
   `' /cmw:send s-ab'`, `'/cmw:send s-ab\n'`, `'please /cmw:send s-ab'`, `'C:\\a.ts /cmw:send s-ab'`,
-  `'/cmw:send s-ab now'`, `'/cmw:send s-ab keep'`, six threads, and a non-string; matches
+  `'/cmw:send s-ab now'`, `'/cmw:send thr-3'`, `'/cmw:send s-ab keep'`, six threads, and a non-string; matches
   `'/cmw:send'`, `'/cmw:send s-ab12cd thr-3 thr-4'`. `sendCommandLine` writes no grant for an
   ambiguous folder, a stale or other-agent record, or the window's own session.
   (`send-grant.test.ts`): `claimGrant` is true once and false the second time, also for two
@@ -182,7 +185,7 @@ with `\n`. Plain ASCII with no apostrophe, as the pointer, so a retyped quote fa
 - [ ] **Step 2:** Run both files; expect FAIL.
 - [ ] **Step 3:** Implement. In `hook.ts`, for `UserPromptSubmit` in a session whose marker state
   is `verified` (`readMarker`, as the guard), call `sendCommandLine` before `promptContext`; at the
-  window's `SessionStart` (`startup` and `clear`), `clearGrants(dir)`.
+  window's `SessionStart` (`startup`, `resume` and `clear`; not `compact`), `clearGrants(dir)`.
 - [ ] **Step 4: Entry test** in `hook.entry.test.ts`: the built hook, marked and verified, given
   `/cmw:send s-…` with a fresh record in a temp data folder, writes the grant and prints the line;
   unmarked or unverified, writes none.
@@ -202,10 +205,10 @@ with `\n`. Plain ASCII with no apostrophe, as the pointer, so a retyped quote fa
 **Interfaces:**
 - Consumes: Tasks 2 to 4.
 - Produces:
-  - `GuardContext` gains `sessions?: () => LocalSession[]`, `grants?: { live(hubSessionId: string, hex: string, now: number): boolean }`,
+  - `GuardContext` gains `sessions?: () => LocalSession[]`, `verified?: boolean` (`readMarker`'s state is `verified`; the approval path denies without it),
     `ownAddress?: string | null` (from `CLAUDE_CODE_MESSAGING_SOCKET`), `claudePid?: number`
     (`CLAUDE_PID`); the hook input's `session_id` and `agent_id` are read in `decide`
-  - `grants?` becomes `{ claim(want: Omit<SendGrant, 'expiresAt'>, now: number): boolean }`
+  - and `grants?: { claim(want: Omit<SendGrant, 'expiresAt'>, now: number): boolean }`
   - `approvedSend(args, message: string, hex: string, ids: { sessionId: unknown; agentId: unknown }, ctx: GuardContext): GuardDecision` — `ask`
     with code `send.approval` and the reason
     `mesh window: send this message to your private session <id>, recorded folder <full project folder>? It arrives as a request from this window, not as your command. Approve only if you typed /cmw:send for it and have read it.`
@@ -217,6 +220,7 @@ with `\n`. Plain ASCII with no apostrophe, as the pointer, so a retyped quote fa
   - denies `send.no_grant` without a grant, with a used grant, with a grant for other threads, and
     with a grant whose `claudePid` or `claudeSessionId` differs;
   - denies `send.bad_frame` for a `summary`, a preview `content`, or an `agent_id` in the input;
+  - denies when the marker is set but not `verified`;
   - denies `send.no_session` when two fresh records hold the address; `send.no_session` for a stale record, another agent,
     relay off, the window's own hub session or address; `send.bad_frame` for a frame naming
     another session than the record for `to`, or another folder label;
@@ -227,6 +231,8 @@ with `\n`. Plain ASCII with no apostrophe, as the pointer, so a retyped quote fa
     existing codes;
   - `CronCreate`, `ScheduleWakeup`, `RemoteTrigger` denied in the window (`tool.schedule`),
     passed unmarked;
+  - (only if Task 0 step 5 showed a background subagent's report can be exactly the command)
+    `Agent` with `run_in_background` denied in the window;
   - in auto mode, `claude -p x` asks (`command.risky`); a command naming `CLAUDE_PLUGIN_DATA` or
     the plugin data folder's path is refused in every mode;
   - the existing `send.test.ts` passes unedited.
