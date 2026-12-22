@@ -54,6 +54,16 @@ messaging. Edits outside task worktrees and a window mode with its checks off ar
   prompt, dialog or warning from the plugin in the window or the receiving session. Approval and
   warnings are for approved messages only. Claude Code's own hold in a receiver that bypasses
   permission prompts is outside the plugin's control: no setting accepts one sender only.
+- **An opt-in `/cmw:inbound` (decided 2026-12-23).** The maintainer: "we make it a small command which set crossSessionInbound to accept and this will not be a general setting". A
+  user-only command sets `crossSessionInbound: accept` in the person's own user settings after a
+  plain warning and one typed confirmation, and `/cmw:inbound off` restores the earlier value. It is
+  never on by default, never set by the plugin on its own, never offered by join, setup or the
+  window, never run in the mesh window, and its write needs a grant only the typed command
+  creates. Accepted costs: `accept` is one user-wide value for every local sender into every
+  session, including those with permission prompts off; it removes the receiving side's second
+  approval of approved messages; remote senders' coverage is not stated; managed, `--settings`,
+  project or local values can override it; it is the plugin's first change to a protection
+  setting. Design Appendix B; it can ship on its own.
 
 ## Consequences
 
@@ -75,7 +85,7 @@ messaging. Edits outside task worktrees and a window mode with its checks off ar
   each message (sender and preview), dropped after five minutes unanswered by default, and the
   window isn't told. Prompting receivers (default, `acceptEdits`, auto, `dontAsk`) get no second
   dialog. The window warns before asking, from a hint the receiver's own hooks record; it never
-  touches `crossSessionInbound`.
+  touches `crossSessionInbound` (only the person's own `/cmw:inbound` does; see Decision).
 - Windows only, with the relay's platform rule.
 - The threat note is in [security.md → Approved messages from the mesh
   window](../security.md#approved-messages-from-the-mesh-window) (to be written with the build).
@@ -86,8 +96,7 @@ Q1 pre-approved hand-offs (recommended: not in v1), Q2 a grant for more than one
 (recommended: no), Q3 auto mode (recommended: allow, residual documented), Q4 receiver opt-in
 (recommended: none beyond `COSMICWAVE_RELAY=off`), Q6 approved messages to receivers that bypass
 permission prompts (recommended: send and warn), Q7 a visible signal for a dropped pointer
-(recommended: none new), Q8 an opt-in command that sets `crossSessionInbound: accept` (recommended:
-no; document it). See design §9. Design Appendix A records a separate finding in
+(recommended: none new). Q8 is decided (above). See design §9. Design Appendix A records a separate finding in
 today's relay: pointers to bypassing sessions are held and can expire unseen.
 
 ## Amendment to ADR 0009 (to apply with the build)

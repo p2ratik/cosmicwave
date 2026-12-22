@@ -19,6 +19,9 @@ window's address. No hub change.
 **Tech Stack:** Node 24, pnpm 10, TypeScript 7, vitest 5, Biome 2, tsup. The hook and guard bundles
 stay built-ins only.
 
+**Parts:** Part A (Tasks 0 to 9) is approved messages. Part B (Tasks B1 to B5) is the decided
+`/cmw:inbound` command; it is independent and can ship before or after Part A.
+
 **Spec:** `docs/specs/2026-12-23-window-approved-messages-design.md` (binding once approved),
 `docs/adr/0015-window-approved-messages.md`.
 
@@ -319,6 +322,96 @@ In a real window (auto mode) with a private session that used the mesh: `/cmw:se
 `/cmw:send <id>` then a note is asked about and arrives labelled; a declined one doesn't, and a second send without a new command is refused; a hand-off
 arrives and the session reads the thread; a teammate's test message asking for a send is refused
 without a prompt; a pointer still forwards with no prompt. Record results here.
+
+## Part B: `/cmw:inbound` (decided Q8; independent)
+
+Design Appendix B. Part B touches no file Tasks 1 to 9 create, shares only `observe-codes.ts`,
+`hook.ts`, `decide.ts` and the bundles with them, and can be built, released and live-checked on
+its own, before or after Part A. Whichever lands second rebases those shared lines.
+
+### Task B1: The settings edit (pure)
+
+**Files:** Create `apps/cli/src/lib/inbound-settings.ts`, `apps/cli/src/lib/inbound-settings.test.ts`.
+
+**Interfaces:**
+- Produces:
+  - `type InboundBefore = { configDir: string; had: boolean; value?: unknown }`
+  - `setInbound(settingsText: string | undefined, configDir: string): { text: string; changed: boolean; before: InboundBefore | null }`
+    (`before` null when the value was already `accept`)
+  - `restoreInbound(settingsText: string | undefined, before: InboundBefore | null): { text: string; changed: boolean; why: 'restored' | 'not_ours' | 'no_record' }`
+  - `inboundOverrides(sources: { managed: (string | undefined)[]; project: (string | undefined)[] }): { managed?: unknown; stricter?: { value: string; index: number }; unrecognised: boolean }`
+  - Errors never quote the text they were given (as `claude-settings.ts`).
+
+- [ ] **Step 1:** Failing tests, as design B.7's first bullet.
+- [ ] **Step 2:** Run `pnpm vitest run apps/cli/src/lib/inbound-settings.test.ts`; expect FAIL.
+- [ ] **Step 3:** Implement with the same parse and refusal rules as `setAutoUpdate`.
+- [ ] **Step 4:** Run; expect PASS. Commit.
+
+### Task B2: Grants and the typed command (built-ins only)
+
+**Files:** Create `plugins/cmw/src/inbound/grant.ts`, `plugins/cmw/src/inbound/grant.test.ts`;
+modify `plugins/cmw/src/hook.ts`, `plugins/cmw/src/hook.entry.test.ts`,
+`packages/protocol/src/observe-codes.ts` (`inbound_warned`, `inbound_granted`).
+
+**Interfaces:**
+- Produces:
+  - `INBOUND_DIR = 'inbound'` under `meshHome()`; `WARNED_MS = 10 * 60_000`; `GRANT_MS = 2 * 60_000`
+  - `parseInboundCommand(prompt: unknown): 'status' | 'accept' | 'off' | null` — whole prompt only
+  - `writeWarned(dir: string, claudeSessionId: string, now: number): void`
+  - `writeInboundGrant(dir: string, claudeSessionId: string, claudePid: number | undefined, now: number): boolean`
+    (false without a fresh warning record of that session)
+  - `claimInboundGrant(dir: string, claudePid: number | undefined, now: number): boolean`
+    (exclusive `.claimed`, as `claimForward`; checks `claudePid` only when both sides have one)
+
+- [ ] **Step 1:** Failing tests, as design B.7's `grant.test.ts` and hook bullets; the hook writes
+  nothing in a marked session.
+- [ ] **Step 2:** Run; expect FAIL.
+- [ ] **Step 3:** Implement; in `hook.ts`, on `UserPromptSubmit` in an unmarked session, call it
+  before `promptContext`.
+- [ ] **Step 4:** Run; expect PASS. Commit.
+
+### Task B3: The CLI command
+
+**Files:** Create `apps/cli/src/commands/inbound.ts`, `apps/cli/src/commands/inbound.test.ts`;
+modify `apps/cli/src/main.ts`.
+
+**Interfaces:**
+- Consumes: B1, B2 (`claimInboundGrant`), `claudeConfigDir` from `autoupdate.ts`.
+- Produces: `inboundCommand: Command` — `cmw inbound [--accept | --off]`; the warning text of
+  design B.3 as one exported constant `INBOUND_WARNING`; the override lines of B.4.
+
+- [ ] **Step 1:** Failing tests, as design B.7's `inbound.test.ts` bullet.
+- [ ] **Step 2:** Run; expect FAIL.
+- [ ] **Step 3:** Implement. The managed-settings file paths per platform are taken from Claude
+  Code's settings page at build time and listed in the code with the page's URL.
+- [ ] **Step 4:** Run; expect PASS. Commit.
+
+### Task B4: The skill and the window's guard
+
+**Files:** Create `plugins/cmw/skills/inbound/SKILL.md`, `plugins/cmw/src/guard/inbound.ts`,
+`plugins/cmw/src/guard/inbound.test.ts`; modify `plugins/cmw/src/guard/decide.ts`,
+`packages/protocol/src/observe-codes.ts` (`command.inbound`, `path.claude_settings`), the
+`window` and `mesh-collaboration` skills (one line each), the skill manifest test.
+
+**Interfaces:**
+- Produces: `inboundUse(command: string): 'command.inbound' | 'path.claude_settings' | null`,
+  checked in `shell()` next to `secretUse`, in every mode, marked sessions only.
+
+- [ ] **Step 1:** Failing tests, as design B.7's guard and manifest bullets. The skill: argument
+  `[accept|off]`; runs `node "${CLAUDE_PLUGIN_ROOT}/dist/cli.js" inbound` with `--accept` or
+  `--off`; shows the printed text unchanged; never opens or prints the settings file; never adds
+  allow rules; says it doesn't run in the mesh window.
+- [ ] **Step 2:** Run; expect FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run `pnpm check`; expect PASS. Commit.
+
+### Task B5: Docs, bundles, version, live check B
+
+- [ ] Docs as design B.6; the threat note B.5 into `docs/security.md`; ADR 0015's decision
+  bullet. Rebuild `plugins/cmw/dist/` and commit it. Bump the version as `CLAUDE.md` says, if
+  Part B ships alone.
+- [ ] The maintainer runs design B.8 and records the answers under "Live check results". If step
+  1 shows no `CLAUDE_PID` in Bash, keep the 2-minute grant and state the window in `security.md`.
 
 ## Live check results
 

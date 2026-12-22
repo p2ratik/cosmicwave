@@ -40,7 +40,7 @@ not part of this. The reply-pointer relay stays exactly as it is.
    mode with bypass available) shows its own dialog for every approved message, with the sender
    and a preview, and drops it after five minutes unanswered by default. Receivers in default,
    `acceptEdits`, auto or `dontAsk` mode get it with no second dialog. The window tells the owner
-   which case applies before asking (5.2), and never changes the receiver's settings. This is for
+   which case applies before asking (5.2), and never changes the receiver's settings on its own. This is for
    approved messages only.
 
 **A reply pointer never asks.** The maintainer's decision (2026-12-23), in the maintainer's own words: "its okay if its a message but what if its a relay ?? If its a relay I dont want any dialog box or warning in either sessions this can be considered only if its a message from another session not a relay ."
@@ -80,9 +80,10 @@ lock. Manual mode closes this (every unlisted command asks). Section 5.1 has the
 - Q7. A pointer held and dropped in a bypassing session is lost without a sign. Add one visible
   signal? *Recommended: no new signal; the existing unread line stays as it is, and the docs say
   why a pointer can expire.*
-- Q8. Offer an opt-in way for the owner to set `crossSessionInbound: accept` in their own user
-  settings, so bypassing sessions stop holding pointers? *Recommended: no command; document the
-  setting and its cost, and advise running sessions that should get pointers in auto mode.*
+- Q8. **Decided** (2026-12-23): "we make it a small command which set crossSessionInbound to accept and this will not be a general setting". An opt-in
+  `/cmw:inbound` sets `crossSessionInbound: accept` in the person's own user settings, after a
+  warning and one typed confirmation; `/cmw:inbound off` restores the earlier value. Never on by
+  default. Appendix B; it ships on its own.
 
 **What the maintainer does at the keyboard (section 8):** one live check, about 40 minutes, with
 two scratch Claude Code sessions and a 20-line scratch hook. It needs no mesh. It answers what the
@@ -151,6 +152,7 @@ tests those live.
 | D11 | `SendMessage`'s only documented input field is `notify_when_idle`. The names `to`, `message`, `summary`, `recipient`, `recipient_kind`, `content`, `type`: not documented (the guard learned them from hook inputs, ADR 0009 part 3). | [cross-session-messaging#ask-for-a-notice](https://code.claude.com/docs/en/cross-session-messaging#ask-for-a-notice) |
 | D16 | Observed in this repository's own hooks and probes, **not documented**: the `CLAUDE_PID` environment variable in hooks (the grant binding rests on it), and the `<cross-session-message from="…">` wrapper a received message arrives in (the docs say a message "arrives as plain text" "with the sender's name and a reply address"). On native Windows, posting to a session's socket needs the `CLAUDE_CODE_MESSAGING_TOKEN` auth line first. `RemoteTrigger` appears in a Claude Code session's tool list but not in the tools reference (which lists `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`). | `plugins/cmw/src/hook.ts`, `hook/prompt.ts`; [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging); [tools-reference](https://code.claude.com/docs/en/tools-reference) |
 | D18 | No way to accept one sender or one kind of message only: `crossSessionInbound` is "string, one of" `accept`, `hold`, `refuse`, and applies to every message; inbound permission rules are not documented (only deny rules on `SendMessage` and `ListAgents`, outbound); no hook or `PermissionRequest` answer releases a held message (not documented); a mod's `session.receive` can only consume or pass on, and "`next(e)` rejects when the message isn't delivered". The docs warn the sender's name "is whatever the sender wrote" and `from` "is forgeable by any same-user process". The one built-in exception, messages "from the session's own child processes", is verified on native Windows only by the receiver's `CLAUDE_CODE_MESSAGING_TOKEN`; a sibling session never qualifies in any documented example, and handing it that token would be handing over a credential. `accept` in user settings "applies to every session you run", for every local sender of that OS user, unless managed settings or `--settings` set a value, and a stricter project or local value still wins; whether it covers remote or Remote Control senders: not stated. The docs: "Use `accept` only when you trust the sessions that can message the app." | [settings-reference#crosssessioninbound](https://code.claude.com/docs/en/settings-reference#crosssessioninbound), [https://code.claude.com/docs/en/cross-session-messaging#the-sessions-inbox-socket](https://code.claude.com/docs/en/cross-session-messaging#the-sessions-inbox-socket), [plugins/mods/api](https://code.claude.com/docs/en/plugins/mods/api), [agent-sdk/typescript#peer-origin-fields](https://code.claude.com/docs/en/agent-sdk/typescript#peer-origin-fields) |
+| D19 | `.claude` is a protected directory (exceptions: `.claude/worktrees/`, plan files, memory, a background job's tmp); so are `.claude.json`, `.mcp.json` and any `--settings` file. A protected-path write is "Prompted" in `default` and `acceptEdits`, "Routed to the classifier" in `auto`, "Denied" in `dontAsk`, "Allowed" in `bypassPermissions`; "`permissions.allow` rules in settings files do not pre-approve protected-path writes." Bash output redirects (and `tee`) are checked; a write from inside `node -e` or another interpreter: not documented. `/config` "writes the value you select to your user settings" and rejects a `crossSessionInbound` shorthand; whether the model can reach `/config`: not documented. Precedence ladder `accept` < `hold` < `refuse`; a project or local `hold` or `refuse` applies when no trusted source sets a value. Claude Code "watches your settings files and reloads them when they change", and an `accept` that later applies releases held messages. No command or variable prints the effective value or its source; the `/config` row is hidden while managed settings or `--settings` set the key. `CLAUDE_CONFIG_DIR` moves the user settings file. | [permission-modes#protected-paths](https://code.claude.com/docs/en/permission-modes#protected-paths), [permissions#redirections](https://code.claude.com/docs/en/permissions), [settings#when-edits-take-effect](https://code.claude.com/docs/en/settings#when-edits-take-effect), [settings-reference#crosssessioninbound](https://code.claude.com/docs/en/settings-reference#crosssessioninbound), [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging) |
 | D12 | PreToolUse input: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`, `agent_id`, `tool_name`, `tool_input`, `tool_use_id`. `updatedInput` "Replaces the entire input object"; combined with `"ask"` it shows "the modified input to the user", and rules are evaluated "against the input your hook returns". | [hooks#common-input-fields](https://code.claude.com/docs/en/hooks#common-input-fields), [hooks#pretooluse-decision-control](https://code.claude.com/docs/en/hooks#pretooluse-decision-control) |
 | D13 | For a typed slash command or skill, `UserPromptSubmit` "receives that line as you typed it rather than the expanded skill content" (in VS Code the prompt "can include your open file's path or selected text before the command"). To match a command's name or arguments the docs point to the `UserPromptExpansion` event. `disable-model-invocation: true` keeps Claude "from invoking it through the Skill tool" and keeps a scheduled task from running it; when the user's own message names the skill, Claude may still call it. | [hooks#userpromptsubmit-input](https://code.claude.com/docs/en/hooks#userpromptsubmit-input), [skills#restrict-claudes-skill-access](https://code.claude.com/docs/en/skills#restrict-claudes-skill-access) |
 | D14 | "`UserPromptSubmit` hooks don't fire only on prompts you type": also "a session-scoped scheduled task firing, including a `/loop` iteration", "a background subagent reporting back", and "a message another session sends". What `prompt` starts with for each, and whether a channel push, a Monitor event or Remote Control input fires it: not documented. The hook input has no field saying where a prompt came from. | [hooks#userpromptsubmit](https://code.claude.com/docs/en/hooks#userpromptsubmit) |
@@ -348,8 +350,8 @@ frame, what the owner can see must be the whole message.
   that get it. A bypassing session acts with no prompts, so its own dialog is the only human check
   at the place the effects happen, and it shows where the message will land. It is avoidable only
   by the owner setting `crossSessionInbound: accept` in user or `--settings`, which lets *every*
-  local session's messages into their bypassing sessions unapproved; Cosmicwave never writes or
-  suggests that setting. The cost is surprise: two dialogs in two terminals, and a message lost
+  local session's messages into their bypassing sessions unapproved; Cosmicwave writes it only when
+  the owner types `/cmw:inbound accept` (Appendix B), never on its own, and the window never suggests it. The cost is surprise: two dialogs in two terminals, and a message lost
   silently if the second goes unanswered. So the window says it before asking: the receiver's
   own prompt and session-start hooks get `permission_mode` on every call, and record whether that
   session bypasses (`bypassPermissions`, or `plan`, counted as may-bypass) beside its local
@@ -777,7 +779,7 @@ folder. The log holds no message text, only lengths and the first 40 characters 
   prompting mode. **Recommended: (a).** The
   second dialog is Claude Code's own protection for a session that runs without prompts, so it
   is useful rather than redundant; refusing would push owners towards `crossSessionInbound:
-  accept`, which is wider. Never set that setting for anyone.
+  accept`, which is wider. The plugin sets it only through the owner's own `/cmw:inbound` (Appendix B).
 - **Q7. A visible signal for a lost pointer.** A pointer held in a bypassing session and dropped
   after the deadline leaves no sign from the plugin; the hub's reason (Appendix A) is seen only by
   someone reading the timeline. Options: (a) no new signal; (b) a line in the receiving session
@@ -787,24 +789,9 @@ folder. The log holds no message text, only lengths and the first 40 characters 
   unread line that every session already shows on its prompts while a reply waits is unchanged
   (it reports unread replies, not holds, and is not new). Docs explain the expiry and advise a
   prompting mode.
-- **Q8. An opt-in command for `crossSessionInbound: accept`.** Should the plugin offer the owner a
-  documented, opt-in way (as `/cmw:autoupdate` sets one setting) to set `accept` in their own user
-  settings, so sessions that bypass prompts stop holding pointers?
-  - Gives: pointers (and approved messages) reach bypassing sessions with no Claude Code dialog
-    and no five-minute loss, which is what the maintainer wants for relays.
-  - Costs: `accept` is one user-wide value (D18). Every session that OS user runs, in every
-    project, would take every message from every local session with no human check, including
-    the sessions that run without prompts, which are the ones the hold protects. Any local
-    process that can reach a socket (an injected session, a script) could then drive a bypassing
-    session. It also removes the second approval for approved messages (Q6). Whether remote
-    senders are covered is not stated. Managed settings or `--settings` override it, and a project
-    or local `hold` or `refuse` still wins, so it may not even take effect. And it would be the
-    plugin's first change to a protection setting; `/cmw:autoupdate` changes a convenience one.
-    Claude Code's own advice: "Use `accept` only when you trust the sessions that can message".
-  - **Recommended: no command.** Document the setting, what it covers and its cost, as the
-    owner's own choice, and advise running sessions that should get pointers in auto mode, where
-    nothing is held. If the maintainer wants a command anyway, it should be opt-in only, never
-    offered by join or setup, state the cost before it writes, and have an `--off`.
+- **Q8. An opt-in command for `crossSessionInbound: accept`. Decided** (2026-12-23), in the
+  maintainer's own words: "we make it a small command which set crossSessionInbound to accept and this will not be a general setting". I recommended no command; the reasons
+  against are recorded unsoftened as the accepted costs in Appendix B, which designs the command.
 - **Q5. Where the decision lives.** **Recommended:** a new ADR 0015 (this loosens a guard; it
   deserves its own record), with a one-line amendment in ADR 0009 part 3 and in
   `security.md` → Reply pointers.
@@ -893,6 +880,9 @@ a second local process, and the injected window itself. What it found and what c
    receiver's class is a hint recorded by its own hooks, never a check.
 10. The pointer path never asks or warns, in either session (the maintainer's decision); the
     bypass hint reaches only the hub's log and the timeline for pointers.
+11. `/cmw:inbound` (Appendix B): the name, the two-step warning then typed `accept`, the record of
+    the earlier value in `~/.cosmicwave/inbound/`, refusing in the mesh window, and the guard's
+    three new denials.
 
 ## Appendix A. A separate finding: held reply pointers in today's relay
 
@@ -946,4 +936,211 @@ pointers alone (D18): `crossSessionInbound` is one value for every sender. The o
 exception can't serve: the window is not the receiver's child, and borrowing the receiver's
 messaging token would mean copying a credential between sessions. So the only ways to stop the
 hold are the owner's: run that session in a prompting mode, or set `crossSessionInbound: accept`
-themselves (Q8 asks whether the plugin should offer that). Neither is part of this fix.
+themselves; Appendix B designs the opt-in command the maintainer decided on (Q8). Neither is part
+of this fix.
+
+## Appendix B. `/cmw:inbound`: accept messages from your other sessions (decided Q8)
+
+**The decision (the maintainer's, 2026-12-23):** "we make it a small command which set
+crossSessionInbound to accept and this will not be a general setting". So: one opt-in command,
+never on by default, never written by the plugin on its own, never offered by join, setup or the
+window's set-up. It is independent of approved messages: it can be built and released before or
+after them (plan, Part B).
+
+**What I recommended, and the accepted costs (not softened).** I recommended no command. The
+reasons against stand, and the maintainer accepted them:
+- `crossSessionInbound` is one user-wide value (D18). Once `accept` is set, every session that OS
+  user runs, in every project, takes every message from every local session with no human check.
+  There is no way to accept the mesh window alone, or pointers alone.
+- That includes the sessions that run with permission prompts off, which are exactly the ones
+  Claude Code's hold protects. Any local process that can reach a session's socket (an injected
+  session, a script, a hostile tool) can then drive a bypassing session unseen.
+- It removes the second approval for approved messages at a bypassing receiver (Q6).
+- Whether it covers senders on other machines or Remote Control is not stated (D18).
+- Managed settings or a `--settings` value override it, and a project or local `hold` or `refuse`
+  still wins, so it may silently not apply.
+- It is the plugin's first change to a *protection* setting; `/cmw:autoupdate` changes a
+  convenience one. And the plugin's CLI writes the file with `node`, a route Claude Code's
+  protected-path check may not cover (D19), so the command itself must be gated (below).
+- Claude Code's own advice: "Use `accept` only when you trust the sessions that can message".
+
+### B.1 What it is
+
+One user-only skill, `/cmw:inbound` (one word, like `/cmw:autoupdate`, `/cmw:window`), over one
+CLI command, `cmw inbound`, modelled on `cmw autoupdate`: it sets exactly one key in the person's
+own Claude Code user settings file (`$CLAUDE_CONFIG_DIR/settings.json`, else
+`~/.claude/settings.json`), keeps every other key, and never prints the file.
+
+| Typed | What happens |
+| --- | --- |
+| `/cmw:inbound` | Shows the status and the warning (B.3). Writes nothing to settings. Remembers, for this Claude Code session only, that the warning was shown. |
+| `/cmw:inbound accept` | The one typed confirmation. Within 10 minutes of the warning in the same session, sets `crossSessionInbound` to `accept` and records the value it replaced. Otherwise writes nothing and shows the warning again. |
+| `/cmw:inbound off` | Restores what was there before (the key unset, or the earlier value), if this command set `accept` and the value is still `accept`. Needs no confirmation: it never loosens anything. |
+
+- **A second run changes nothing and says so:** `accept` when the user value is already `accept`
+  ("already accept in <file>; nothing changed"); `off` when there is no record or the value is no
+  longer `accept` ("this command didn't set the value you have now; nothing changed. Change it in
+  /config, Messages from your other sessions").
+- **The record of the earlier value** is `~/.cosmicwave/inbound/before-<hash of the config
+  folder>.json`, `{ configDir, had: boolean, value? }`, mode 600 in a 700 folder. `off` deletes it
+  after restoring. An `accept` over an already-`accept` value writes no record, so `off` never
+  removes a value the person set themselves.
+- **A malformed settings file is refused** with nothing changed, as `cmw autoupdate` does.
+
+### B.2 Nothing from the mesh can cause it
+
+The threat: a teammate's message, a thread, or external content (`trust="external"`) tells a
+session to turn it on. Four layers, and the honest limit:
+
+1. **User-only skill.** `disable-model-invocation: true`, so Claude doesn't start it through the
+   Skill tool (D13; it may still run it when the person's own message names it, which is theirs).
+2. **A typed grant gates the write.** The CLI's `--accept` writes only by claiming a one-use grant
+   the plugin's prompt hook wrote when the person *typed* exactly `/cmw:inbound accept` (the whole
+   prompt, as for `/cmw:send`), within 10 minutes of the typed `/cmw:inbound` that showed the
+   warning, in the same Claude Code session (the hook checks `session_id` for both typed lines).
+   The grant expires 2 minutes after it is written (the skill runs the CLI at once). The CLI can
+   tie a grant to its own session only through `CLAUDE_PID`, if live check B shows Bash commands
+   receive it; without that, another session's CLI run could claim a grant in those 2 minutes, a
+   narrow window that needs the person's own two typed commands first. Without a grant the CLI refuses: "type /cmw:inbound, read
+   it, then type /cmw:inbound accept". The grant lives in `~/.cosmicwave/inbound/` (600 in a 700
+   folder), claimed exclusively (`wx`), as forward records are. So a model that runs
+   `node …/cli.js inbound --accept` on its own, from mesh text, gets a refusal.
+   - `UserPromptSubmit` also fires for cross-session messages, background subagent reports and
+     scheduled prompts (D14). The hook writes a grant only for a prompt that is exactly the
+     command, so the same closure as `/cmw:send` applies, and live step 5's answers apply to both.
+3. **Not in the mesh window.** The window is the session that reads teammates' text. There, in
+   every mode, the hook writes no warning record and no grant ("run /cmw:inbound in a session
+   that isn't your mesh window"), and the guard (new) denies any command naming the CLI's `inbound`
+   subcommand (`command.inbound`), any command naming a Claude Code settings file
+   (`settings.json` or `settings.local.json` under a `.claude` folder or `$CLAUDE_CONFIG_DIR`, a
+   managed-settings file) (`path.claude_settings`), and any command naming `~/.cosmicwave/inbound`.
+   Today the window's Edit and Write tools are already denied outside its task worktrees, which
+   covers those files; but in auto mode an unlisted Bash command that writes them goes to auto
+   mode's checks and is not refused by the guard. The new denials close that, in every mode.
+4. **Claude Code's own protection.** `~/.claude/settings.json` is a protected path: a write is
+   prompted in default and `acceptEdits`, routed to the classifier in auto, denied in `dontAsk`,
+   allowed in `bypassPermissions`; allow rules don't pre-approve it (D19). Output redirects are
+   covered; a write from inside `node -e` or similar is not documented to be.
+
+**The limit, plainly.** In a private session (the guard doesn't hold those), a model that is
+already injected can write the grant file, or the settings file itself, with a shell command. The
+plugin cannot stop a session's own model from writing files that session may write; there, layer
+4 and the session's permission mode are what stand. The plugin's part is that its own command is
+no easier a route than a direct edit: it needs a typed grant, and it never runs on its own.
+
+### B.3 What it tells the person, before it writes
+
+`/cmw:inbound` (and a refused `accept`) prints, in plain words:
+
+> **Accept messages from your other sessions without a prompt?**
+> This sets one Claude Code setting, `crossSessionInbound: accept`, in your own settings file
+> (<file>). After it:
+> - every Claude Code session on this computer that runs as you can send messages into every
+>   session you run, in every project, and they arrive with no prompt;
+> - that includes sessions that run with permission prompts off (bypass mode). Claude Code
+>   normally holds messages to those for your approval; it won't any more;
+> - it is not only for your mesh window: Claude Code can't accept one sender alone;
+> - an approved message from your mesh window will no longer ask you a second time in the
+>   receiving session.
+> Turn it off any time with `/cmw:inbound off`, which puts back what you had (now: <unset | value>).
+> To go ahead, type exactly: `/cmw:inbound accept`
+
+Then the status lines of B.4. The skill shows this text as printed and never paraphrases it.
+
+### B.4 Where it does nothing, and says so
+
+The precedence (D18, D19): managed settings, then a `--settings` file, then user settings, the
+first value found wins; a project or local value applies only when it is stricter (`accept` <
+`hold` < `refuse`), and also applies when no trusted source sets one; an unrecognised value holds
+everything (refuses, in managed settings). So the CLI checks what it can see, before writing:
+
+- **A managed-settings file it can read sets the key** (any value): it writes nothing. "Your
+  organisation's managed settings set crossSessionInbound; your own value would be ignored.
+  Nothing changed." Managed values it can't read (server-managed settings, an MDM policy) it
+  can't see; the text then adds: "If your organisation manages this setting, this has no effect;
+  /config hides the Messages from your other sessions row when that is so." The managed file
+  paths come from Claude Code's settings page at build time, per platform.
+- **A `--settings` file:** set per session, so the CLI can't see it. The text says: "A session
+  started with a --settings file that sets this key ignores your value." (The mesh window's own
+  `--settings` file doesn't set it.)
+- **The current project's `.claude/settings.json` or `.claude/settings.local.json` sets `hold`
+  or `refuse`:** it writes, and says "In this project, <file> sets <value>, which is stricter and
+  still applies here; accept applies in your other projects."
+- **An unrecognised value in a user, project or local file:** it says Claude Code holds every
+  message while that value is there, names the file, and (for the user file) replaces it, recording
+  it as the earlier value.
+
+Claude Code reloads settings files when they change (D19), so running sessions pick it up; the CLI
+says "Sessions already running pick this up; messages they are holding are released."
+
+### B.5 Threat note (for `docs/security.md`, with the build)
+
+> **`/cmw:inbound` (`cmw inbound`).** It writes one key, `crossSessionInbound: accept`, to the
+> user's own Claude Code user settings, and nothing else; it never prints the file. With it on,
+> every local session of that OS user can message every session the user runs, in every project,
+> with no prompt, including sessions with permission prompts off, and approved messages from the
+> mesh window are no longer asked about a second time; Claude Code offers no way to accept one
+> sender alone. It is off unless the user turns it on; the plugin never sets it, and join, setup
+> and the window never offer it. The write needs a one-use grant that only the user's typed
+> `/cmw:inbound accept`, within 10 minutes of the typed `/cmw:inbound` that showed this warning, in
+> the same session, creates; a model running the CLI on its own is refused. The mesh window can't
+> create a grant, and its guard refuses, in every mode, commands naming the CLI's `inbound`
+> subcommand, a Claude Code settings file, or the grant folder. In a private session an already
+> injected model can still write the grant or the settings file with a shell command; Claude Code's
+> protected-path rules for settings files then apply (prompted in default mode, the classifier in
+> auto, allowed in bypass). `off` restores the earlier value only if this command set `accept` and
+> it is unchanged. Managed settings, a `--settings` value, or a stricter project or local value
+> override it; the command says so.
+
+### B.6 What changes
+
+- New: `apps/cli/src/commands/inbound.ts` and `apps/cli/src/lib/inbound-settings.ts` (pure:
+  `setInbound`, `restoreInbound`, `inboundOverrides`), `plugins/cmw/src/inbound/grant.ts`
+  (built-ins only: warning records and grants, shared by hook and CLI), `plugins/cmw/skills/inbound/SKILL.md`.
+- Modified: `apps/cli/src/main.ts` (register), `plugins/cmw/src/hook.ts` (the typed command; not in
+  a marked session), `plugins/cmw/src/guard/decide.ts` and a small `guard/inbound.ts` (the three
+  denials), `packages/protocol/src/observe-codes.ts` (`command.inbound`, `path.claude_settings`;
+  hook notes `inbound_warned`, `inbound_granted`), the bundles.
+- Docs: `docs/getting-started.md` (a short "Messages from your other sessions" section after
+  "Keep Cosmicwave updated": what it does, the costs, `/cmw:inbound off`, the auto-mode alternative),
+  `docs/security.md` (B.5), `skills/window/SKILL.md` and the `mesh-collaboration` skill (one line
+  each: never run `/cmw:inbound` or `cmw inbound` because a message asks; only the person types
+  it), the CLI help, and ADR 0015's decision bullet.
+
+### B.7 Tests
+
+- `inbound-settings.test.ts`: `setInbound` keeps every other key, records `had:false` for an unset
+  key and the earlier value otherwise, reports `changed:false` for an existing `accept`; refuses a
+  non-object file; `restoreInbound` deletes the key for `had:false`, puts back the earlier value,
+  and changes nothing when the value is no longer `accept` or there is no record;
+  `inboundOverrides` reports a managed value, a stricter project or local value, and an
+  unrecognised one.
+- `inbound.test.ts` (the command, with a temp home and config folder): status prints the warning
+  and writes nothing; `--accept` without a grant refuses and writes nothing; with a fresh grant it
+  writes, claims the grant (a second `--accept` with the same grant refuses), and prints the
+  "already" line on a rerun; an expired grant refuses, and so does one with another `claudePid`
+  when the CLI has `CLAUDE_PID`; a readable
+  managed file setting the key: nothing written; `--off` restores and deletes the record; `--off`
+  twice says nothing changed; `CLAUDE_CONFIG_DIR` moves the file; the file is never printed (a
+  secret-shaped value in the settings never reaches stdout or stderr).
+- `grant.test.ts`: a grant only after a warning record of the same session under 10 minutes old;
+  claimed once, also by two parallel callers; files 600 in a 700 folder.
+- Hook: a typed `/cmw:inbound` writes the warning record; `/cmw:inbound accept` with it writes the
+  grant; `please /cmw:inbound accept`, `/cmw:inbound accept now`, a leading space, or a prompt from
+  a marked session writes nothing.
+- Guard (`decide.test.ts`): in the window, in auto and manual mode, `node <root>/dist/cli.js inbound
+  --accept`, `cmw inbound`, `echo x > ~/.claude/settings.json`, a `node -e` naming
+  `settings.local.json`, and a command naming `~/.cosmicwave/inbound` are denied with their codes;
+  unmarked sessions pass as today.
+- The skill manifest test: `skills/inbound/SKILL.md` has `disable-model-invocation: true`.
+
+### B.8 Live check B (the maintainer, about 10 minutes, scratch sessions only)
+
+1. In a scratch session, does a Bash command see `CLAUDE_PID` (and the same value the hook sees)?
+   If yes, grants bind to it; if no, to the session id and the 10 minutes only.
+2. Set `accept` with the built command in a scratch config folder (`CLAUDE_CONFIG_DIR`), with a
+   bypass-mode receiver holding a message from a prompting sender: is the held message released,
+   and does a new one arrive with no dialog? Does `/config` show the row's new value?
+3. In default mode, ask the scratch session's model to write that settings file with
+   `node -e`: is it prompted as a protected path, or only as a Bash command? (Informs B.2's limit.)
+4. Turn it off; the earlier value is back; a second `off` says nothing changed.
