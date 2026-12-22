@@ -62,6 +62,7 @@ function deps(over: Partial<WindowRelayDeps> = {}): WindowRelayDeps {
     push: async (event) => {
       pushed.push(event);
     },
+    noted: new Set(),
     logger,
     recorder,
     ...over,
@@ -144,7 +145,8 @@ describe('the mesh window forwarding a relay', () => {
       expect(await forwardRelay(relay, deps(over)), reason).toEqual({ forwarded: false, reason });
       expect(reason.length).toBeLessThanOrEqual(200);
     }
-    expect(pushed).toEqual([]);
+    // Only the missing record brings the human a note (window-relay.note.test.ts); no pointer goes.
+    expect(pushed.map((e) => e.meta.kind)).toEqual(['system']);
     expect(forwards()).toEqual([]);
   });
 

@@ -633,5 +633,11 @@ The plugin pushes `notifications/claude/channel` with `content` and `meta` (iden
 - A reply pointer for the mesh window is a push of its own: meta `kind="relay"`, `thread_id`,
   `message_id` and `forward_to` (the private session's messaging address, local data), and the
   exact pointer text as `content`.
+- When a relay finds no record of the private session ("no record for that session"), the window
+  also pushes its own Claude one note, at most once per private session while the window runs:
+  meta `kind="system"`, `from="cosmicwave"`, and fixed text naming only the thread and session ids.
+  It says the window can't see that session's record on this laptop, that the session may run
+  under another Claude configuration folder than the window, and that the human fixes it with
+  `/cmw:window` from that folder. No pointer goes, and nothing goes to the hub but the ack.
 - `<channel` and `</channel` in the content are escaped as `&lt;channel`. Meta values hold no `"`,
   `<` or `>`.
