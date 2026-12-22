@@ -67,7 +67,11 @@ stay built-ins only.
 Run design §8, steps 1 to 8, and record the answers in this file under "Live check results". Stop
 the plan if: the ask doesn't prompt in auto mode; an allow rule or "don't ask again" silences it;
 or any untyped prompt kind can be exactly `/probe-send s-abc`. Adjust Tasks 4 to 6 for any other
-answer, as design §8 "What each answer changes" says.
+answer, as design §8 "What each answer changes" says. If Q6 is decided as recommended (warn),
+Task 3 gains the receiver's bypass hint (written by its own hooks from `permission_mode`, read
+with the record) and Tasks 4 and 5 add the warning to the candidate list and the reason; the
+hint is shared with the separate relay fix in design Appendix A, so build it once, in whichever
+change lands first.
 
 ### Task 1: Reason codes and hook notes
 

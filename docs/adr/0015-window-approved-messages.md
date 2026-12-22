@@ -67,6 +67,11 @@ messaging. Edits outside task worktrees and a window mode with its checks off ar
   plugin's local files with an obfuscated command and so make a prompt name the wrong folder
   (manual mode closes it). In auto mode the classifier may also review the approved message; it can
   only block.
+- A receiver that bypasses permission prompts gets a second approval dialog from Claude Code for
+  each message (sender and preview), dropped after five minutes unanswered by default, and the
+  window isn't told. Prompting receivers (default, `acceptEdits`, auto, `dontAsk`) get no second
+  dialog. The window warns before asking, from a hint the receiver's own hooks record; it never
+  touches `crossSessionInbound`.
 - Windows only, with the relay's platform rule.
 - The threat note is in [security.md → Approved messages from the mesh
   window](../security.md#approved-messages-from-the-mesh-window) (to be written with the build).
@@ -75,7 +80,9 @@ messaging. Edits outside task worktrees and a window mode with its checks off ar
 
 Q1 pre-approved hand-offs (recommended: not in v1), Q2 a grant for more than one message
 (recommended: no), Q3 auto mode (recommended: allow, residual documented), Q4 receiver opt-in
-(recommended: none beyond `COSMICWAVE_RELAY=off`). See design §9.
+(recommended: none beyond `COSMICWAVE_RELAY=off`), Q6 receivers that bypass permission prompts
+(recommended: send and warn). See design §9. Design Appendix A records a separate finding in
+today's relay: pointers to bypassing sessions are held and can expire unseen.
 
 ## Amendment to ADR 0009 (to apply with the build)
 

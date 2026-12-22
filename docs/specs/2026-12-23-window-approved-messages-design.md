@@ -34,6 +34,13 @@ not part of this. The reply-pointer relay stays exactly as it is.
 5. **Handing a thread** is the same message with a `Thread:` line. The receiving session reads the
    thread from the hub itself, with every sender and trust mark visible. The hub changes nothing.
    This is the orchestrator shape: keep the orchestrator a private session, and hand it threads.
+6. **A second approval, at some receivers.** Claude Code itself holds a cross-session message for
+   its human's approval when the receiver bypasses permission prompts and the sender doesn't
+   (D9, D17). The window never bypasses, so a private session in `bypassPermissions` (or in plan
+   mode with bypass available) shows its own dialog for every approved message, with the sender
+   and a preview, and drops it after five minutes unanswered by default. Receivers in default,
+   `acceptEdits`, auto or `dontAsk` mode get it with no second dialog. The window tells the owner
+   which case applies before asking (5.2), and never changes the receiver's settings.
 
 **What enforces "the owner told the window to":** the permission prompt, which only the person at
 the keyboard (or the owner's own Remote Control) can answer. The typed `/cmw:send` is a filter in
@@ -58,13 +65,22 @@ lock. Manual mode closes this (every unlisted command asks). Section 5.1 has the
 - Q4. Whether a private session must opt in to be reachable. *Recommended: no; `COSMICWAVE_RELAY=off`
   already opts a session out of pointers and also opts it out of this.*
 - Q5. New ADR 0015, or a part 4 in ADR 0009. *Recommended: ADR 0015.*
+- Q6. A receiver that bypasses permission prompts approves each message again, there, within five
+  minutes. Send to it with a warning, refuse it, or send only to prompting sessions?
+  *Recommended: send, and warn the owner in the window first.*
 
-**What the maintainer does at the keyboard (section 8):** one live check, about 30 minutes, with
+**What the maintainer does at the keyboard (section 8):** one live check, about 40 minutes, with
 two scratch Claude Code sessions and a 20-line scratch hook. It needs no mesh. It answers what the
 documentation does not say: how Claude Code draws a `SendMessage` prompt (does it show the address
 and the whole text?), whether an allow rule or "don't ask again" silences the guard's "ask", and
 how prompts that the owner didn't type (another session's message, a subagent's report, a Monitor
-event) begin. Building waits for it.
+event) begin, and what a receiver in default, auto and bypass mode does with the message. Building
+waits for it.
+
+**A separate finding about today's relay (Appendix A):** the same hold applies to reply pointers
+the window forwards now. A pointer to a private session that bypasses permission prompts waits
+for a dialog there and is dropped after five minutes; neither the plugin nor the hub learns of it,
+and the hub's `forwarded` stage means only that the window's model was handed the pointer.
 
 ## 1. Why
 
@@ -114,7 +130,8 @@ tests those live.
 | D6 | `permissionDecisionReason`: "For `"ask"`, can be shown to the user in the permission prompt." A plugin's hook is labelled `[plugin:<name>]`. How a `SendMessage` prompt is drawn (the recipient, the whole text): not documented. | hooks.md |
 | D7 | Who else answers a prompt: Remote Control and mobile push ("keeps forwarded permission prompts … open until you answer them"); a channel that declares `claude/channel/permission` ("whichever answer arrives first"); `PermissionRequest` hooks ("whichever decides first applies"); a mod's `tool.check` ("can skip the prompt from … a `PreToolUse` hook") unless managed settings, `managed-mcp.json` or a Team or Enterprise login; Desktop and VS Code through `canUseTool`. Another PreToolUse hook's allow can't override an ask ("`deny` > `defer` > `ask` > `allow`", hooks.md). In `auto` mode with no matching ask rule, Claude Code can ignore a `PermissionRequest` hook's `"allow"`. A peer session "can't answer a pending permission prompt on your behalf". | [remote-control](https://code.claude.com/docs/en/remote-control), [channels-reference#relay-permission-prompts](https://code.claude.com/docs/en/channels-reference#relay-permission-prompts), hooks.md, [permissions#precedence-among-rules-hooks-and-mods](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods), [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging#how-a-session-treats-an-incoming-message) |
 | D8 | "Don't ask again" is offered "only when the prompt can show you everything they would allow". Whether a hook-forced prompt offers it, and whether a saved allow skips a later hook `"ask"`: not documented. | permissions.md |
-| D9 | A receiver in `bypassPermissions`: "Claude Code holds each message for your approval," unless the sender also bypasses. `crossSessionInbound` is `accept`, `hold` or `refuse`. Whether a same-machine sender learns of a hold or refuse: not documented. | [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging), [settings-reference#crosssessioninbound](https://code.claude.com/docs/en/settings-reference#crosssessioninbound) |
+| D9 | When no `crossSessionInbound` value applies, Claude Code "groups sessions that bypass permission prompts into one class, and every other session into the other". A prompting receiver holds a message "only when the sending session identifies itself as bypassing"; a bypassing receiver "holds each message for your approval" unless the sender also bypasses. Auto, `acceptEdits` and `dontAsk` "count as prompting"; plan mode counts as bypassing only in an interactive terminal with bypass available. So a mere difference of mode (auto and default) holds nothing; a difference of *class* does. `crossSessionInbound` (`accept`, `hold`, `refuse`; default unset) is taken from managed settings, `--settings` and user settings, first found wins; a project or local value applies "only when it's stricter". An unrecognised value holds every message. | [https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages), [settings-reference#crosssessioninbound](https://code.claude.com/docs/en/settings-reference#crosssessioninbound), [agent-sdk/typescript](https://code.claude.com/docs/en/agent-sdk/typescript) (`fromMode`: `bypass` or `prompting`) |
+| D17 | A held message: in an interactive terminal "Claude Code opens an approval dialog" that "shows the sender and a preview"; Approve delivers it, Deny or dismissing drops it. The dialog "closes it and drops the message" after `dialogExpiry`, default `"5m"` (`60s`, `5m`, `10m`, `never`; user or managed settings; `CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS` per session). A background session's dialog waits until a terminal attaches, then a full deadline. "The Desktop app can't show the approval dialog": the message waits out the deadline and is dropped unless a mode or settings change lets it in. An explicit `hold` "doesn't expire" and shows a notice per message. At most 100 are held, oldest dropped first. Whether the full text can be opened from the dialog: not documented. Whether an interactive or Desktop sender is told of a hold, a denial or an expiry, and what `SendMessage` returns for a held message: **not documented** (only `-p` receivers report an expiry "to a sender it can reach"). Whether a `PermissionRequest` hook or the receiver's `UserPromptSubmit` sees a held message first: not documented; a mod's `session.receive` does. | [https://code.claude.com/docs/en/cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging), [settings-reference#dialogexpiry](https://code.claude.com/docs/en/settings-reference#dialogexpiry), [plugins/mods/api](https://code.claude.com/docs/en/plugins/mods/api) |
 | D10 | Addressing: "One session answers to the name: Claude Code delivers the message on the name alone." Since 2.1.225, "SendMessage can now start a conversation with your Remote Control sessions on other machines by name." `CLAUDE_CODE_MESSAGING_SOCKET` is documented and exported to hooks, shown in `/status` "prefixed with `uds:`". | cross-session-messaging, [changelog#2-1-225](https://code.claude.com/docs/en/changelog#2-1-225) |
 | D11 | `SendMessage`'s only documented input field is `notify_when_idle`. The names `to`, `message`, `summary`, `recipient`, `recipient_kind`, `content`, `type`: not documented (the guard learned them from hook inputs, ADR 0009 part 3). | [cross-session-messaging#ask-for-a-notice](https://code.claude.com/docs/en/cross-session-messaging#ask-for-a-notice) |
 | D16 | Observed in this repository's own hooks and probes, **not documented**: the `CLAUDE_PID` environment variable in hooks (the grant binding rests on it), and the `<cross-session-message from="…">` wrapper a received message arrives in (the docs say a message "arrives as plain text" "with the sender's name and a reply address"). On native Windows, posting to a session's socket needs the `CLAUDE_CODE_MESSAGING_TOKEN` auth line first. `RemoteTrigger` appears in a Claude Code session's tool list but not in the tools reference (which lists `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`). | `plugins/cmw/src/hook.ts`, `hook/prompt.ts`; [cross-session-messaging](https://code.claude.com/docs/en/cross-session-messaging); [tools-reference](https://code.claude.com/docs/en/tools-reference) |
@@ -291,6 +308,31 @@ frame, what the owner can see must be the whole message.
   owner present. It is tiring at that rate. Mitigations: one message hands up to 5 threads; the
   hand-off text is fixed and short; and because a prompt comes only right after the owner's own
   command, the window is never left holding a prompt while the owner is away.
+- **A second approval at a bypassing receiver (D9, D17).** What the owner sees, by the
+  receiver's mode:
+  - default, `acceptEdits`, auto, `dontAsk`, or plan without bypass available: nothing more. The
+    window is prompting too, so Claude Code delivers at once (a busy receiver reads it between
+    tool calls, an idle one starts a turn).
+  - `bypassPermissions`, or plan mode with bypass available: the receiver's terminal shows a
+    dialog with the sender and a preview. The owner approves there too, within the dialog's
+    deadline (five minutes by default), or the message is dropped. In Claude Desktop no dialog can
+    show, so it is dropped after the deadline. The window is not told either way (D17).
+  - a receiver whose human set `crossSessionInbound`: `accept` delivers, `hold` keeps it with a
+    notice until they accept, `refuse` drops it.
+
+  Is it acceptable, avoidable, useful? *My call:* acceptable, and useful for exactly the sessions
+  that get it. A bypassing session acts with no prompts, so its own dialog is the only human check
+  at the place the effects happen, and it shows where the message will land. It is avoidable only
+  by the owner setting `crossSessionInbound: accept` in user or `--settings`, which lets *every*
+  local session's messages into their bypassing sessions unapproved; Cosmicwave never writes or
+  suggests that setting. The cost is surprise: two dialogs in two terminals, and a message lost
+  silently if the second goes unanswered. So the window says it before asking: the receiver's
+  own prompt and session-start hooks get `permission_mode` on every call, and record whether that
+  session bypasses (`bypassPermissions`, or `plan`, counted as may-bypass) beside its local
+  record. The candidate list and the guard's reason then add "that session bypasses permission
+  prompts: Claude Code will ask you again there, and drops the message after about five minutes
+  unanswered". The receiver's mode can change after the hook last ran (Shift+Tab), so this is a
+  warning, never a check. Whether to warn, refuse or restrict is Q6.
 - **The narrower conveniences, and why they aren't in v1.** A grant for the window's life (`keep`)
   would let mesh text raise prompts for as long as it lasts, which is the fatigue the anti-goals
   rule out (Q2). Pre-approved fixed-form hand-offs would skip the click entirely (Q1). Both are
@@ -536,15 +578,17 @@ Each with what stops it and the test that tries it (the plan names the files).
    frame for session A sent to B's address denied; a grant with another `claudePid` or
    `claudeSessionId` ignored.
 6. **A message to a session with its permission checks off.** Claude Code holds a cross-session
-   message for a bypass-mode receiver until its human approves it (D9). A receiver with
-   `crossSessionInbound: hold|refuse` holds or drops it. Nothing relies on delivery. *Live check:*
+   message for a bypassing receiver until its human approves it, and drops it after the dialog's
+   deadline (D9, D17). A receiver with `crossSessionInbound: hold|refuse` holds or drops it.
+   Nothing relies on delivery; the window warns first (5.2). *Test:* the candidate list and the
+   reason carry the warning for a record marked bypassing, and not otherwise. *Live check:*
    section 8 step 7.
 7. **A hub that lies.** The hub never starts a send: grants come from typed prompts, and the frame's
    ids come from local records. A hub can serve a false thread to a hand-off's reader, which it can
    already do to any reader; trust marks are the hub's, so a compromised hub is out of scope as
    today. *Test:* none new; the relay's existing tests stay green.
 8. **The same message twice after a timeout.** Whether `SendMessage` tells a same-machine sender
-   about a hold is not documented (D9; live step 7 records it), and a restart can lose the result. The grant was claimed at the first ask, so a second send is
+   about a hold is not documented (D17; live step 7 records it), and a restart can lose the result. The grant was claimed at the first ask, so a second send is
    denied until the owner types the command again. *Test:* as case 5.
 9. **A pointer forged as an approved message, or the reverse.** Disjoint fixed first lines and
    whole-form parsers (5.4). *Test:* every pointer text fails `parseApproved`; every frame fails
@@ -583,7 +627,7 @@ Each with what stops it and the test that tries it (the plan names the files).
 17. **A cross-session message carrying a fake wrapper.** The frame refuses `<cross-session-message`,
     `</cross-session-message` and `<channel` in the text. *Test:* each refused.
 
-## 8. The live check (the maintainer at the keyboard, about 30 minutes)
+## 8. The live check (the maintainer at the keyboard, about 40 minutes)
 
 It can't run without a person: the point is what Claude Code shows a human and what that human's
 answer does. A `-p` run shows no prompt (D5), and an SDK host answers through `canUseTool`, not the
@@ -636,9 +680,18 @@ terminal prompt. It needs no mesh and touches no real settings.
 6. **`updatedInput` (optional, 5 minutes).** Change the hook to return `updatedInput` with
    `message` prefixed by `FRAMED: `. Send once. *Look for:* the prompt shows the framed text, and B
    receives the framed text.
-7. **Receiver in bypass mode.** Restart B as `claude -n probe-b --permission-mode bypassPermissions`
-   (in the scratch folder only). Send from A. *Look for:* B holds the message for approval (D9);
-   what A is told.
+7. **The receiver's mode (about 10 minutes).** A stays in auto mode. Restart B three times and send
+   one two-line message from A each time (approve it in A):
+   - B as `claude -n probe-b --permission-mode default`. *Look for:* delivered with no dialog in B.
+   - B as `claude -n probe-b --permission-mode auto`. *Look for:* the same.
+   - B as `claude -n probe-b --permission-mode bypassPermissions`, started with
+     `CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS=60000` in its environment (this session only; no
+     settings file changes), in the scratch folder only. *Look for:* B shows a dialog; what it
+     shows (sender, preview length, can the full text be opened); approve it once. Send again and
+     leave the dialog for over a minute. *Look for:* it closes and B never gets the message; what
+     A's `SendMessage` result said at send time and whether A hears anything later; whether B's
+     `UserPromptSubmit` or `PermissionRequest` hook logged anything for the held message.
+   Repeat the bypass case once with a reply-pointer-sized message, to see the relay's case.
 8. **Manual mode.** Restart A with `--permission-mode default`; repeat step 1. *Look for:* the
    same prompt.
 
@@ -647,7 +700,9 @@ shown and how; whole text shown (and any cut); which field the prompt draws (`su
 `content`, `message`); `systemMessage` shown; the same `session_id` and `CLAUDE_PID` in both hooks;
 "don't ask again" offered; an allow rule silences
 the ask; `PermissionRequest` fires on the ask; typed skill raw; each other prompt kind's first
-characters; `updatedInput` shown and delivered; bypass receiver holds. Then delete the scratch
+characters; `updatedInput` shown and delivered; default and auto receivers deliver with no dialog;
+bypass receiver's dialog (what it shows, the full text reachable or not), its expiry, and what
+the sender is told on send, on denial and on expiry. Then delete the scratch
 folder. The log holds no message text, only lengths and the first 40 characters of prompts.
 
 **What each answer changes:**
@@ -662,6 +717,10 @@ folder. The log holds no message text, only lengths and the first 40 characters 
 - Another prompt kind can be exactly the command: close it (deny its tool in the window, or
   recognise its wrapper) before building.
 - `PermissionRequest` fires on the ask: add it to the residual risks as written (section 7, case 13).
+- A default or auto receiver shows a dialog after all: the mode, not the class, decides; widen the
+  warning in 5.2 to every receiver whose mode differs from the window's, and say so in Appendix A.
+- The sender is told of a hold or an expiry in its `SendMessage` result: the window reports it
+  to the owner, and Appendix A's fix can read it with a `PostToolUse` hook instead of guessing.
 
 ## 9. Open: the maintainer's call
 
@@ -686,6 +745,13 @@ folder. The log holds no message text, only lengths and the first 40 characters 
 - **Q4. Opt-in for receivers.** Require a private session to opt in (say `/cmw:reachable`) before
   the window may address it? **Recommended: no.** A record already needs a mesh call, the owner
   approves each message, and `COSMICWAVE_RELAY=off` opts out.
+- **Q6. Receivers that bypass permission prompts.** Claude Code holds every message to them for a
+  second approval in their own terminal, dropped after about five minutes (5.2). Options: (a) send,
+  and warn in the candidate list and the prompt; (b) refuse approved messages to them; (c) refuse
+  them and tell the owner to switch that session to a prompting mode. **Recommended: (a).** The
+  second dialog is Claude Code's own protection for a session that runs without prompts, so it
+  is useful rather than redundant; refusing would push owners towards `crossSessionInbound:
+  accept`, which is wider. Never set that setting for anyone.
 - **Q5. Where the decision lives.** **Recommended:** a new ADR 0015 (this loosens a guard; it
   deserves its own record), with a one-line amendment in ADR 0009 part 3 and in
   `security.md` → Reply pointers.
@@ -770,3 +836,52 @@ a second local process, and the injected window itself. What it found and what c
 6. Folder shown by its last part in the frame, full path only in the prompt's reason.
 7. The receiving label lets the session read and plan, and asks its human before effects.
 8. Windows only, with the relay's platform rule.
+9. A bypassing receiver's second dialog is accepted and warned about, not avoided (5.2, Q6); the
+   receiver's class is a hint recorded by its own hooks, never a check.
+
+## Appendix A. A separate finding: held reply pointers in today's relay
+
+Not part of this feature; it exists in the released relay. A member reported three reply
+pointers that "expired" in one day, because the private session ran in a different permission
+mode from the window. The report is the member's account of what Claude Code told them; the
+documented rule (D9) is narrower: the window (auto mode by default, bypass disabled) is
+prompting, so only a private session that bypasses permission prompts (`bypassPermissions`, or
+plan mode with bypass available) holds its pointers. Auto and default sessions don't.
+
+**What happens today, from the code:**
+1. The hub sends the window a `relay` and records `sent`.
+2. The window's plugin writes the forward record, pushes the pointer to its own model, and acks
+   `forwarded: true` (`relay/window-relay.ts`). The hub records `forwarded`. At this point the
+   window's model has only been *handed* the pointer.
+3. The model calls `SendMessage`; the guard passes the exact pointer and records relay `claimed`
+   (`guard/event.ts`). That is the last thing Cosmicwave sees.
+4. Claude Code delivers it, or, for a bypassing receiver, holds it behind a dialog that drops it
+   after five minutes by default (D17). Nothing tells the window, the plugin or the hub (D17:
+   not documented that the sender is told, and the plugin has no `PostToolUse` hook).
+
+**So:** a pointer to a bypassing private session is held every time, and is lost whenever its
+human isn't at that terminal within the deadline (or uses Claude Desktop, which can't show the
+dialog). Nothing is lost for good: the reply stays unread at the hub, and that session's
+Cosmicwave line on its next typed prompt says an answer waits. But the hub's `forwarded` and the
+guard's `claimed` overstate: neither means delivered. `docs/security.md` ("`SendMessage` reports
+success even when the receiver later holds or refuses") and ADR 0009 state the hold for bypass
+receivers but not the expiry, the Desktop case or the plan-mode case, and the first half of that
+sentence is not documented by Claude Code.
+
+**Smallest fix (its own change, not this feature):**
+1. Docs now: `docs/protocol.md`, the timeline table and `docs/security.md` say `forwarded` means
+   "pushed to the window" and `claimed` means "the window sent it", never delivered; add the
+   bypass-class hold, the five-minute expiry, Desktop and plan mode; drop the undocumented claim.
+   The window skill tells members why a pointer can "expire" and that the Cosmicwave line still
+   shows the answer.
+2. A one-line warning, no protocol change: the private session's prompt and session-start hooks
+   (built-ins only) record whether that session bypasses, from `permission_mode`, beside its
+   local record; the window's relay then acks `forwarded: true` with reason "held for approval
+   there" for such a session, so the timeline shows it, and that session's session-start line
+   says pointers from the window will ask first. The same record serves Q6's warning.
+3. Later, only if live step 7 shows `SendMessage` returns something for a held message: a
+   `PostToolUse` hook on `SendMessage` in the window records it.
+
+Not a fix: setting `crossSessionInbound: accept` for members. It is user-level and lets every
+local session's messages into their bypassing sessions unapproved; that is a security trade-off
+for the maintainer, not a default.
