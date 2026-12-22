@@ -104,6 +104,8 @@ describe('a window under another Claude configuration folder than the private se
     expect(note?.content).toContain('Claude configuration folder');
     expect(note?.content).toContain('/cmw:window');
     expect(note?.content).toContain('not from a teammate');
+    expect(note?.content).toContain('post nothing in that thread and change nothing yourself');
+    expect(note?.content).toContain('once per session while this window runs');
     for (const leak of [home, '.claude', 'cc-msg-', 'pipe']) {
       expect(note?.content).not.toContain(leak);
     }

@@ -15,10 +15,11 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    `/cmw:window` there; if this laptop hasn't joined a mesh yet, `/cmw:join` comes
    first. When you stop here, also say plainly that nothing was written: the existing mesh window
    set-up, if there is one, is unchanged, and `claude-mesh` still starts the old window.
-2. Run this in the Claude Code account folder the user's private sessions use: the window passes
-   reply pointers only to sessions under the same folder (`CLAUDE_CONFIG_DIR`, else the default
-   `~/.claude`), and `window init` records the folder of the session that runs it. If this session
-   runs under another folder than their usual sessions, say so and ask before going on.
+2. The window passes reply pointers only to sessions under its own Claude configuration folder,
+   and `window init` records the folder of the session that runs it. Tell the user which Claude
+   configuration folder this session uses (`CLAUDE_CONFIG_DIR`, else the default `~/.claude`), and
+   ask them to confirm their private sessions use the same one. If they don't, stop: they run
+   `/cmw:window` in a session under that folder instead.
 3. Ask for the team folder (default "$ARGUMENTS", else the current folder). Recommend the folder
    that holds the team's repos.
 4. Ask for the exact test command lines. Explain that they run without a prompt on the window's own

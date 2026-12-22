@@ -362,14 +362,15 @@ Relays never hold up a flush. An away owner gets none until it is live again.
 The window's plugin answers `forwarded: true` once it has pushed the pointer. A resend of a pointer
 it already pushed (its guard record is still fresh, or was claimed) gets `forwarded: true` with
 reason "already forwarded" and no second push. Otherwise it answers `forwarded: false` with a
-reason: it isn't the verified window, the platform has no verified address
-pattern (only Windows has one in 0.6.0), its guard isn't 0.6.0, the asking session is the window
-itself, the window finds no record for it ("no record for that session") or only one older than
-two minutes ("that session's record is stale"), the session turned the relay off
-(`COSMICWAVE_RELAY=off`), or its address isn't valid. A reason never holds an address. The hub logs the answer and relies on nothing else: the private session's
-prompt hook keeps showing its unread replies until it reads the thread. The hook finds that
-session by its Claude Code process (the MCP server's parent), which is verified on Windows; on Linux
-and macOS it relies on the MCP server being a child of the Claude Code process.
+reason: it isn't the verified window, the platform has no verified address pattern (only Windows
+has one in 0.6.0), its guard isn't 0.6.0, the asking session is the window itself, the window
+finds no record for it ("no record for that session") or only one not written in the last two
+minutes ("that session's record is stale"), the session turned the relay off
+(`COSMICWAVE_RELAY=off`), or its address isn't valid. A reason never holds an address. The hub
+logs the answer and relies on nothing else: the private session's prompt hook keeps showing its
+unread replies until it reads the thread. The hook finds that session by its Claude Code process
+(the MCP server's parent), which is verified on Windows; on Linux and macOS it relies on the MCP
+server being a child of the Claude Code process.
 
 ### Closed askers
 
