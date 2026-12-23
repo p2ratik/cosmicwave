@@ -25,7 +25,7 @@ export interface LocalSession {
 }
 
 const PREFIX = /^[a-z][a-z0-9_-]{0,30}$/;
-const HUB_SESSION = /^s-[a-z0-9]{12}$/;
+export const HUB_SESSION = /^s-[a-z0-9]{12}$/;
 
 const valid = (re: RegExp, v: unknown): v is string => typeof v === 'string' && re.test(v);
 
@@ -110,14 +110,17 @@ export function freshLocalSessions(values: readonly unknown[], now: number): Loc
 export const readLocalSessions = (dir: string, now: number): LocalSession[] =>
   freshLocalSessions(readJsonFiles(dir, isLocalSessionFile), now);
 
-/** That one session's record, if it is fresh. */
+/**
+ * That one session's record if it is fresh, `'stale'` if it is well formed but not fresh, else
+ * null (missing, unreadable, or naming another session than its file).
+ */
 export function readLocalSession(
   dir: string,
   prefix: string,
   agentId: string,
   hubSessionId: string,
   now: number,
-): LocalSession | null {
+): LocalSession | 'stale' | null {
   const name = localSessionFile(prefix, agentId, hubSessionId);
   if (!name) return null;
   let value: unknown;
@@ -126,10 +129,11 @@ export function readLocalSession(
   } catch {
     return null;
   }
-  const [s] = freshLocalSessions([value], now);
-  return s && s.prefix === prefix && s.agentId === agentId && s.hubSessionId === hubSessionId
-    ? s
-    : null;
+  const s = parseLocalSession(value);
+  if (!s || s.prefix !== prefix || s.agentId !== agentId || s.hubSessionId !== hubSessionId) {
+    return null;
+  }
+  return isFresh(s.updatedAt, now) ? s : 'stale';
 }
 
 /** This Claude Code session's newest fresh record, matched by its process id. */

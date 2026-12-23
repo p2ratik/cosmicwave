@@ -905,6 +905,15 @@ passes that session a pointer through Claude Code's cross-session messaging
   session by its Claude Code process (the MCP server's parent), which is verified on Windows; on
   Linux and macOS it relies on the MCP server being a child of the Claude Code process, which the
   probe checks. `COSMICWAVE_RELAY=off` turns pointers off for a session.
+- **The window's note when it finds no record.** A window started under another Claude
+  configuration folder than the private sessions finds none of their records, so it can pass no
+  pointer. Its plugin then pushes the window one note per private session, `kind="system"` and
+  `from="cosmicwave"`, which no teammate can send. The note is fixed text around the thread id and
+  the session id, each checked against its pattern first (`relay/no-record-note.ts`), so a relay's
+  fields can't carry instructions into it. It names no path or address and carries no teammate
+  text. It tells the window to pass it to its human and change nothing itself; setting up the window
+  stays the human's `/cmw:window`. A failed push is logged with ids only and tried again on the next
+  relay.
 - **Residual risk:** the labels guide the model; they are not a hard boundary. A forged record (see
   [Local session records](#sessions-and-per-session-delivery)) can only steer a pointer of the
   exact form to a validated address.

@@ -52,6 +52,8 @@ export interface Session {
   notices: string[];
   /** Timeline events (ids, counts and codes); records nothing until a hello turns it on. */
   recorder: Recorder;
+  /** The private sessions this window has told its human it has no record of (once each). */
+  relayNoted: Set<string>;
 }
 
 /** Connects in the background and waits briefly for the hub's hello. */
@@ -95,6 +97,7 @@ export async function openSession(config: PluginConfig, logger: Logger): Promise
     startedAt,
     claudeSessionId: readClaudeSession(window.dataDir, process.ppid, startedAt),
     notices: [],
+    relayNoted: new Set(),
     // Off until startSession applies a hello: see `landed` there.
     recorder: new Recorder({ max: () => session.hello?.observability.maxBufferedEvents ?? 500 }),
     sayHello: () => {
@@ -205,6 +208,7 @@ export function startSession(
           platform: process.platform,
           now: Date.now(),
           push: (event) => pushEvent(server, event),
+          noted: session.relayNoted,
           logger,
           recorder,
         }),

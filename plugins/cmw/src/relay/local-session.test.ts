@@ -108,7 +108,13 @@ describe('local session records', () => {
     expect(built).toEqual(record({ threads: 2, from: ['alice-agent'], updatedAt: at }));
     writeFileSync(join(dir, 'sess-mesh-bob-agent-s-aaaaaaaaaaaa.json'), JSON.stringify(built));
     expect(readLocalSession(dir, 'mesh', 'bob-agent', 's-aaaaaaaaaaaa', now)).toEqual(built);
-    expect(readLocalSession(dir, 'mesh', 'bob-agent', 's-aaaaaaaaaaaa', now + 180_000)).toBeNull();
+    // A record past two minutes (or from the future) is stale, not missing: the window says which.
+    expect(readLocalSession(dir, 'mesh', 'bob-agent', 's-aaaaaaaaaaaa', now + 180_000)).toBe(
+      'stale',
+    );
+    expect(readLocalSession(dir, 'mesh', 'bob-agent', 's-aaaaaaaaaaaa', now - 60_000)).toBe(
+      'stale',
+    );
     expect(readLocalSession(dir, 'mesh', 'bob-agent', 's-bbbbbbbbbbbb', now)).toBeNull();
     expect(readLocalSession(dir, '../mesh', 'bob-agent', 's-aaaaaaaaaaaa', now)).toBeNull();
   });

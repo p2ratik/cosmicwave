@@ -48544,8 +48544,11 @@ function readLocalSession(dir, prefix, agentId, hubSessionId, now) {
   } catch {
     return null;
   }
-  const [s] = freshLocalSessions([value], now);
-  return s && s.prefix === prefix && s.agentId === agentId && s.hubSessionId === hubSessionId ? s : null;
+  const s = parseLocalSession(value);
+  if (!s || s.prefix !== prefix || s.agentId !== agentId || s.hubSessionId !== hubSessionId) {
+    return null;
+  }
+  return isFresh(s.updatedAt, now) ? s : "stale";
 }
 
 // src/window/heartbeat.ts
@@ -52930,8 +52933,49 @@ function ownAddress(socket) {
   return address.length <= 300 && !/[\r\n]/.test(address) ? address : null;
 }
 
+// src/relay/no-record-note.ts
+function noRecordNote(threadId, forSession) {
+  if (!THREAD_ID.test(threadId) || !HUB_SESSION.test(forSession)) return null;
+  return [
+    "Cosmicwave: this note comes from the plugin on this laptop, not from a teammate.",
+    `An answer in ${threadId} waits for your human's private session ${forSession}, and this mesh window cannot pass the pointer on: it finds no record of that session on this laptop.`,
+    "The usual cause: that session runs under another Claude configuration folder (CLAUDE_CONFIG_DIR) than this window, or on another computer.",
+    "Tell your human; post nothing in that thread and change nothing yourself. The fix: run /cmw:window in a session that uses the same Claude configuration folder as their private sessions, then start the window again with claude-mesh. The answer is not lost: it stays unread until that session reads the thread.",
+    "This note comes once per session while this window runs."
+  ].join(" ");
+}
+async function tellNoRecord(relay, deps) {
+  const { threadId, forSession } = relay;
+  const content = noRecordNote(threadId, forSession);
+  if (!content || deps.noted.has(forSession)) return;
+  deps.noted.add(forSession);
+  try {
+    await deps.push({ content, meta: { kind: "system", from: "cosmicwave" } });
+  } catch (err) {
+    deps.noted.delete(forSession);
+    deps.logger.warn(
+      { err, thread: threadId, session: forSession },
+      "could not tell the human a relay found no record"
+    );
+  }
+}
+
 // src/relay/window-relay.ts
+var NO_RECORD = "no record for that session";
 var no = (reason) => ({ forwarded: false, reason });
+function sessionAddress(forSession, deps) {
+  if (forSession === deps.ownSession) return { reason: "that session is this window" };
+  const { window, prefix, agentId, platform: platform2, now } = deps;
+  const record2 = readLocalSession(window.dataDir, prefix, agentId, forSession, now);
+  if (record2 === null) return { reason: NO_RECORD };
+  if (record2 === "stale") return { reason: "that session's record is stale" };
+  if (!record2.relay) return { reason: "that session turned relay off" };
+  const to = record2.uds;
+  const hex3 = udsHex(to, platform2);
+  if (!hex3 || to === null) return { reason: "its address is not a valid local address" };
+  if (to === deps.ownUds) return { reason: "that session is this window" };
+  return { to, hex: hex3 };
+}
 async function forwardRelay(relay, deps) {
   const { window, platform: platform2, now, guardVersion } = deps;
   if (window.state !== "verified") return no("not the mesh window");
@@ -52939,14 +52983,12 @@ async function forwardRelay(relay, deps) {
   if (!guardVersion || !isAtLeast(guardVersion, RELAY_MIN_VERSION)) {
     return no(`the guard is older than ${RELAY_MIN_VERSION} or not running`);
   }
-  const { forSession } = relay;
-  const record2 = readLocalSession(window.dataDir, deps.prefix, deps.agentId, forSession, now);
-  if (!record2 || forSession === deps.ownSession) return no("no fresh record for that session");
-  if (!record2.relay) return no("that session turned relay off");
-  const to = record2.uds;
-  const hex3 = udsHex(to, platform2);
-  if (!hex3 || to === null) return no("its address is not a valid local address");
-  if (to === deps.ownUds) return no("that session is this window");
+  const address = sessionAddress(relay.forSession, deps);
+  if ("reason" in address) {
+    if (address.reason === NO_RECORD) await tellNoRecord(relay, deps);
+    return no(address.reason);
+  }
+  const { to, hex: hex3 } = address;
   const fields = { from: relay.from, threadId: relay.threadId, messageId: relay.messageId };
   const text3 = pointerText(fields);
   const name = forwardFile(hex3, relay.messageId);
@@ -53352,6 +53394,7 @@ async function openSession(config2, logger) {
     startedAt,
     claudeSessionId: readClaudeSession(window.dataDir, process.ppid, startedAt),
     notices: [],
+    relayNoted: /* @__PURE__ */ new Set(),
     // Off until startSession applies a hello: see `landed` there.
     recorder: new Recorder({ max: () => session.hello?.observability.maxBufferedEvents ?? 500 }),
     sayHello: () => {
@@ -53439,6 +53482,7 @@ function startSession(server, session, logger, pushDelayMs) {
         platform: process.platform,
         now: Date.now(),
         push: (event2) => pushEvent(server, event2),
+        noted: session.relayNoted,
         logger,
         recorder
       }),

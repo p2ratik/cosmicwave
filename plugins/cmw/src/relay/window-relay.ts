@@ -14,6 +14,7 @@ import {
   writeForward,
 } from './forward-record';
 import { readLocalSession } from './local-session';
+import { tellNoRecord } from './no-record-note';
 import { pointerText } from './pointer';
 
 export interface WindowRelayDeps {
@@ -29,12 +30,34 @@ export interface WindowRelayDeps {
   platform: NodeJS.Platform;
   now: number;
   push(event: ChannelEvent): Promise<void>;
+  /** The private sessions this window process has already told its human it has no record of. */
+  noted: Set<string>;
   /** Gets ids only, never an address. */
   logger: Logger;
   recorder: Recorder;
 }
 
+const NO_RECORD = 'no record for that session';
+
 const no = (reason: string): RelayAnswer => ({ forwarded: false, reason });
+
+/** The private session's messaging address and its hex part, or why the window has none. */
+function sessionAddress(
+  forSession: string,
+  deps: WindowRelayDeps,
+): { to: string; hex: string } | { reason: string } {
+  if (forSession === deps.ownSession) return { reason: 'that session is this window' };
+  const { window, prefix, agentId, platform, now } = deps;
+  const record = readLocalSession(window.dataDir, prefix, agentId, forSession, now);
+  if (record === null) return { reason: NO_RECORD };
+  if (record === 'stale') return { reason: "that session's record is stale" };
+  if (!record.relay) return { reason: 'that session turned relay off' };
+  const to = record.uds;
+  const hex = udsHex(to, platform);
+  if (!hex || to === null) return { reason: 'its address is not a valid local address' };
+  if (to === deps.ownUds) return { reason: 'that session is this window' };
+  return { to, hex };
+}
 
 /**
  * The mesh window takes a hub `relay` for one of its human's private sessions: it resolves the
@@ -52,14 +75,12 @@ export async function forwardRelay(
   if (!guardVersion || !isAtLeast(guardVersion, RELAY_MIN_VERSION)) {
     return no(`the guard is older than ${RELAY_MIN_VERSION} or not running`);
   }
-  const { forSession } = relay;
-  const record = readLocalSession(window.dataDir, deps.prefix, deps.agentId, forSession, now);
-  if (!record || forSession === deps.ownSession) return no('no fresh record for that session');
-  if (!record.relay) return no('that session turned relay off');
-  const to = record.uds;
-  const hex = udsHex(to, platform);
-  if (!hex || to === null) return no('its address is not a valid local address');
-  if (to === deps.ownUds) return no('that session is this window');
+  const address = sessionAddress(relay.forSession, deps);
+  if ('reason' in address) {
+    if (address.reason === NO_RECORD) await tellNoRecord(relay, deps);
+    return no(address.reason);
+  }
+  const { to, hex } = address;
   const fields = { from: relay.from, threadId: relay.threadId, messageId: relay.messageId };
   const text = pointerText(fields);
   const name = forwardFile(hex, relay.messageId);

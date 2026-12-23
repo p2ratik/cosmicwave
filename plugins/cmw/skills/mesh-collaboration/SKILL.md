@@ -35,7 +35,9 @@ continues an earlier activation, is part of that activation: finish it. A hub no
 
 Pushes bring tasks, review requests, teammates' questions, replies in your threads, your owner's
 commands, reply pointers to forward (`kind="relay"`) and answers whose asker closed
-(`asker="closed"`). Your rules give the exact forms the guard passes: use them to the letter.
+(`asker="closed"`). A Cosmicwave note (`from="cosmicwave"`, `kind="system"`) that you can't see
+a private session's record is for your human: pass it on, post nothing in that thread and change
+nothing yourself. Your rules give the exact forms the guard passes: use them to the letter.
 
 **A new task, in this order:**
 

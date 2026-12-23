@@ -23,7 +23,8 @@ const FIELDS = { from: 'alice-agent', threadId: 'thr-12', messageId: ID };
 const RELAY: SessionRelay = { type: 'relay', ...FIELDS, forSession: 's-aaaaaaaaaaaa' };
 const now = Date.parse('2026-11-04T10:00:00Z');
 const GUARD_OLD = 'the guard is older than 0.6.0 or not running';
-const NO_RECORD = 'no fresh record for that session';
+const RECORD = 'sess-mesh-bob-agent-s-aaaaaaaaaaaa.json';
+const NO_RECORD = 'no record for that session';
 
 let dataDir: string;
 let pushed: ChannelEvent[];
@@ -45,7 +46,7 @@ function writeRecord(over: Partial<LocalSession> = {}, at = now): void {
     updatedAt: new Date(at - 10_000).toISOString(),
     ...over,
   };
-  writeFileSync(join(dataDir, 'sess-mesh-bob-agent-s-aaaaaaaaaaaa.json'), JSON.stringify(record));
+  writeFileSync(join(dataDir, RECORD), JSON.stringify(record));
 }
 
 function deps(over: Partial<WindowRelayDeps> = {}): WindowRelayDeps {
@@ -61,6 +62,7 @@ function deps(over: Partial<WindowRelayDeps> = {}): WindowRelayDeps {
     push: async (event) => {
       pushed.push(event);
     },
+    noted: new Set(),
     logger,
     recorder,
     ...over,
@@ -126,8 +128,12 @@ describe('the mesh window forwarding a relay', () => {
       // Activation recorded a 0.5.0 stamp, a version-less one (a 0.5.0 guard), or none.
       [GUARD_OLD, () => ({ guardVersion: '0.5.0' })],
       [GUARD_OLD, () => ({ guardVersion: null })],
-      [NO_RECORD, () => void writeRecord({ updatedAt: new Date(now - 180_000).toISOString() })],
-      [NO_RECORD, () => ({ ownSession: 's-aaaaaaaaaaaa' })],
+      [NO_RECORD, () => void rmSync(join(dataDir, RECORD))],
+      [
+        "that session's record is stale",
+        () => void writeRecord({ updatedAt: new Date(now - 180_000).toISOString() }),
+      ],
+      ['that session is this window', () => ({ ownSession: 's-aaaaaaaaaaaa' })],
       ['that session turned relay off', () => void writeRecord({ relay: false })],
       ['its address is not a valid local address', () => void writeRecord({ uds: 'uds:/tmp/x' })],
       ['that session is this window', () => ({ ownUds: PRIVATE })],
@@ -139,7 +145,8 @@ describe('the mesh window forwarding a relay', () => {
       expect(await forwardRelay(relay, deps(over)), reason).toEqual({ forwarded: false, reason });
       expect(reason.length).toBeLessThanOrEqual(200);
     }
-    expect(pushed).toEqual([]);
+    // Only the missing record brings the human a note (window-relay.note.test.ts); no pointer goes.
+    expect(pushed.map((e) => e.meta.kind)).toEqual(['system']);
     expect(forwards()).toEqual([]);
   });
 

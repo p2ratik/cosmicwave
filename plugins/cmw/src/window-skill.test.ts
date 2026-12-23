@@ -35,6 +35,19 @@ describe('the /cmw:window skill', () => {
     expect(flat).toContain('start a new Claude Code session and run `/cmw:window` there');
   });
 
+  it('says, when it stops at its first step, that the existing window is unchanged', () => {
+    expect(flat).toContain(
+      'say plainly that nothing was written: the existing mesh window set-up, if there is one, is unchanged',
+    );
+  });
+
+  it('has the user confirm the Claude configuration folder before writing the window', () => {
+    expect(flat).toContain(
+      'Tell the user which Claude configuration folder this session uses (`CLAUDE_CONFIG_DIR`, else the default `~/.claude`)',
+    );
+    expect(flat).toContain('ask them to confirm their private sessions use the same one');
+  });
+
   it('passes only the test commands the user gave, and stops on a CLI error', () => {
     expect(flat).toContain(
       'Use only the commands the user gives; if they give none, leave out `--test`',
