@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchWords, toMatchQuery } from './search';
+import { rankThreads, searchWords, toMatchQuery } from './search';
 
 describe('searchWords', () => {
   it.each([
@@ -46,5 +46,31 @@ describe('searchWords', () => {
 describe('toMatchQuery', () => {
   it('quotes every word, so an operator is only text', () => {
     expect(toMatchQuery(['and', 'near'])).toBe('"and" "near"');
+  });
+});
+
+describe('rankThreads', () => {
+  const hit = (threadId: number, matches: number, seq: number) => ({ threadId, matches, seq });
+
+  it('puts subject matches first in their order, then the most matches, then the newest', () => {
+    const ranked = rankThreads([9, 4], [hit(1, 2, 50), hit(2, 5, 10), hit(3, 2, 60)], 10);
+    expect(ranked).toEqual([
+      { threadId: 9, matchedSubject: true, matches: 0, excerptSeq: null },
+      { threadId: 4, matchedSubject: true, matches: 0, excerptSeq: null },
+      { threadId: 2, matchedSubject: false, matches: 5, excerptSeq: 10 },
+      { threadId: 3, matchedSubject: false, matches: 2, excerptSeq: 60 },
+      { threadId: 1, matchedSubject: false, matches: 2, excerptSeq: 50 },
+    ]);
+  });
+
+  it('lists a thread matched both ways once, first, with its matches', () => {
+    expect(rankThreads([4], [hit(1, 9, 90), hit(4, 3, 70)], 10)).toEqual([
+      { threadId: 4, matchedSubject: true, matches: 3, excerptSeq: 70 },
+      { threadId: 1, matchedSubject: false, matches: 9, excerptSeq: 90 },
+    ]);
+  });
+
+  it('stops at the limit', () => {
+    expect(rankThreads([4, 5], [hit(1, 9, 90)], 2).map((r) => r.threadId)).toEqual([4, 5]);
   });
 });

@@ -1,4 +1,5 @@
 import { MeshError } from '@cosmicwave/common';
+import type { BodyHit } from './search.repo';
 
 /** What one search may ask for: they bound its cost, so they are constants, not settings. */
 const MAX_WORDS = 8;
@@ -26,4 +27,38 @@ export function searchWords(query: string): string[] {
 /** The words as FTS5 strings, all required. Quoted, so `and` or `near` is text, not an operator. */
 export function toMatchQuery(words: readonly string[]): string {
   return words.map((word) => `"${word}"`).join(' ');
+}
+
+export interface RankedThread {
+  threadId: number;
+  matchedSubject: boolean;
+  /** How many of the messages looked at matched. */
+  matches: number;
+  /** The newest matching message, for the excerpt; null when only the subject matched. */
+  excerptSeq: number | null;
+}
+
+/**
+ * Threads whose subject matched first, in the order given (newest first); then those matched in
+ * their messages: most matching messages first, then the newest match. Each thread once.
+ */
+export function rankThreads(
+  subjectIds: readonly number[],
+  bodyHits: readonly BodyHit[],
+  limit: number,
+): RankedThread[] {
+  const byThread = new Map(bodyHits.map((hit) => [hit.threadId, hit]));
+  const bySubject = new Set(subjectIds);
+  const rest = bodyHits
+    .filter((hit) => !bySubject.has(hit.threadId))
+    .sort((a, b) => b.matches - a.matches || b.seq - a.seq);
+  return [...bySubject, ...rest.map((hit) => hit.threadId)].slice(0, limit).map((threadId) => {
+    const hit = byThread.get(threadId);
+    return {
+      threadId,
+      matchedSubject: bySubject.has(threadId),
+      matches: hit?.matches ?? 0,
+      excerptSeq: hit?.seq ?? null,
+    };
+  });
 }
