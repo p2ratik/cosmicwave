@@ -1,0 +1,20 @@
+Q1 p50 0.5 ms
+   2 0 CO-ROUTINE s
+   6 2 SCAN thread_search VIRTUAL TABLE INDEX 192:M1
+   21 0 SCAN s
+   24 0 SEARCH t USING INTEGER PRIMARY KEY (rowid=?)
+   35 0 CORRELATED SCALAR SUBQUERY 2
+   39 35 SEARCH tp USING COVERING INDEX sqlite_autoindex_thread_participants_1 (thread_id=? AND participant_id=?)
+   59 0 USE TEMP B-TREE FOR ORDER BY
+Q2 p50 3.6 ms
+   3 0 MATERIALIZE hits
+   8 3 SCAN message_search VIRTUAL TABLE INDEX 192:M1
+   33 0 SCAN h
+   35 0 SEARCH m USING INTEGER PRIMARY KEY (rowid=?)
+   40 0 CORRELATED SCALAR SUBQUERY 3
+   44 40 SEARCH tp USING COVERING INDEX sqlite_autoindex_thread_participants_1 (thread_id=? AND participant_id=?)
+   55 0 SEARCH t USING INTEGER PRIMARY KEY (rowid=?)
+   64 0 USE TEMP B-TREE FOR GROUP BY
+   105 0 SCALAR SUBQUERY 2
+   111 105 SCAN hits
+   126 0 USE TEMP B-TREE FOR ORDER BY
