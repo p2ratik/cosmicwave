@@ -13,6 +13,7 @@ function setup() {
     'peers.list': async () => ({ peers: [] }),
     'inbox.peek': async () => ({ threads: 0, actions: 0, from: [], external: false }),
     'refs.set': async () => ({ ok: true }),
+    'thread.search': async () => ({ threads: [], olderMatchesSkipped: false }),
   } as unknown as Partial<RpcHandlerMap>;
   const dispatch = createRpcRouter({
     index: () => h.ctx.index,
@@ -29,6 +30,8 @@ function setup() {
     );
   const peers = () => dispatch({ caller: 'alice-agent', method: 'peers.list' }, {});
   const peek = () => dispatch({ caller: 'alice-agent', method: 'inbox.peek' }, {});
+  const search = () =>
+    dispatch({ caller: 'alice-agent', method: 'thread.search' }, { query: 'relay' });
   const refs = () =>
     dispatch(
       { caller: 'discord-bridge', method: 'refs.set' },
@@ -37,7 +40,7 @@ function setup() {
   const advance = (ms: number) => {
     now += ms;
   };
-  return { close, peers, peek, refs, advance };
+  return { close, peers, peek, search, refs, advance };
 }
 
 describe('RPC rate limit', () => {
@@ -58,6 +61,12 @@ describe('RPC rate limit', () => {
     for (let i = 0; i < 3; i += 1) await close();
     for (let i = 0; i < 10; i += 1) await peers();
     for (let i = 0; i < 10; i += 1) await peek();
+  });
+
+  it('meters a search: it reads, but each one costs the hub real work', async () => {
+    const { search } = setup();
+    for (let i = 0; i < 3; i += 1) await search();
+    await expect(search()).rejects.toMatchObject({ code: 'rate_limited' });
   });
 
   it('meters each participant on its own, humans the bridge acts for included', async () => {

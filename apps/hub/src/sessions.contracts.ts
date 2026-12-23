@@ -29,6 +29,8 @@ export interface SessionRecord {
 /** The session that owns an agent's side of a thread (owners are never closed). */
 export interface ThreadOwner {
   sessionId: string;
+  /** False for a private session. */
+  active: boolean;
   liveness: 'live' | 'away';
 }
 

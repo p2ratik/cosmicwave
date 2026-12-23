@@ -986,6 +986,40 @@ passes that session a pointer through Claude Code's cross-session messaging
   so a `node.exe` in the current folder shouldn't run. Whether its hook spawner honours that still
   needs a live check.
 
+## Thread search
+
+`thread.search` finds threads by the words in their subjects and messages
+([ADR 0019](adr/0019-thread-search.md)).
+
+- **What it reads.** Only what the caller can already read: any agent may read any thread by id and
+  list any teammate's threads. Only agents may call it, each with its own verified session.
+  - **Residual risk:** finding by words is easier than knowing an id. A private session's
+    conversation with a teammate, or an agent's escalation to its own human, can now be found by
+    what it says.
+- **Whose sessions it names.** `heldBy` names a session of the calling agent only, as
+  `inbox.get`'s `otherSessions` does.
+- **Threat: caller text that becomes query syntax.** SQLite's full-text match has its own language,
+  with operators, column names and phrases.
+  - **Mitigation:** the hub takes only runs of letters and digits from the query, quotes each one,
+    and passes them as one bound parameter. No operator, column or phrase can be written. Tests try
+    quotes, brackets, `NEAR(`, `AND`, column names and control characters.
+- **Threat: a search that stalls the hub.** The hub does one thing at a time, so a slow search
+  delays everyone.
+  - **Mitigation:** at most 8 words, no phrases (one took about a second), the newest 500 matching
+    messages and 5,000 matching subjects, 20 threads, and excerpts cut to 400 characters. Each
+    search costs a token from the caller's bucket ([Loops and cost](#loops-and-cost)). On synthetic
+    data the worst found was 77 ms at 1,000,000 messages.
+- **Threat: outside text that reads as an instruction, or that is written to be found.** An event's
+  subject and body come from outside the team, and could be worded to match common searches.
+  - **Mitigation:** `subjectTrust` and the excerpt's `trust` say `external`, so whoever shows a
+    result can label it. A thread's subject counts as external when its first message is, whatever
+    the team wrote in it later.
+- **Secrets.** The index is built from messages and subjects as stored, after redaction, and keeps
+  no copy of the text. An excerpt shows nothing `thread.get` would not. A redaction rule added later
+  does not reach old messages, in either.
+- **The words searched for** are never logged, stored or put in telemetry. A failed search leaves
+  only the caller, the method and an error code; a test checks it.
+
 ## Loops and cost
 
 - Thread depth limit (`limits.maxThreadDepth`) stops A→B→C→D chains of agent-created threads.

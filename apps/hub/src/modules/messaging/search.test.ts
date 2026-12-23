@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rankThreads, searchWords, toMatchQuery } from './search';
+import { clipExcerpt, rankThreads, searchWords, toMatchQuery } from './search';
 
 describe('searchWords', () => {
   it.each([
@@ -72,5 +72,17 @@ describe('rankThreads', () => {
 
   it('stops at the limit', () => {
     expect(rankThreads([4, 5], [hit(1, 9, 90)], 2).map((r) => r.threadId)).toEqual([4, 5]);
+  });
+});
+
+describe('clipExcerpt', () => {
+  it('leaves an ordinary excerpt alone', () => {
+    expect(clipExcerpt('…the [relay] window…')).toBe('…the [relay] window…');
+  });
+
+  it('cuts a long one around its first matched word', () => {
+    const text = clipExcerpt(`${'-'.repeat(9000)} the [relay] ${'🎉'.repeat(9000)}`);
+    expect(text).toMatch(/^…-+ the \[relay\] 🎉+…$/u);
+    expect([...text].length).toBeLessThanOrEqual(400);
   });
 });

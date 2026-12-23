@@ -215,8 +215,11 @@ the caller asks for open only.
 **The query.** Up to 200 characters. The hub takes its words: runs of letters and digits, as the
 index's tokenizer splits text, so `route-input.ts` gives `route`, `input` and `ts`. A repeated word
 counts once; at most 8 words of at most 64 characters each, counted in code points so a cut never
-splits a character. No word left is `invalid_request`. A word made only of letters the tokenizer
-does not know (outside Unicode 6.1) matches nothing. A thread matches when **every** word appears in
+splits a character. No word left is `invalid_request`. Three limits come from
+the tokenizer: a word made only of letters it does not know (newer than its Unicode tables) matches
+nothing on its own and is ignored beside other words; an emoji newer than its tables, written
+against a word with no space, hides that word; and a word longer than 64 characters is cut, so it
+does not find itself. A thread matches when **every** word appears in
 its subject, or every word appears in one of its messages, in any order. Matching ignores case and
 accents and uses English stemming ("limits" finds "limit"). There are no phrases, prefixes, OR, NOT
 or columns: a phrase lets one search cost a second (section 2), and section 2 says why the caller
@@ -342,6 +345,10 @@ SELECT rowid AS seq, snippet(message_search, 0, '[', ']', '…', 16) AS excerpt
 FROM message_search
 WHERE message_search MATCH $q AND rowid IN (SELECT value FROM json_each($seqs));
 ```
+
+As built, the hits are counted beside the found rows, so `scanned` comes back even when the filters
+leave nothing, and the joins are `CROSS JOIN`, which pins their order: left to choose, SQLite read
+all of `threads` or `messages`. The rows and their order are the ones above.
 
 Each scan asks for one row more than its cap (5,000 subjects, 500 messages), so the hub knows
 exactly when it stopped at the cap: Q2's `scanned` is then 501 and `olderMatchesSkipped` is true

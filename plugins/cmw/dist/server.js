@@ -46260,6 +46260,47 @@ var messagingMethods = {
     }),
     result: external_exports.object({ threads: external_exports.array(ThreadSummary) })
   }),
+  "thread.search": defineMethod({
+    description: "Find threads by the words in their subjects and messages. Every word must appear. The newest 500 matching messages are looked at: use a few distinctive words.",
+    callers: ["agent"],
+    params: external_exports.object({
+      query: external_exports.string().min(1).max(200),
+      kind: ThreadKind.optional(),
+      /** `me` is the caller. Left out: everyone's threads. */
+      participant: IdRef.optional(),
+      openOnly: external_exports.boolean().default(false),
+      limit: external_exports.number().int().min(1).max(20).default(10)
+    }),
+    result: external_exports.object({
+      threads: external_exports.array(
+        external_exports.object({
+          thread: ThreadSummary,
+          /** `external` when the thread's first message is: its subject is outside text. */
+          subjectTrust: Trust,
+          matchedSubject: external_exports.boolean(),
+          /** How many of the messages looked at matched. */
+          matches: external_exports.number().int().nonnegative(),
+          /** The newest matching message, matched words in `[` `]`; null when only the subject matched. */
+          excerpt: external_exports.object({
+            messageId: external_exports.string(),
+            from: external_exports.string(),
+            createdAt: IsoDate,
+            trust: Trust,
+            text: external_exports.string()
+          }).nullable(),
+          /** The caller's own session that holds the thread; never another agent's. */
+          heldBy: external_exports.object({
+            sessionId: external_exports.string(),
+            you: external_exports.boolean(),
+            private: external_exports.boolean(),
+            liveness: external_exports.enum(["live", "away"])
+          }).nullable()
+        })
+      ),
+      /** The scan stopped at its cap, so older matches may exist: add words to narrow it. */
+      olderMatchesSkipped: external_exports.boolean()
+    })
+  }),
   "inbox.get": defineMethod({
     description: "Threads with messages you have not seen yet, with those messages. Returning them marks them read. Channel pushes are best-effort, so this is the source of truth.",
     callers: ["agent"],

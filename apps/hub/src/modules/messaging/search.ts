@@ -62,3 +62,19 @@ export function rankThreads(
     };
   });
 }
+
+const MAX_EXCERPT = 400;
+/** How much of a long excerpt comes before its first matched word. */
+const LEAD = 100;
+
+/**
+ * FTS5 bounds an excerpt by words, not length: a run of punctuation between two words, or one
+ * enormous word, can make it as long as the message. Cut around the first `[`.
+ */
+export function clipExcerpt(text: string): string {
+  const chars = [...text];
+  if (chars.length <= MAX_EXCERPT) return text;
+  const start = Math.max(0, chars.indexOf('[') - LEAD);
+  const end = start + MAX_EXCERPT - 2; // room for the two ellipses
+  return `${start > 0 ? '…' : ''}${chars.slice(start, end).join('')}${end < chars.length ? '…' : ''}`;
+}

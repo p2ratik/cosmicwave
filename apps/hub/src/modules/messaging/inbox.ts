@@ -35,7 +35,8 @@ function selectUnread(
       waiting += 1;
       return false;
     }
-    otherSessions.push({ threadId: threadKey(entry.threadId), ...owner });
+    const { sessionId: holder, liveness } = owner;
+    otherSessions.push({ threadId: threadKey(entry.threadId), sessionId: holder, liveness });
     return false;
   });
   return { unread, otherSessions, waiting };
