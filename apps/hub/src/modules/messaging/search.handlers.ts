@@ -1,7 +1,7 @@
 import type { RpcResult } from '@cosmicwave/protocol';
 import type { CallContext, RpcHandlerMap } from '../../contracts';
 import type { MessagingServiceImpl } from './messaging.service';
-import { clipExcerpt, type RankedThread, rankThreads, searchWords, toMatchQuery } from './search';
+import { type RankedThread, rankThreads, searchWords, toMatchQuery } from './search';
 import { MESSAGE_SCAN, type SearchFilter, SearchRepo } from './search.repo';
 
 type Found = RpcResult<'thread.search'>['threads'][number];
@@ -28,7 +28,7 @@ export function searchHandlers(
       from: row.sender_id,
       createdAt: row.created_at,
       trust: row.trust,
-      text: clipExcerpt(text),
+      text,
     };
   };
 

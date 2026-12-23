@@ -1017,8 +1017,10 @@ passes that session a pointer through Claude Code's cross-session messaging
 - **Secrets.** The index is built from messages and subjects as stored, after redaction, and keeps
   no copy of the text. An excerpt shows nothing `thread.get` would not. A redaction rule added later
   does not reach old messages, in either.
-- **The words searched for** are never logged, stored or put in telemetry. A failed search leaves
-  only the caller, the method and an error code; a test checks it.
+- **The words searched for** are never logged, stored or put in telemetry. A failed search is
+  recorded as the caller, the method and an error code; an internal error is also logged,
+  without the call's parameters. A result, whose excerpts mark those words, is not kept for
+  replay either: a repeated idempotency key is refused with `conflict`. Tests check both.
 
 ## Loops and cost
 
@@ -1028,7 +1030,7 @@ passes that session a pointer through Claude Code's cross-session messaging
   once, refilled at `limits.rpcPerMinute` (20). Reads (`peers`, `inbox`, `task_get`, lists…),
   `messages.seen`, `session.bye`, `observe.timeline` and `telemetry.report` (which has its own
   per-agent cap, see [Observability](#observability)) are free; any other method, a new one
-  included, costs a token.
+  included, costs a token. `thread.search` is a read that costs one, because it does real work.
   Each human the bridge acts for has their own bucket. Services acting as themselves (the bridge's
   `refs.*`) are not metered: an admin configures them, and a bridge can already act as any human.
   The buckets live in hub memory, so a restart refills them. A refusal is `rate_limited` with

@@ -46263,6 +46263,8 @@ var messagingMethods = {
   "thread.search": defineMethod({
     description: "Find threads by the words in their subjects and messages. Every word must appear. The newest 500 matching messages are looked at: use a few distinctive words.",
     callers: ["agent"],
+    // The excerpts mark the words searched for, which the hub never stores.
+    cacheResponse: false,
     params: external_exports.object({
       query: external_exports.string().min(1).max(200),
       kind: ThreadKind.optional(),

@@ -22,8 +22,8 @@ little whatever is searched for.
   word must appear. It returns enough to judge a thread by: the thread, how many messages matched,
   an excerpt, and which of the caller's own sessions holds it.
 - **Bounded before it filters.** A search looks at the newest 500 matching messages and 5,000
-  matching subjects, then filters, and says when there were more. Threads are ordered by how many
-  messages matched, then by the newest.
+  matching subjects, then filters, and says when there were more. Threads whose subject matches come
+  first, then those with the most matching messages, then the newest match.
 - **Words only.** No phrases, prefixes or operators.
 
 ## Alternatives considered

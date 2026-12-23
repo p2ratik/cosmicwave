@@ -141,14 +141,30 @@ describe('SearchRepo.bodies', () => {
     expect(repo.subjects(filter('relay', { limit: 1 })).capped).toBe(true);
   });
 
+  it('keeps the threads with the most matches when the limit cuts', () => {
+    const { repo, thread, message, filter } = setup();
+    const [twice, newer] = [thread('a'), thread('b')];
+    message(twice, 'relay');
+    message(twice, 'relay');
+    message(newer, 'relay');
+    expect(repo.bodies(filter('relay', { limit: 1 })).hits[0]?.threadId).toBe(twice);
+  });
+
+  it('looks at 500 messages and 5,000 subjects', () => {
+    expect([MESSAGE_SCAN, SUBJECT_SCAN]).toEqual([500, 5000]);
+  });
+
   it('is not capped when exactly the cap matches', () => {
     const { db, repo, thread, message, filter } = setup();
     db.transaction(() => {
+      for (let i = 1; i < SUBJECT_SCAN; i++) thread('relay');
+      thread('relay');
       const busy = thread('busy');
       for (let i = 0; i < MESSAGE_SCAN; i++) message(busy, 'relay');
     });
     const { hits, capped } = repo.bodies(filter('relay'));
     expect([hits[0]?.matches, capped]).toEqual([MESSAGE_SCAN, false]);
+    expect(repo.subjects(filter('relay')).capped).toBe(false);
   });
 });
 
@@ -217,6 +233,9 @@ describe('a query cannot reach the match syntax', () => {
       }
       const found = [...repo.subjects(f).ids, ...repo.bodies(f).hits.map((h) => h.threadId)];
       expect(found).not.toContain(other);
+      if (query.split(' ').every((w) => ['relay', 'AND', 'OR', 'NOT', 'NEAR('].includes(w))) {
+        expect(found).toEqual([literal, literal]);
+      }
     }
   });
 
@@ -245,7 +264,12 @@ describe('query plans', () => {
     ['excerpts', EXCERPTS_SQL, 'message_search'],
     ['firstTrust', FIRST_TRUST_SQL, 'j'],
   ])('%s scans nothing but its index and its capped hits', (_name, sql, index) => {
-    const { db } = setup();
+    const { db, thread, message } = setup();
+    // With rows and statistics the planner has more to choose from than on an empty database.
+    db.transaction(() => {
+      for (let i = 0; i < 50; i++) message(thread('relay'), 'relay');
+    });
+    db.exec('ANALYZE');
     const plan = db.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`).map((row) => row.detail);
     const scans = plan.filter((d) => d.startsWith('SCAN')).map((d) => d.split(' ')[1]);
     expect(scans[0]).toBe(index);

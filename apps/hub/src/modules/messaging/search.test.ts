@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipExcerpt, rankThreads, searchWords, toMatchQuery } from './search';
+import { clipExcerpt, MARKS, rankThreads, searchWords, toMatchQuery } from './search';
 
 describe('searchWords', () => {
   it.each([
@@ -76,13 +76,16 @@ describe('rankThreads', () => {
 });
 
 describe('clipExcerpt', () => {
-  it('leaves an ordinary excerpt alone', () => {
-    expect(clipExcerpt('…the [relay] window…')).toBe('…the [relay] window…');
+  const [A, B] = MARKS;
+
+  it('shows the matched words in brackets', () => {
+    expect(clipExcerpt(`…the ${A}relay${B} window…`)).toBe('…the [relay] window…');
   });
 
-  it('cuts a long one around its first matched word', () => {
-    const text = clipExcerpt(`${'-'.repeat(9000)} the [relay] ${'🎉'.repeat(9000)}`);
-    expect(text).toMatch(/^…-+ the \[relay\] 🎉+…$/u);
+  it('cuts a long one around its first matched word, not around a bracket in the text', () => {
+    const link = `[docs](https://x.test/${'y'.repeat(9000)})`;
+    const text = clipExcerpt(`see ${link} the ${A}relay${B} ${'🎉'.repeat(9000)}`);
+    expect(text).toMatch(/^…y+\) the \[relay\] 🎉+…$/u);
     expect([...text].length).toBeLessThanOrEqual(400);
   });
 });

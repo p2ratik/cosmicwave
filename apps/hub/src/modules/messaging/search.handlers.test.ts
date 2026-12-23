@@ -1,72 +1,11 @@
-import { type Logger, ManualClock } from '@cosmicwave/common';
-import type { RpcParamsInput, RpcResult } from '@cosmicwave/protocol';
-import { afterEach, describe, expect, it } from 'vitest';
-import { createHub, type Hub } from '../../app';
+import type { RpcResult } from '@cosmicwave/protocol';
+import { describe, expect, it } from 'vitest';
 import { internalId } from '../../core/ids';
-import { MemoryPorts } from '../../ports';
-import { testTeamConfig } from '../../testing/fixtures';
-
-type Params = RpcParamsInput<'thread.search'>;
-type Result = RpcResult<'thread.search'>;
-
-let hub: Hub | null = null;
-afterEach(async () => {
-  await hub?.stop();
-  hub = null;
-});
-
-/** The whole hub in memory, without NATS: real registration, router, sessions and limits. */
-async function start(limits: Record<string, number> = {}) {
-  const logged: unknown[] = [];
-  const record = (...args: unknown[]) => logged.push(args);
-  const logger = {
-    ...{ trace: record, debug: record, info: record, warn: record, error: record, fatal: record },
-    child: () => logger,
-  } as unknown as Logger;
-  const ports = new MemoryPorts();
-  const h = await createHub({
-    loaded: testTeamConfig({ hub: { http: { enabled: false } }, limits }),
-    dataDir: ':memory:',
-    nats: null,
-    ports: { delivery: ports, events: ports },
-    clock: new ManualClock('2026-10-16T09:00:00.000Z'),
-    logger,
-  });
-  hub = h;
-  const { messaging, sessions } = h.services;
-  const open = (agent: string) =>
-    sessions.open(agent, { clientVersion: '0.8.0', repo: 'acme/api' }).session.id;
-  const thread = (subject: string, body: string | null = null, from = 'alice-agent') => {
-    const other = from === 'carol-agent' ? 'alice-agent' : 'carol-agent';
-    const { id } = messaging.createThread({
-      kind: 'conversation',
-      subject,
-      createdBy: from,
-      participants: [other],
-    });
-    if (body !== null) messaging.post({ threadId: id, senderId: from, kind: 'ask', body });
-    return id;
-  };
-  const searchAs = (caller: string, session: string | null, params: Params, actAs?: string) =>
-    h.dispatch(
-      {
-        caller,
-        method: 'thread.search',
-        ...(session ? { session } : {}),
-        ...(actAs ? { actAs } : {}),
-      },
-      params,
-    ) as Promise<Result>;
-  const bob = open('bob-agent');
-  const search = (params: Params) => searchAs('bob-agent', bob, params);
-  return { h, messaging, sessions, logged, open, thread, bob, search, searchAs };
-}
-
-const ids = (r: Result) => r.threads.map((t) => internalId('thread', t.thread.id));
+import { ids, startSearch } from './search.fixture';
 
 describe('thread.search', () => {
   it('finds a thread between two other agents, with what thread.get says of it and who wrote the match', async () => {
-    const { h, bob, thread, search } = await start();
+    const { h, bob, thread, search } = await startSearch();
     const id = thread('Payout retries', 'the ledger drops a row when the relay restarts');
     const { threads, olderMatchesSkipped } = await search({ query: 'ledger relay' });
     const read = (await h.dispatch(
@@ -93,7 +32,7 @@ describe('thread.search', () => {
   });
 
   it('has no excerpt for a thread only its subject matches, and puts it first', async () => {
-    const { thread, search } = await start();
+    const { thread, search } = await startSearch();
     const subject = thread('ledger', 'nothing here');
     const body = thread('other', 'the ledger');
     const result = await search({ query: 'ledger' });
@@ -102,7 +41,7 @@ describe('thread.search', () => {
   });
 
   it("counts a subject match's messages even when busier threads fill the limit", async () => {
-    const { thread, messaging, search } = await start({ perThreadPerHour: 1000 });
+    const { thread, messaging, search } = await startSearch({ perThreadPerHour: 1000 });
     const named = thread('ledger', 'the ledger');
     const busy = thread('busy', 'one ledger');
     messaging.post({ threadId: busy, senderId: 'carol-agent', kind: 'reply', body: 'two ledger' });
@@ -113,7 +52,7 @@ describe('thread.search', () => {
   });
 
   it('takes `me` for the caller, and searches everyone by default', async () => {
-    const { thread, messaging, search } = await start();
+    const { thread, messaging, search } = await startSearch();
     const others = thread('ledger');
     const mine = thread('ledger');
     messaging.addParticipants(mine, ['bob-agent']);
@@ -123,15 +62,43 @@ describe('thread.search', () => {
   });
 
   it('finds closed threads unless asked for open ones only', async () => {
-    const { thread, messaging, search } = await start();
+    const { thread, messaging, search } = await startSearch();
     const id = thread('ledger');
     messaging.closeThread(id, 'alice-agent');
     expect(ids(await search({ query: 'ledger' }))).toEqual([id]);
     expect(ids(await search({ query: 'ledger', openOnly: true }))).toEqual([]);
   });
 
+  it('filters by kind', async () => {
+    const { h, thread, search } = await startSearch();
+    const talk = thread('ledger');
+    const { threadId } = h.services.tasks.create(
+      { title: 'ledger', description: '', priority: 'normal', labels: [], dependsOn: [] },
+      { id: 'alice-agent', kind: 'agent', roles: [] },
+    );
+    expect(ids(await search({ query: 'ledger', kind: 'conversation' }))).toEqual([talk]);
+    expect(ids(await search({ query: 'ledger', kind: 'task' }))).toEqual([
+      internalId('thread', threadId),
+    ]);
+  });
+
+  it('says when older matches were not looked at', async () => {
+    const { h, thread, search } = await startSearch();
+    const id = thread('busy');
+    h.context.db.transaction(() => {
+      for (let i = 0; i <= 500; i++) {
+        h.context.db.run(
+          `INSERT INTO messages (id, thread_id, sender_id, kind, body, body_hash, created_at)
+           VALUES ($key, $id, 'alice-agent', 'reply', 'ledger', 'h', '2026-10-16T09:00:00.000Z')`,
+          { key: `msg-${i}`, id },
+        );
+      }
+    });
+    expect((await search({ query: 'ledger' })).olderMatchesSkipped).toBe(true);
+  });
+
   it('labels external text, in the subject and in the excerpt', async () => {
-    const { messaging, search } = await start();
+    const { messaging, search } = await startSearch();
     const { id } = messaging.createThread({
       kind: 'event',
       subject: 'CI failed on agents',
@@ -152,8 +119,20 @@ describe('thread.search', () => {
     expect(later).toMatchObject({ subjectTrust: 'external', excerpt: { trust: 'team' } });
   });
 
+  it("labels a task made from outside text, its subject and the hub's note alike", async () => {
+    const { h, search } = await startSearch();
+    const task = { title: 'ledger down', description: 'the ledger', priority: 'normal' as const };
+    h.services.tasks.create(
+      { ...task, labels: [], dependsOn: [], trust: 'external' },
+      { id: 'hermes', kind: 'service', roles: [] },
+    );
+    const { threads } = await search({ query: 'ledger' });
+    expect(threads).toHaveLength(1);
+    expect(threads[0]).toMatchObject({ matchedSubject: true, subjectTrust: 'external' });
+  });
+
   it('keeps an excerpt short whatever stands between its words', async () => {
-    const { thread, search } = await start();
+    const { thread, search } = await startSearch();
     thread('x', `${'-'.repeat(15_000)} ledger ${'-'.repeat(15_000)}`);
     const text = (await search({ query: 'ledger' })).threads[0]?.excerpt?.text ?? '';
     expect(text).toContain('[ledger]');
@@ -161,14 +140,14 @@ describe('thread.search', () => {
   });
 
   it('answers no match with no threads', async () => {
-    const { search } = await start();
+    const { search } = await startSearch();
     expect(await search({ query: 'walrus' })).toEqual({ threads: [], olderMatchesSkipped: false });
   });
 });
 
 describe('thread.search: which of your sessions holds a thread', () => {
   it("names the caller's own sessions only, private or not, live or away", async () => {
-    const { thread, messaging, sessions, open, bob, search } = await start();
+    const { thread, messaging, sessions, open, bob, search } = await startSearch();
     const held = (session: string, agent = 'bob-agent') => {
       const id = thread('ledger');
       messaging.addParticipants(id, ['bob-agent']);
@@ -195,8 +174,25 @@ describe('thread.search: which of your sessions holds a thread', () => {
     expect(JSON.stringify(result)).not.toContain(alices);
   });
 
+  it('names the session that holds a thread through its parent, as routing does', async () => {
+    const { thread, messaging, sessions, bob, search } = await startSearch();
+    const parent = thread('x');
+    messaging.addParticipants(parent, ['bob-agent']);
+    sessions.activate('bob-agent', bob, 'window');
+    sessions.take('bob-agent', bob, parent);
+    messaging.createThread({
+      kind: 'conversation',
+      subject: 'ledger',
+      createdBy: 'alice-agent',
+      participants: ['bob-agent'],
+      parentThreadId: parent,
+    });
+    const { threads } = await search({ query: 'ledger' });
+    expect(threads[0]?.heldBy).toMatchObject({ sessionId: bob, you: true, private: false });
+  });
+
   it('marks nothing read and claims nothing', async () => {
-    const { thread, messaging, sessions, bob, search } = await start();
+    const { thread, messaging, sessions, bob, search } = await startSearch();
     const id = thread('ledger', null);
     messaging.addParticipants(id, ['bob-agent']);
     messaging.post({ threadId: id, senderId: 'alice-agent', kind: 'ask', body: 'the ledger?' });
@@ -204,60 +200,5 @@ describe('thread.search: which of your sessions holds a thread', () => {
     expect((await search({ query: 'ledger' })).threads).toHaveLength(1);
     expect(messaging.unreadThreadCount('bob-agent')).toBe(1);
     expect(sessions.ownerOf(id, 'bob-agent')).toBeNull();
-  });
-});
-
-describe('thread.search: who may call it, and what it leaves behind', () => {
-  it('refuses humans and services, and an agent without its own session', async () => {
-    const { open, searchAs } = await start();
-    const query = { query: 'ledger' };
-    await expect(searchAs('discord-bridge', null, query, 'alice')).rejects.toMatchObject({
-      code: 'forbidden',
-    });
-    await expect(searchAs('discord-bridge', null, query)).rejects.toMatchObject({
-      code: 'forbidden',
-    });
-    await expect(searchAs('bob-agent', null, query)).rejects.toMatchObject({
-      code: 'invalid_request',
-    });
-    await expect(searchAs('bob-agent', open('alice-agent'), query)).rejects.toMatchObject({
-      code: 'not_found',
-    });
-  });
-
-  it('refuses a query with no word, or one that is too long', async () => {
-    const { search } = await start();
-    await expect(search({ query: '🎉 -- "' })).rejects.toMatchObject({
-      code: 'invalid_request',
-      message: 'Search needs at least one word or number',
-    });
-    await expect(search({ query: 'x'.repeat(201) })).rejects.toMatchObject({
-      code: 'invalid_request',
-    });
-  });
-
-  it('costs a token like any other call', async () => {
-    const { search } = await start({ rpcBurst: 2 });
-    await search({ query: 'ledger' });
-    await search({ query: 'ledger' });
-    await expect(search({ query: 'ledger' })).rejects.toMatchObject({ code: 'rate_limited' });
-  });
-
-  it('never logs or records the words, whether it works or fails', async () => {
-    const { h, logged, search } = await start();
-    const word = 'zanzibar';
-    const refusals: unknown[] = [];
-    const attempt = (params: Params) => search(params).catch((e) => refusals.push(e));
-    await attempt({ query: word });
-    await attempt({ query: word.repeat(30) });
-    h.context.db.exec('DROP TABLE message_search');
-    await attempt({ query: word });
-    expect(refusals).toHaveLength(2);
-    h.context.events.flush();
-    const events = h.context.db.all<{ body: string }>('SELECT body FROM events');
-    // The failures were recorded, by code: the check below is not looking at nothing.
-    expect(JSON.stringify(events)).toContain('thread.search');
-    const said = refusals.map((e) => `${e} ${JSON.stringify(e)}`);
-    expect(JSON.stringify([logged, events, said])).not.toContain(word);
   });
 });

@@ -1,5 +1,6 @@
 import type { ThreadKind, Trust } from '@cosmicwave/protocol';
 import type { Db } from '../../db/database';
+import { clipExcerpt, MARKS } from './search';
 
 /** The newest matches one search looks at. They bound its cost, so they are not settings. */
 export const MESSAGE_SCAN = 500;
@@ -11,6 +12,7 @@ export interface SearchFilter {
   kind: ThreadKind | null;
   openOnly: boolean;
   participant: string | null;
+  /** The most threads to return. For `bodies`, a small one can leave out a subject match's count. */
   limit: number;
 }
 
@@ -60,7 +62,7 @@ export const BODIES_SQL = `
   ORDER BY found.matches DESC, found.seq DESC`;
 
 export const EXCERPTS_SQL = `
-  SELECT rowid AS seq, snippet(message_search, 0, '[', ']', '…', 16) AS excerpt
+  SELECT rowid AS seq, snippet(message_search, 0, $open, $close, '…', 16) AS excerpt
   FROM message_search
   WHERE message_search MATCH $q AND rowid IN (SELECT value FROM json_each($seqs))`;
 
@@ -102,13 +104,15 @@ export class SearchRepo {
     };
   }
 
-  /** By message `seq`: about 16 words around the match, the matched words in `[` `]`. */
+  /** By message `seq`: about 16 words around the match, at most 400 characters. */
   excerpts(q: string, seqs: readonly number[]): Map<number, string> {
     const rows = this.#db.all<{ seq: number; excerpt: string }>(EXCERPTS_SQL, {
       q,
+      open: MARKS[0],
+      close: MARKS[1],
       seqs: JSON.stringify(seqs),
     });
-    return new Map(rows.map((r) => [r.seq, r.excerpt]));
+    return new Map(rows.map((r) => [r.seq, clipExcerpt(r.excerpt)]));
   }
 
   /** The trust of each thread's first message; a thread without messages is left out. */

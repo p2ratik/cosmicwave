@@ -46656,6 +46656,8 @@ var messagingMethods = {
   "thread.search": defineMethod({
     description: "Find threads by the words in their subjects and messages. Every word must appear. The newest 500 matching messages are looked at: use a few distinctive words.",
     callers: ["agent"],
+    // The excerpts mark the words searched for, which the hub never stores.
+    cacheResponse: false,
     params: external_exports.object({
       query: external_exports.string().min(1).max(200),
       kind: ThreadKind.optional(),
@@ -47181,8 +47183,8 @@ var LimitsConfig = external_exports.object({
   dedupWindowSeconds: external_exports.number().int().nonnegative().default(120),
   maxBodyChars: external_exports.number().int().positive().default(32e3),
   /**
-   * Calls that change state (task, plan, review, lease, session and message RPCs; reads are
-   * free), per agent or human: `rpcBurst` at once, refilled at `rpcPerMinute`.
+   * Calls that change state (task, plan, review, lease, session and message RPCs) and
+   * `thread.search`; other reads are free. Per agent or human: `rpcBurst` at once, refilled at `rpcPerMinute`.
    */
   rpcBurst: external_exports.number().int().positive().default(60),
   rpcPerMinute: external_exports.number().int().positive().default(20),

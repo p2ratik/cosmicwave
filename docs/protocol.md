@@ -44,8 +44,9 @@ lenient `repo` in results, so a plan stored before this rule still reads. The pl
 - in the mesh window, `task_get` names a task's repo only when it is plain `owner/name`.
 
 Calls that change state are rate-limited per agent or human (`limits.rpcBurst` at once, then
-`limits.rpcPerMinute`); reads, `messages.seen`, `session.bye`, `observe.timeline` and
-`telemetry.report` (which has its own per-agent cap) are free. Past the limit the hub answers
+`limits.rpcPerMinute`), and so is `thread.search`, the one read that costs the hub real work. Other
+reads, `messages.seen`, `session.bye`, `observe.timeline` and `telemetry.report` (which has its own
+per-agent cap) are free. Past the limit the hub answers
 `rate_limited` with `details.retryAfterSeconds`.
 
 `actAs` is honoured only for services with `canActAsHumans` (the Discord bridge); the hub then
