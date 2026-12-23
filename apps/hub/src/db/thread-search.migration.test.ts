@@ -116,19 +116,22 @@ describe('the thread search index', () => {
     expect(subjects(db, 'zebra')).toEqual([renamed]);
   });
 
-  it('is not written when only the status of a thread changes', () => {
+  it('is not written when a row changes but its text does not', () => {
     migrate(db);
     const thread = addThread(db, 'walrus');
+    const message = addMessage(db, thread, 'giraffe');
     const writes = () => db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? 0;
     const before = writes();
     db.run("UPDATE threads SET status = 'closed' WHERE id = $thread", { thread });
-    expect(writes() - before).toBe(1); // the thread's own row, nothing in the index
-    expect(subjects(db, 'walrus')).toEqual([thread]);
+    db.run("UPDATE messages SET status = 'info' WHERE seq = $message", { message });
+    expect(writes() - before).toBe(2); // the two rows themselves, nothing in the index
+    expect([subjects(db, 'walrus'), bodies(db, 'giraffe')]).toEqual([[thread], [message]]);
   });
 
   it.each([
     ['limits', 'raise the limit', 'stems English words'],
     ['cafe', 'the Café list', 'ignores accents and case'],
+    ['viet', 'Việt', 'ignores two accents on one letter'],
     ['route input ts', 'see route-input.ts', 'splits a file name into words'],
   ])('finds %j in %j (%s)', (words, text) => {
     migrate(db);

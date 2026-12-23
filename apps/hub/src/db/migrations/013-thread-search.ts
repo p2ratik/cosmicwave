@@ -1,10 +1,11 @@
 /**
  * Thread search: a full-text index over message bodies and one over thread subjects. Both are
  * external content (`content=`), so the text stays in `messages` and `threads` and the index only
- * points at it. The triggers keep them in step inside the transaction that writes the row,
- * whichever code path writes it. Nothing deletes or edits a message or a subject today; those
- * triggers are there so a future prune or edit cannot leave the index pointing at text that is
- * gone. `rebuild` indexes every row already stored, once, before the hub serves anything.
+ * points at it. The triggers keep them in step inside the transaction that writes the row, for
+ * every INSERT, UPDATE and DELETE. Not for INSERT OR REPLACE: SQLite fires no delete trigger for the
+ * row it replaces, so never use it on these two tables. Nothing deletes or edits a message or a
+ * subject today; those triggers are there so a future prune or edit cannot leave the index pointing
+ * at text that is gone. `rebuild` indexes every row already stored, once, before the hub serves anything.
  */
 export const MIGRATION_013 = `
 CREATE VIRTUAL TABLE message_search USING fts5(
