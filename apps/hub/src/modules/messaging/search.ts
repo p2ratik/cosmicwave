@@ -5,13 +5,18 @@ const MAX_WORDS = 8;
 const MAX_WORD_LENGTH = 64;
 
 /**
- * The query's words as the index's tokenizer splits text: runs of letters and digits, each once,
- * lower case. Composed first, so an accent typed as its own character does not split a word; cut
- * by code point, so a character is never split either.
+ * A word as the index's tokenizer (`unicode61`) splits text: letters and digits, with the accents
+ * it skips over rather than splits at. Not composed first: that would change letters the index
+ * keeps as they were stored.
  */
+const WORD =
+  /[\p{L}\p{N}](?:[\p{L}\p{N}]|[\u0300-\u0304\u0306-\u030c\u030f\u0311\u031b\u0323-\u0328\u032d\u032e\u0330\u0331])*/gu;
+
+/** The query's words, lower case, each once; cut by code point, so never inside a character. */
 export function searchWords(query: string): string[] {
-  const runs = query.normalize('NFC').match(/[\p{L}\p{N}]+/gu) ?? [];
-  const words = runs.map((run) => [...run.toLowerCase()].slice(0, MAX_WORD_LENGTH).join(''));
+  const words = (query.match(WORD) ?? []).map((word) =>
+    [...word.toLowerCase()].slice(0, MAX_WORD_LENGTH).join(''),
+  );
   if (words.length === 0) {
     throw new MeshError('invalid_request', 'Search needs at least one word or number');
   }

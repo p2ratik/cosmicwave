@@ -6,6 +6,7 @@ describe('searchWords', () => {
     ['relay  window', ['relay', 'window']],
     ['route-input.ts', ['route', 'input', 'ts']],
     ['The the THE', ['the']],
+    ['a a a a a a a a relay', ['a', 'relay']],
     ['the-'.repeat(50), ['the']],
     ['a"b NEAR(x', ['a', 'b', 'near', 'x']],
     [
@@ -23,8 +24,13 @@ describe('searchWords', () => {
     expect(searchWords('é'.repeat(64))).toEqual(['é'.repeat(64)]);
   });
 
-  it('keeps a word whole when its accents are typed as separate characters', () => {
-    expect(searchWords('re\u0301sume\u0301')).toEqual(['r\u00e9sum\u00e9']);
+  it.each([
+    ['re\u0301sume\u0301', 'accents typed as their own characters'],
+    ['\u0437\u0430\u0301\u043c\u043e\u043a', 'an accent with no composed form'],
+    ['\u1112\u1161\u11ab', 'a syllable typed as its parts'],
+    ['\uf900', 'a character that composing would replace'],
+  ])('keeps %j whole and unchanged (%s)', (word) => {
+    expect(searchWords(word)).toEqual([word]);
   });
 
   it.each(['-- ** ""', '🎉 🚀', '   '])('refuses %j, which has no word', (query) => {
