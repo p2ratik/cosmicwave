@@ -386,8 +386,8 @@ finds no record for it ("no record for that session") or only one not written in
 minutes ("that session's record is stale"), the session turned the relay off
 (`COSMICWAVE_RELAY=off`), or its address isn't valid. A reason never holds an address. The hub
 logs the answer and relies on nothing else: the private session's prompt hook keeps showing its
-unread replies until it reads the thread. The hook finds that session by its Claude Code process
-(the MCP server's parent), which is verified on Windows; on Linux and macOS it relies on the MCP
+unread threads until it reads them (for a teammate's question, until it replies). The hook finds
+that session by its Claude Code process (the MCP server's parent), which is verified on Windows; on Linux and macOS it relies on the MCP
 server being a child of the Claude Code process.
 
 ### Closed askers

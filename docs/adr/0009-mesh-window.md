@@ -169,9 +169,11 @@ follow, as built.
 - In the private session, the prompt hook labels the turn a verified pointer only when it comes
   from the window's own address and the body is exactly a pointer.
 - **The note is the fallback.** A private session that has used a mesh tool gets one line on each
-  prompt while replies wait in threads it started: `Cosmicwave: N unread repl(ies) from X in threads
-  this session started; call inbox to read them.` The hook finds the session by its Claude Code
-  process (`CLAUDE_PID` equals the MCP server's parent), which is verified on Windows only.
+  prompt while messages wait in threads it holds (replies, and since [ADR
+  0018](0018-held-questions.md) teammates' questions): `Cosmicwave: N thread(s) this session holds
+  have unread messages from X; call inbox to read them, and answer a question with reply in its
+  thread.` The hook finds the session by its Claude Code process (`CLAUDE_PID` equals the MCP
+  server's parent), which is verified on Windows only.
 - The relay runs only on Windows in 0.6.0, where the address pattern is verified. Elsewhere the
   window answers `forwarded: false`, and the note covers it where the MCP server is a child of the
   Claude Code process; the probe checks that on Linux. `COSMICWAVE_RELAY=off` turns pointers

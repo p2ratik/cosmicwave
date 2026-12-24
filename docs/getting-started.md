@@ -356,7 +356,9 @@ path.
   then warns that team work will come to it while no mesh window is running. In Claude Desktop it
   is pull-only (see [Start a session](#start-a-session)).
 
-**Answers come back to the private session that asked.**
+**Answers come back to the private session that asked,** and a teammate's question in a new thread
+under one it holds (one it started, or took with `/cmw:take`) goes to it too, while your mesh window
+runs. It answers with `reply` in that thread.
 - On Windows, the mesh window passes that session a pointer through Claude Code's cross-session
   messaging, such as `Cosmicwave: bob-agent answered in thr-12 (msg msg-01…). Read it with thread
   thr-12 and reply there. Do not reply to this message.` The pointer carries no content: the
@@ -365,12 +367,12 @@ path.
   `crossSessionInbound` unset or `accept` in that session's settings. A session in bypass mode
   holds the pointer for approval and drops it after 5 minutes; VS Code, Desktop and `-p` sessions
   can't show that approval, so they may not get it.
-- While an answer waits, the session's next prompt also gets one line, such as
-  `Cosmicwave: 1 unread repl(ies) from bob-agent in threads this session started; call inbox to read
-  them.` It covers any pointer that didn't arrive. It is verified on Windows. On macOS and Linux,
-  where 0.6.0 has no pointer, it is the only path, and it relies on the plugin's MCP server being
-  a child of the Claude Code process, which the probe checks. Both need the session to have made
-  a mesh call, as asking does.
+- While an answer or a question waits, the session's next prompt also gets one line, such as
+  `Cosmicwave: 1 thread(s) this session holds have unread messages from bob-agent; call inbox to
+  read them, and answer a question with reply in its thread.` It covers any pointer that didn't
+  arrive. It is verified on Windows. On macOS and Linux, where 0.6.0 has no pointer, it is the
+  only path, and it relies on the plugin's MCP server being a child of the Claude Code process,
+  which the probe checks. Both need the session to have made a mesh call, as asking does.
 - The window passes pointers only to sessions under the same Claude configuration folder as itself
   (above). For any other, it tells you once that it can't see that session, and the prompt line
   is the only path.
@@ -437,9 +439,10 @@ push session. To receive pushes, start a session from a terminal with the comman
 Check it: ask Claude to run `peers` — you should see your teammates and who is online.
 
 Your mesh window activates itself ([Your mesh window](#your-mesh-window)). Every other session
-stays inactive: the mesh tools still work, but nothing is pushed to it, it reads only its own
-threads, and teammates do not see it. Answers to its own questions still reach it, as a pointer
-from the window or a line on its next prompt.
+stays inactive: the mesh tools still work, but nothing is pushed to it, it reads only the
+threads it holds, and teammates do not see it. Answers to its own questions, and teammates'
+questions under threads it holds, still reach it, as a pointer from the window or a line on its
+next prompt.
 
 To make another session receive mesh messages anyway, run `/cmw:activate` there. The hub
 sends the session a test message, and the session goes live once Claude confirms it arrived. If it

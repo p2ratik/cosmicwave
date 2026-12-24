@@ -135,7 +135,7 @@ export const messagingTools = [
   defineTool({
     name: 'inbox',
     description:
-      'Unread messages from every thread you are in: threads that need you first, then FYI (status only); marks them read. Once this session is active, call it at session start and after compaction.',
+      "Unread messages from every thread you are in: threads that need you first, then FYI (status only); marks them read, except a teammate's question a private session holds, which its reply marks. Once this session is active, call it at session start and after compaction.",
     input: z.object({ limit: z.number().int().min(1).max(50).optional() }),
     mutating: false,
     run: async (args, deps) => {

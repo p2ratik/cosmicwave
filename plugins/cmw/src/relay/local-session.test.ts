@@ -70,12 +70,12 @@ describe('local session records', () => {
     expect(ownLocalSession(values, 300, now)).toBeNull();
   });
 
-  it('writes the reply note', () => {
+  it('writes the waiting note', () => {
     expect(replyNote(record({ threads: 2, from: ['alice-agent'] }))).toBe(
-      'Cosmicwave: 2 unread repl(ies) from alice-agent in threads this session started; call inbox to read them.',
+      'Cosmicwave: 2 thread(s) this session holds have unread messages from alice-agent; call inbox to read them, and answer a question with reply in its thread.',
     );
     expect(replyNote(record({ threads: 1 }))).toBe(
-      'Cosmicwave: 1 unread repl(ies) in threads this session started; call inbox to read them.',
+      'Cosmicwave: 1 thread(s) this session holds have unread messages; call inbox to read them, and answer a question with reply in its thread.',
     );
     expect(replyNote(record({ threads: 0, from: ['alice-agent'] }))).toBeNull();
   });

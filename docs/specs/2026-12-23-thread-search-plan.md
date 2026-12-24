@@ -1,8 +1,8 @@
 # Thread search, and asking in the right thread: implementation plan
 
-> **Status: DRAFT, except task 5.** Pratik approved decision 2 of the design (the routing change) on
-> 2026-12-24, so task 5 is approved to build. Build nothing else before he approves the design.
-> Decision 1 is open; this plan assumes the design's recommendation for it.
+> **Status: built, tasks 1 to 7; not released.** Pratik approved decision 2 of the design (the
+> routing change) on 2026-12-24. Decision 1 is open; what is built follows the design's
+> recommendation for it.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Implementers also use superpowers:test-driven-development.
 
@@ -263,15 +263,15 @@ the text), and the tests that pin the prompt line (`hook/prompt.test.ts:26`,
 `relay/local-session.test.ts:75,78`); docs that quote the prompt line (`plugins/cmw/README.md:247`,
 `docs/getting-started.md:369`, `docs/adr/0009-mesh-window.md:169`).
 
-- [ ] Write the failing test: `windowRules(policy)` contains the line "Before you answer a new
+- [x] Write the failing test: `windowRules(policy)` contains the line "Before you answer a new
   question, search your own threads (thread_search, participant: \"me\")".
-- [ ] Write the failing tests for the private-session texts: the instructions say "reads only the
+- [x] Write the failing tests for the private-session texts: the instructions say "reads only the
   threads it started or holds" and stay within `MAX_INSTRUCTIONS`; the prompt line reads "N unread
   message(s) … in threads this session holds".
-- [ ] Run; fail. Change the skill, the rules, the instructions and the prompt line with §6's text.
+- [x] Run; fail. Change the skill, the rules, the instructions and the prompt line with §6's text.
   Run; pass. Check `rules.ts` stays under 300 lines.
-- [ ] Rebuild `dist/`; `pnpm check`.
-- [ ] Commit: "Plugin: search before asking, and point askers to the session that holds the topic".
+- [x] Rebuild `dist/`; `pnpm check`.
+- [x] Commit: "Plugin: search before asking, and point askers to the session that holds the topic".
 
 ### After the tasks
 

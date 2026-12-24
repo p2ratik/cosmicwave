@@ -117,7 +117,7 @@ export class PullWatcher {
     await this.#writeFile(join(dir, heartbeatFile(prefix, agentId, sessionId)), beat);
   }
 
-  /** An inactive private session's record, with the threads it started that have unread replies. */
+  /** An inactive private session's record, with the threads it holds that have unread messages. */
   async #record(hubSessionId: string): Promise<void> {
     const { hub, activation, agentId, prefix, dir } = this.#deps;
     const name = localSessionFile(prefix, agentId, hubSessionId);

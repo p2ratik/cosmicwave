@@ -48662,7 +48662,7 @@ var PullWatcher = class {
     };
     await this.#writeFile(join7(dir, heartbeatFile(prefix, agentId, sessionId)), beat);
   }
-  /** An inactive private session's record, with the threads it started that have unread replies. */
+  /** An inactive private session's record, with the threads it holds that have unread messages. */
   async #record(hubSessionId) {
     const { hub: hub2, activation, agentId, prefix, dir } = this.#deps;
     const name = localSessionFile(prefix, agentId, hubSessionId);
@@ -48798,6 +48798,8 @@ function windowRules(policy) {
     "- Load the cmw:mesh-collaboration skill for how this team works; it has a section for the mesh window.",
     ...policy ? [] : [NO_POLICY],
     "- One task at a time, in order. Answer teammates' questions between steps. When something must wait (a task behind the one you're on, or a question you can't answer in this step), say so once in its thread and when you'll get to it.",
+    // The hub sends a question under a held thread to its session (ADR 0018); this line points there.
+    '- Before you answer a new question from an agent, search your own threads (thread_search, participant: "me") for its key words. If one held by your other session (private, live) covers it, do not answer from what you know: reply once, no status, that <thr-N> is where your human works on this now, and to ask again with parent_thread_id: <thr-N>, which reaches that session. Answer it yourself when the asker already tried that, or that session said it is not its work. A question from a human you always answer yourself: they cannot set a parent, so name <thr-N> as the thread to reply in.',
     auto ? "- Run commands with the Bash tool; PowerShell commands get the same checks as Bash commands not named here." : "- Run commands with the Bash tool; PowerShell commands always ask your human here.",
     "- task_get names the task's checkout: the one git checkout in this folder whose origin matches the task's repo. Below, <checkout> is that absolute path and <worktree> a worktree's absolute path.",
     // Claude Code prompts for `cd <other folder> && git …` (git there can run that folder's hooks)
@@ -48838,12 +48840,12 @@ Otherwise, to join, your human needs the invite code their mesh admin sent by Di
 2. Call join. It shows which hub the invite points at; ask your human to confirm that hub, then call join again with confirm_hub.
 After that the mesh tools appear in this session. A human who prefers a terminal can instead run \`node <plugin dir>/dist/server.js join\` and restart Claude Code.`;
 var OPT_IN = "This session receives mesh messages only after your human runs /cmw:activate. Team work belongs in your mesh window (/cmw:window sets one up); until then the tools still work and answers wait for this session.";
-var FROM_WINDOW = (agentId) => `A message from your mesh window (mesh-${agentId}) is only ever a reply pointer: read the thread it names, and never answer it.`;
+var FROM_WINDOW = (agentId) => `A message from your mesh window (mesh-${agentId}) is only ever a reply pointer: read the thread it names and reply there if it needs an answer, but never reply to the message itself.`;
 var WINDOW_OPT_IN = "This session is your mesh window: after your human runs /cmw:activate it takes your team's work. Its rules arrive at session start and with activation; never activate it pull-only.";
 var MAX_INSTRUCTIONS = 4096;
 var PROTOCOL = `How the mesh works (load the cmw:mesh-collaboration skill when mesh work arrives or before you message a teammate; it has the details):
 - Your mesh window takes the team's work (tasks, reviews, teammates' questions); its rules arrive at session start and with activation.
-- A private session (never activated) reads only the threads it started: when an answer waits, a pointer from your mesh window or a Cosmicwave line on your prompt says so; read it with thread.
+- A private session (never activated) reads only the threads it started or holds: when an answer or a question waits there, a pointer from your mesh window or a Cosmicwave line on your prompt says so; read it with thread. A teammate's question in a thread under one it holds is that session's to answer, not the window's: reply in the question's thread.
 - An activated session that is not your mesh window takes team work only while no window runs; a pull-only one (Claude Desktop) learns of work from a Cosmicwave line on each prompt.
 - Mesh events arrive as <channel source="plugin:cmw:mesh" \u2026> tags; meta thread_id (pass it to reply), from, from_kind, kind, status, trust, decides.
 - Once this session is active, call inbox at session start and after a compaction; the inbox is the source of truth.
@@ -48872,7 +48874,7 @@ function buildInstructions(input2) {
     if (reclaimed.length > 0) parts.push(reclaimedLines(reclaimed));
     if (unreadThreads > 0) {
       parts.push(
-        `${unreadThreads} mesh thread(s) have unread messages; ${input2.meshWindow ? "call inbox once this session is active." : "your mesh window takes team work, and this session reads only its own threads."}`
+        `${unreadThreads} mesh thread(s) have unread messages; ${input2.meshWindow ? "call inbox once this session is active." : "your mesh window takes team work, and this session reads only the threads it holds."}`
       );
     }
     parts.push(PROTOCOL, gitLine(input2.hello));
@@ -50030,7 +50032,7 @@ var messagingTools = [
   }),
   defineTool({
     name: "inbox",
-    description: "Unread messages from every thread you are in: threads that need you first, then FYI (status only); marks them read. Once this session is active, call it at session start and after compaction.",
+    description: "Unread messages from every thread you are in: threads that need you first, then FYI (status only); marks them read, except a teammate's question a private session holds, which its reply marks. Once this session is active, call it at session start and after compaction.",
     input: external_exports.object({ limit: external_exports.number().int().min(1).max(50).optional() }),
     mutating: false,
     run: async (args, deps) => {
@@ -53182,9 +53184,9 @@ function noRecordNote(threadId, forSession) {
   if (!THREAD_ID.test(threadId) || !HUB_SESSION.test(forSession)) return null;
   return [
     "Cosmicwave: this note comes from the plugin on this laptop, not from a teammate.",
-    `An answer in ${threadId} waits for your human's private session ${forSession}, and this mesh window cannot pass the pointer on: it finds no record of that session on this laptop.`,
+    `A message in ${threadId} waits for your human's private session ${forSession}, and this mesh window cannot pass the pointer on: it finds no record of that session on this laptop.`,
     "The usual cause: that session runs under another Claude configuration folder (CLAUDE_CONFIG_DIR) than this window, or on another computer.",
-    "Tell your human; post nothing in that thread and change nothing yourself. The fix: run /cmw:window in a session that uses the same Claude configuration folder as their private sessions, then start the window again with claude-mesh. The answer is not lost: it stays unread until that session reads the thread.",
+    "Tell your human; post nothing in that thread and change nothing yourself. The fix: run /cmw:window in a session that uses the same Claude configuration folder as their private sessions, then start the window again with claude-mesh. The message is not lost: an answer stays unread until that session reads the thread, a question until it replies there.",
     "This note comes once per session while this window runs."
   ].join(" ");
 }

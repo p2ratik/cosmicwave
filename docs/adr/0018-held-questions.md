@@ -2,7 +2,7 @@
 
 **Status:** accepted · 2026-12-24, by Pratik (decision 2 of the design "Thread search, and asking
 in the right thread", section 6). Narrowed the same day: a question is held only while a mesh window
-can relay its pointer. Built in the hub only. It amends
+can relay its pointer. Built in the hub; the plugin changes only its texts. It amends
 [ADR 0009](0009-mesh-window.md): a private session no longer owns only its own conversations.
 
 ## Context
@@ -64,8 +64,8 @@ session holds.
   [security.md](../security.md#reply-pointers-the-relay).
 - The pointer reaches a private session on Windows only, as for replies; elsewhere the Cosmicwave
   line on the human's next prompt counts it. That line, the plugin's instructions and the
-  `mesh-collaboration` skill still say a private session reads only the threads it started; the
-  plugin's texts change separately.
+  `mesh-collaboration` skill tell a private session that such a question is its to answer, with
+  `reply` in the question's thread.
 - A question is never held without a mesh window to send its pointer: with no ready 0.6.0 window
   it routes as before. The window can still fail to pass a pointer on (on macOS and Linux, or when
   it finds no record of the session); the question then waits for the session all the same. If the

@@ -234,7 +234,9 @@ There are three kinds of session: your mesh window, private sessions, and sessio
 that aren't the window.
 
 Every other session starts **private** (inactive): the tools work, but nothing is pushed to it,
-and teammates do not see it. It can `ask` a teammate, and the answer comes back to it:
+and teammates do not see it. It can `ask` a teammate, and the answer comes back to it. A teammate's
+question in a new thread under one it holds (one it started, or took with `/cmw:take`) comes to it
+too, while your mesh window runs, and is that session's to answer. Both arrive the same way:
 - **A pointer, on Windows.** The mesh window sends the session one line through Claude Code's
   cross-session messaging: `Cosmicwave: bob-agent answered in thr-12 (msg msg-01…). Read it with
   thread thr-12 and reply there. Do not reply to this message.` It carries no content; the session
@@ -243,12 +245,12 @@ and teammates do not see it. It can `ask` a teammate, and the answer comes back 
   Code 2.1.234 or later on native Windows (any Claude Code this plugin supports has it), and
   `crossSessionInbound` unset or `accept`. A session in bypass mode holds the pointer for approval
   and drops it after 5 minutes; VS Code, Desktop and `-p` sessions can't show that approval.
-- **A note.** While an answer waits, the session's next prompt gets one line:
-  `Cosmicwave: 1 unread repl(ies) from bob-agent in threads this session started; call inbox to read
-  them.` It finds the session by its Claude Code process, which is verified on Windows. It is the
-  only path on macOS and Linux in 0.6.0, where it relies on the MCP server being a child of the
-  Claude Code process, which the probe checks
-  ([below](#cross-session-messaging-on-linux-and-macos)).
+- **A note.** While an answer or a question waits, the session's next prompt gets one line:
+  `Cosmicwave: 1 thread(s) this session holds have unread messages from bob-agent; call inbox to
+  read them, and answer a question with reply in its thread.` It finds the session by its Claude
+  Code process, which is verified on Windows. It is the only path on macOS and Linux in 0.6.0,
+  where it relies on the MCP server being a child of the Claude Code process, which the probe
+  checks ([below](#cross-session-messaging-on-linux-and-macos)).
 - Both start once the session has made a mesh call (asking is one). `COSMICWAVE_RELAY=off` turns
   the pointers off for a session; the note stays.
 - **If the session closed** before the answer came, the answer goes to the mesh window, which asks

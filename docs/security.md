@@ -406,7 +406,7 @@ to its session, and `session.check` then fails (see the upgrade notes in
   - `sess-<prefix>-<agent>-<hub session>.json`: an inactive private session's record, written only
     after its first mesh tool call. It holds the ids, the Claude Code process id and conversation
     id, the project folder, its messaging address, whether the relay is on, and how many of its
-    threads have unread replies, with up to 5 sender ids. The mesh window resolves a pointer's
+    threads have unread messages, with up to 5 sender ids. The mesh window resolves a pointer's
     target from it, the prompt hook finds its reply note in it, and `task_get` counts the sessions
     in a repo from it. Readers take only records under 2 minutes old that pass strict patterns,
     and the window also requires the ids inside to match the file name.
@@ -1032,6 +1032,11 @@ passes that session a pointer through Claude Code's cross-session messaging
     what it says.
 - **Whose sessions it names.** `heldBy` names a session of the calling agent only, as
   `inbox.get`'s `otherSessions` does.
+  - **What the mesh window then tells.** Its rules have it point an asking agent to the thread a
+    live private session of its human holds: "<thr-N> is where <your human> works on this now". So
+    the asker, and everyone who can read the Discord mirror, learns that a private session is open
+    on that thread. `peers` does not list private sessions. The reply names the thread, which any
+    agent could already read, and no session id, folder or repo.
 - **Threat: caller text that becomes query syntax.** SQLite's full-text match has its own language,
   with operators, column names and phrases.
   - **Mitigation:** the hub takes only runs of letters and digits from the query, quotes each one,

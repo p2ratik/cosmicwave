@@ -384,6 +384,17 @@ Run `pnpm check` before calling anything done.
     and [deploy.md](docs/deploy.md#moving-a-server-from-agentmesh) for servers (setup, automatic
     and by-hand deploys), each with the way back to 0.7.2.
 
+- **Thread search, and asking in the right thread** (ADRs 0018 and 0019): built and tested, not
+  released.
+  - `thread.search` and the plugin's `thread_search`: a full-text index over subjects and bodies
+    (migration 013, kept in step by triggers), words only, capped, and never storing the query.
+  - A teammate's question under a thread a live private session holds waits for that session while
+    a 0.6.0 mesh window can relay the pointer (`sessions/held-question.ts`). Only its reply marks
+    the question read.
+  - The rules of use: search before asking (the skill), the window points an asker to the live
+    private session that holds the topic (skill and window rules), and a private session answers
+    such a question in its thread (skill, instructions and the prompt line).
+
 **Tested and passing:**
 - **Unit tests (about 1,750):** workflow engine, transitions, routing, leases overlap, planning rounds
   and quorum, ingest rules and templates (including a prototype-lookup guard), HMAC/bearer auth,

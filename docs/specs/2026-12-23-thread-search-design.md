@@ -1,8 +1,9 @@
 # Thread search, and asking in the right thread
 
 Status: **draft, 2026-12-23. Waits for Pratik's approval**, except decision 2 (the routing change),
-which Pratik approved on 2026-12-24. Decision 1 is open. The hub's part is built: the search
-(plan tasks 1 to 4) and the routing change (task 5, [ADR 0018](../adr/0018-held-questions.md)).
+which Pratik approved on 2026-12-24. Decision 1 is open. Built: the hub's search (plan
+tasks 1 to 4), the routing change (task 5, [ADR 0018](../adr/0018-held-questions.md)), the plugin's
+tool (task 6) and the rules of use (task 7). Not released.
 The draft plan is [2026-12-23-thread-search-plan.md](2026-12-23-thread-search-plan.md); the
 measurements are in [their own record](2026-12-23-thread-search/measured.md).
 
@@ -626,6 +627,11 @@ change (its number is a number free here when it lands).
 > reaches that session." If the holder is away, or nothing matches, answer as usual, naming the
 > thread you found if it helps.
 
+As built, the rule has three limits its review asked for. It is for agents' questions only: the hub
+ignores a parent from a human, who is told which thread to reply in. The window answers itself when
+the asker already tried that thread, or that session said the topic isn't its work; otherwise the
+two could send an asker round and round. And the asker says so when it asks again without a parent.
+
 **A private session.** Four texts say it reads only the threads it started; each gains the
 question a pointer can now bring (decision 2):
 - `mesh-collaboration`, "A private session", "What reaches you": a new item, "**A teammate's question
@@ -637,10 +643,15 @@ question a pointer can now bring (decision 2):
   Only answers to its own questions, and teammates' questions under threads it holds".
 - The plugin's instructions (`plugins/cmw/src/instructions.ts:41`): "reads only the threads it
   started" becomes "reads only the threads it started or holds". The instructions have a
-  4,096-character budget (`MAX_INSTRUCTIONS`); the change adds about 10 characters.
-- The Cosmicwave line on a private session's prompt (`plugins/cmw/src/relay/local-session.ts:156`):
-  "N unread repl(ies) … in threads this session started" becomes "N unread message(s) … in threads
-  this session holds", because a held question is not a reply.
+  4,096-character budget (`MAX_INSTRUCTIONS`). As built, the line also says such a question is that
+  session's to answer, and how; it takes about 160 characters from a long team policy.
+- The Cosmicwave line on a private session's prompt
+  (`plugins/cmw/src/relay/local-session.ts:156`): "N unread repl(ies) … in threads this session
+  started" becomes "N unread message(s) … in threads this session holds", because a held question
+  is not a reply. As built, it reads "N thread(s) this session holds have unread messages …",
+  because the number counts threads, and it says to answer a question with `reply` in its thread.
+  The window's note for a session it finds no record of (`relay/no-record-note.ts`) says "message"
+  too, for the same reason.
 
 **On no match** the asker asks as today; the window answers as today.
 
