@@ -238,9 +238,9 @@ expects 26 tools; 27 after), `tool-events.test.ts`; docs the plugin's README too
 `plugins/cmw/skills/mesh-collaboration/reference.md` (it lists every tool) and the tool count in
 `CLAUDE.md` (`:90`, `:250`).
 
-**Interfaces:** Consumes the RPC of task 4. Produces `formatSearch(query: string, result)`.
+**Interfaces:** Consumes the RPC of task 4. Produces `formatSearch(query: string, limit: number, result)`.
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - Output as §5's example: header line with the count and the 500 note when
     `olderMatchesSkipped`; one line per thread; the excerpt quoted with `│ `; `🌐 external content`
     on an external subject or excerpt; the closing data line.
@@ -250,8 +250,8 @@ expects 26 tools; 27 after), `tool-events.test.ts`; docs the plugin's README too
     older); ask as before." and is not an error. Match both with the pattern
     `telemetry/shipper.ts:18` uses.
   - The tool event for `thread_search` has no field holding the query text.
-- [ ] Run; fail. Implement. Rebuild `plugins/cmw/dist/` (the bundles are committed). Run; pass.
-- [ ] Commit: "Plugin: thread_search".
+- [x] Run; fail. Implement. Rebuild `plugins/cmw/dist/` (the bundles are committed). Run; pass.
+- [x] Commit: "Plugin: thread_search".
 
 ### Task 7: The rules of use
 

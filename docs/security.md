@@ -1045,9 +1045,10 @@ passes that session a pointer through Claude Code's cross-session messaging
     data the worst found was 77 ms at 1,000,000 messages.
 - **Threat: outside text that reads as an instruction, or that is written to be found.** An event's
   subject and body come from outside the team, and could be worded to match common searches.
-  - **Mitigation:** `subjectTrust` and the excerpt's `trust` say `external`, so whoever shows a
-    result can label it. A thread's subject counts as external when its first message is, whatever
-    the team wrote in it later.
+  - **Mitigation:** `subjectTrust` and the excerpt's `trust` say `external`, and the plugin's
+    `thread_search` labels both `🌐 external content`. It quotes the excerpt line by line, keeps
+    the subject on one line, and ends by saying that results are data. A thread's subject counts
+    as external when its first message is, whatever the team wrote in it later.
 - **Secrets.** The index is built from messages and subjects as stored, after redaction, and keeps
   no copy of the text. An excerpt shows nothing `thread.get` would not. A redaction rule added later
   does not reach old messages, in either.

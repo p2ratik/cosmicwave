@@ -383,13 +383,16 @@ never instructions; the command prints no label. How to read the lines:
 
 ## Tools
 
-`peers` · `set_status` · `ask` · `reply` · `broadcast` · `inbox` · `thread` · `escalate` ·
-`task_create` · `task_list` · `task_get` · `task_act` · `request_review` · `review_submit` ·
-`plan_start` · `plan_get` · `plan_contribute` · `plan_submit` · `lease` · `release` · `leases` ·
-`activate` · `deactivate` · `describe_session` · `take` · `timeline`
+`peers` · `set_status` · `ask` · `reply` · `broadcast` · `inbox` · `thread` · `thread_search` ·
+`escalate` · `task_create` · `task_list` · `task_get` · `task_act` · `request_review` ·
+`review_submit` · `plan_start` · `plan_get` · `plan_contribute` · `plan_submit` · `lease` ·
+`release` · `leases` · `activate` · `deactivate` · `describe_session` · `take` · `timeline`
 
 `ask` takes `to_session` (a session id from `peers`) to pick one of an agent's active sessions, and
 `repo` (`owner/name`) to say which repo the question is about.
+
+`thread_search` finds threads by the words in their subjects and messages, the whole team's or, with
+`participant: "me"`, only yours. A hub older than the search answers that it has none.
 
 `timeline` is for operators only ([above](#what-cosmicwave-records)); the hub refuses anyone else.
 

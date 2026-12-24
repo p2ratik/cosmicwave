@@ -12,7 +12,7 @@ const EARLY_MS = 2000;
 export const FLUSH_MS = 100;
 
 /** How the hub's router answers a method it does not have: an older hub, which never gains it. */
-const unknownMethod = (err: unknown): boolean =>
+export const unknownMethod = (err: unknown): boolean =>
   err instanceof MeshError &&
   err.code === 'not_found' &&
   /^Unknown method|is not available on this hub/.test(err.message);

@@ -87,7 +87,7 @@ file is gitignored and is never committed.
 │ Claude Code                │  nkey    │ NATS JetStream (:4222)       │        │ #council  │
 │  └ Cosmicwave plugin (MCP  │◄────────►│  {p}.session.{agent}.{id}    │        │ #tasks    │
 │    stdio + claude/channel) │          │  {P}_EVENTS    feed-{svc}    │        │ #reviews  │
-│    26 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
+│    27 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
 │    presence heartbeat      │          │  {p}.rpc.{caller}.{method}   │        │ #escalate │
 └───────────────────────────┘          │                              │        │ #events   │
                                         │ Hub (Node, modular monolith) │        │ #alerts   │
@@ -247,7 +247,7 @@ Run `pnpm check` before calling anything done.
 - **Packages:** protocol, config, bus, common.
 - **Hub:** every module listed above, plus `enrollment` (team registry) and `callout` (NATS auth
   callout).
-- **Plugin:** 26 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window`, and an unenrolled
+- **Plugin:** 27 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window`, and an unenrolled
   mode with `join` and `connect`.
 - **Discord bridge:** channels, forum planning, webhooks with avatars, addressee lines, slash
   commands, buttons, echo guard, `/mesh invite|uninvite|remove`.

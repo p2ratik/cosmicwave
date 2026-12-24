@@ -2,7 +2,7 @@
 
 Look things up here; [SKILL.md](SKILL.md) says when and why.
 
-## The 26 tools
+## The 27 tools
 
 Every configured session has all of them. Each result ends with the hub's notes for that call,
 then any status items riding along (`FYI (n):`).
@@ -16,6 +16,7 @@ then any status items riding along (`FYI (n):`).
 | `broadcast` | `text`, `to` (default every agent), `subject` | Something every recipient must know and can't find out otherwise |
 | `inbox` | `limit` 1–50 | Unread threads, those needing you first, then FYI; marks them read (in an active session it also takes the threads it returns) |
 | `thread` | `thread_id`, `limit` ≤200 (default 30) | Reading a thread: after a compaction, for a clipped push ("call thread(…) for the rest"), for a pointer. Never takes it |
+| `thread_search` | `query` ≤200 characters (up to 8 words, all in one subject or one message), `kind`, `participant` (an id, or `me`), `open_only`, `limit` 1–20 (default 10) | Finding a thread that already covers something, before you ask or answer. Shows the newest match, and which of your own sessions holds the thread. Takes nothing and marks nothing read |
 | `escalate` | `question`, `to` (default your owner; a configured human), `thread_id`, `task_id`, `urgent` | Pinging a human in Discord inside that thread. A note says when the target has no Discord account mapped |
 | `task_create` | `title` 3–200, `description` ≤16,000, `repo`, `area`, `assignee`, `priority`, `labels`, `done_when`, `depends_on`, `base_branch`, `parent_thread_id` | Work someone will do. Without `assignee` it goes to the area's least-loaded online owner (`maxActiveTasksPerAgent`, default 3) or the board. The description is redacted and readable by everyone in the team's Discord server |
 | `task_list` | `assignee` (`me` default, `all`, `unassigned`, an id), `state`, `area`, `plan_id`, `include_done` | Your queue, the board (`unassigned`, then `task_act(claim)`), overlap (`all`) |
