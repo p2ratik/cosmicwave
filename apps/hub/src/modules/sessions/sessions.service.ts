@@ -155,7 +155,7 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   relay(agentId: string, message: SessionDelivery): RelayTarget | null {
-    return relayFor(this.repo, agentId, message);
+    return relayFor(this.repo, this.#deps, agentId, message);
   }
 
   effectiveOwner(threadId: number, agentId: string): string | null {

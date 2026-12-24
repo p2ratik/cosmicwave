@@ -1,7 +1,8 @@
 # Thread search, and asking in the right thread
 
 Status: **draft, 2026-12-23. Waits for Pratik's approval**, except decision 2 (the routing change),
-which Pratik approved on 2026-12-24 (plan task 5). Decision 1 is open. Nothing here is built yet.
+which Pratik approved on 2026-12-24. Decision 1 is open. The hub's part is built: the search
+(plan tasks 1 to 4) and the routing change (task 5, [ADR 0018](../adr/0018-held-questions.md)).
 The draft plan is [2026-12-23-thread-search-plan.md](2026-12-23-thread-search-plan.md); the
 measurements are in [their own record](2026-12-23-thread-search/measured.md).
 
@@ -649,7 +650,9 @@ without a parent. The cost is one reply and one more ask. The rules keep it smal
 a clear match, never an external thread, and the window points only to a live holder (an away one
 would send the asker back to the window).
 
-**The routing change** (decision 2), in the hub only.
+**The routing change** (decision 2), in the hub only. **Built**, narrower than first written: a
+question is held only while the agent has a ready push mesh window on 0.6.0 or later, which can send
+the pointer. Without one it is routed as before.
 
 *Which threads.* One pure predicate decides, shared by the routing and the relay so they cannot
 disagree: the thread is a `conversation` opened by an `ask` (not a broadcast) from an agent or a
@@ -659,12 +662,13 @@ mesh window as today. Without this, a task created with the conversation as its 
 (`tasks.service.ts:98`) would wait for a session that never takes team work.
 
 *Routing.* `routing.ts`, `chainOwner`: an inactive parent owner holds such a thread **if it is
-live**. `routeDelivery` then returns `wait`, as for a reply in a thread the session owns directly.
-`RouteInput` gains what the predicate needs (the thread's kind and its opening message's kind,
-sender kind and trust). An inactive task owner still holds nothing. An away parent owner is
-skipped, and the skip's reason says "away", not "inactive" (`skippedOwner`, `routing.ts:74`).
-Because `effectiveOwner` and the window's `inbox.get` use the same chain, the window sees the
-thread under `otherSessions` and does not take it.
+live** and a window can relay to it (`relayWindow`, which the relay uses too). `routeDelivery` then
+returns `wait`, as for a reply in a thread the session owns directly. `RouteInput` gains what the
+predicate needs (the thread's kind and its opening message's kind, sender kind and trust). An
+inactive task owner still holds nothing. An away parent owner is skipped, and the skip's reason
+says "away", not "inactive" (`skippedOwner`, `routing.ts:74`). Because `effectiveOwner` and the
+window's `inbox.get` use the same chain, the window sees the thread under `otherSessions` and does
+not take it.
 
 *The relay.* `relay.ts`: the holder is the one the routing chain names
 (`chainOwner(routeInput(...))`, which needs the sessions module's dependencies in `relayFor`), not
@@ -676,10 +680,11 @@ window on 0.6.0 or later, Windows only.
 (`thread.handlers.ts:65-67`), and the dispatcher treats a read message as delivered. A question
 read and then left would be lost when the session closes. So a session that holds a thread only
 through its parent does not mark it read when it reads it. Its reply claims the thread
-(`message.send` in a conversation claims for an inactive session, `claims.ts:25`) and marks read
-the messages before the reply. From then the session owns the thread directly, and the rest of the
-conversation relays as for any thread it owns. A question it never answered is still unread when
-it goes away or closes, and goes to the mesh window then.
+(`message.send` in a conversation claims for an inactive session, `claims.ts:25`) and marks the
+question read: only the thread's first message, since it may not have seen a follow-up. From then
+the session owns the thread directly, and the rest of the conversation relays as for any thread it
+owns. A question it never answered is still unread when it goes away or closes, and goes to the
+mesh window then.
 
 *How long.* As long as the session is live (it heartbeats), with no time limit, as replies wait
 today. An idle open session holds the question until it closes or goes away (decision 2).
@@ -704,8 +709,8 @@ needs the routing change.
   The database grows by about 46% of its messages and threads.
 - Changed (decision 2): a teammate's question in a new conversation under a thread a private
   session holds waits for that session, with a pointer through the mesh window, while the session
-  is live. A session that holds a thread only through its parent marks it read by replying, not by
-  reading it.
+  is live and a window can relay. A session that holds a thread only through its parent marks it
+  read by replying, not by reading it.
 - Changed text: `mesh-collaboration` (asker, window, private session, the table), the window rules,
   the plugin's instructions, the private session's prompt line, the tool list, `protocol.md`,
   `security.md`, ADR 0009's account of private sessions, a new ADR.

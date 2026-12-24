@@ -23,7 +23,10 @@ export function takeUnownedReader(
   };
 }
 
-/** The thread owner as messaging sees it: the effective owner session, and whether it is active and away. */
+/**
+ * The thread owner as messaging sees it: the effective owner session, whether it is active and
+ * away, and whether it holds only a teammate's question (inactive, and not the thread's own owner).
+ */
 export function ownerReader(
   sessions: SessionsService,
 ): (threadId: number, agentId: string) => ThreadOwner | null {
@@ -32,6 +35,7 @@ export function ownerReader(
     if (sessionId === null) return null;
     // Owners are never closed: closing a session releases what it owns.
     const { active, liveness } = sessions.verify(agentId, sessionId);
-    return { sessionId, active, liveness: liveness === 'away' ? 'away' : 'live' };
+    const question = !active && sessions.ownerOf(threadId, agentId) !== sessionId;
+    return { sessionId, active, liveness: liveness === 'away' ? 'away' : 'live', question };
   };
 }

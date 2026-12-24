@@ -8,7 +8,8 @@ are [the mesh window](../specs/2026-11-01-mesh-window-design.md) and
 [the mesh relay](../specs/2026-11-04-mesh-relay-design.md). Amended by
 [ADR 0012](0012-window-auto-mode.md) (0.7.0): the window starts in auto mode by default, and
 secrets are refused in every mode; the `default` mode and disabled auto mode below are now
-`--mode manual`.
+`--mode manual`. Amended by [ADR 0018](0018-held-questions.md) (2026-12-24): an inactive, live
+owner of a parent thread holds a teammate's question under it, and the relay points it there.
 
 ## Context
 
@@ -58,7 +59,8 @@ Part 1 changes who may take unowned work.
 - **Routing skips an inactive owner reached through the chain.** An inactive session that owns the
   parent thread or the task no longer holds the work: routing falls through to the sender's pick,
   the repo and the longest-active rules. A thread's direct owner (in any state) still holds its
-  conversation, and so do away or pull owners reached through the chain.
+  conversation, and so do away or pull owners reached through the chain. (Amended by
+  [ADR 0018](0018-held-questions.md): an inactive, live parent owner holds a teammate's question.)
 
 ## Decision, part 2: the mesh window
 
@@ -81,7 +83,7 @@ the agent's team work (tasks, reviews, teammates' questions). Every other sessio
     so otherwise a session activated out of habit in the task's repo would collect the task,
     without the guard.
   - A fall-through past an inactive parent or task owner adds `; skipped inactive <id> (<why>)` to
-    the reason.
+    the reason (`skipped away` for a held question's away parent owner, ADR 0018).
 - **The launcher and its settings file.** `/cmw:window` (user-only) asks for the team folder
   and the test commands, then runs the bundled CLI's `window init`. It writes, in `~/.cosmicwave/`:
   - `mesh-window.json`, the policy: agent, token, own-branch prefix, integration branch, up to 10
@@ -150,7 +152,8 @@ follow, as built.
 - The hub relays when all of these hold (`apps/hub/src/modules/sessions/relay.ts`):
   - the message is an action-class `reply` from an agent or a human, not `trust: external`;
   - its thread's direct owner (not a parent's or a task's) is an inactive, live session of the
-    agent;
+    agent (amended by [ADR 0018](0018-held-questions.md): the session the routing chain names,
+    and a held question's `ask` relays too);
   - the agent has a ready push mesh window on plugin 0.6.0 or later (the longest-active one).
 - The window gets a `relay` request, `{ threadId, messageId, from, forSession }`, with no body. The
   reply itself stays pending: not delivered, read or claimed. The private session reads it with

@@ -23,13 +23,14 @@ const message: RelayInput['message'] = {
 };
 const input = (over: Partial<RelayInput> = {}): RelayInput => ({
   message,
-  threadOwner: 'p',
+  holder: 'p',
+  heldQuestion: false,
   sessions: [w, p],
   ...over,
 });
 
 describe('relayTarget', () => {
-  it('relays an action reply for an inactive live direct owner through a 0.6.0 mesh window', () => {
+  it('relays an action reply for an inactive live holder through a 0.6.0 mesh window', () => {
     expect(relayTarget(input())).toEqual({
       windowId: 'w',
       forSession: 'p',
@@ -49,11 +50,28 @@ describe('relayTarget', () => {
     }
   });
 
+  it("relays a teammate's ask in a held question, for the private session holding it", () => {
+    const ask = { ...message, kind: 'ask' } as const;
+    expect(relayTarget(input({ message: ask, heldQuestion: true }))).toEqual({
+      windowId: 'w',
+      forSession: 'p',
+      reason: 'relay to w for inactive p',
+    });
+  });
+
+  it('relays no status, external or service ask in a held question', () => {
+    const service = { id: 'hub', kind: 'service', displayName: 'Hub' } as const;
+    for (const over of [{ class: 'status' }, { trust: 'external' }, { from: service }] as const) {
+      const ask = { ...message, kind: 'ask', ...over } as const;
+      expect(relayTarget(input({ message: ask, heldQuestion: true }))).toBeNull();
+    }
+  });
+
   it('relays nothing for an active, away or missing owner', () => {
     expect(relayTarget(input({ sessions: [w, { ...p, active: true }] }))).toBeNull();
     expect(relayTarget(input({ sessions: [w, { ...p, liveness: 'away' }] }))).toBeNull();
-    expect(relayTarget(input({ threadOwner: null }))).toBeNull();
-    expect(relayTarget(input({ threadOwner: 'gone' }))).toBeNull();
+    expect(relayTarget(input({ holder: null }))).toBeNull();
+    expect(relayTarget(input({ holder: 'gone' }))).toBeNull();
   });
 
   it('needs a ready push mesh window at 0.6.0 or later', () => {

@@ -1,4 +1,5 @@
 import type { ReleasedMarker } from '@cosmicwave/protocol';
+import { heldQuestion } from './held-question';
 import { toRouteSession } from './mappers';
 import { chainOwner, type RouteInput, takesReleased } from './routing';
 import type { SessionsRepo } from './sessions.repo';
@@ -17,14 +18,19 @@ export function routeInput(
 ): RouteInput {
   const owner = (id: number | null) => (id === null ? null : repo.owner(id, agentId));
   const task = taskId === null ? null : deps.locate(taskId);
+  const thread = deps.messaging.thread(threadId);
+  const parentOwner = owner(thread.parentId);
+  // Read only when it can matter: with a parent owner to hold the question.
+  const opening = parentOwner === null ? null : deps.messaging.opening(threadId);
   return {
     sessions: repo.listLive(agentId).map(toRouteSession),
     threadOwner: owner(threadId),
-    parentOwner: owner(deps.messaging.thread(threadId).parentId),
+    parentOwner,
     taskOwner: task && task.threadId !== threadId ? owner(task.threadId) : null,
     picked: null,
     repo: task?.repo ?? null,
     released: null,
+    heldQuestion: opening !== null && heldQuestion(thread, opening),
   };
 }
 

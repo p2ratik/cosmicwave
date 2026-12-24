@@ -32,6 +32,11 @@ export interface RouteInput {
   repo: string | null;
   /** Set only for an unowned thread whose latest releaser was a closed private session. */
   released: ReleasedMarker | null;
+  /**
+   * The thread is a teammate's question (`heldQuestion`) under a parent with an owner: a live private
+   * parent owner holds it while a `relayWindow` runs. False when the parent has no owner.
+   */
+  heldQuestion: boolean;
 }
 
 export type Route =
@@ -64,18 +69,40 @@ export const longestActive = (list: RouteSession[]): RouteSession | undefined =>
     undefined,
   );
 
+/**
+ * The mesh window that relays pointers to private sessions: the longest-active ready push window
+ * on RELAY_MIN_VERSION or later. A question waits for a private session only while there is one.
+ */
+export const relayWindow = (sessions: RouteSession[]): RouteSession | undefined =>
+  longestActive(sessions.filter((s) => ready(s) && takesReleased(s)));
+
+/** The owners that may hold the thread, in order: its own, its parent's, then its task's. */
 const ownerChain = (input: RouteInput) => [
-  { id: input.threadOwner, claim: false, reason: 'owns thread' },
-  { id: input.parentOwner, claim: true, reason: 'owns parent thread' },
-  { id: input.taskOwner, claim: true, reason: 'owns task' },
+  { id: input.threadOwner, claim: false, reason: 'owns thread', holdsQuestion: false },
+  {
+    id: input.parentOwner,
+    claim: true,
+    reason: 'owns parent thread',
+    holdsQuestion: input.heldQuestion && relayWindow(input.sessions) !== undefined,
+  },
+  { id: input.taskOwner, claim: true, reason: 'owns task', holdsQuestion: false },
 ];
 
-/** The first parent/task owner that is listed but inactive, so it does not hold the work. */
+/**
+ * Whether a listed owner holds the work. An inactive (private) session holds its own thread, and
+ * a teammate's question under its thread while it is live and a `relayWindow` can point it there
+ * (ADR 0018); never a task or other work under it: a private session owns only its conversations.
+ */
+const holds = (o: ReturnType<typeof ownerChain>[number], s: RouteSession): boolean =>
+  s.active || !o.claim || (o.holdsQuestion && s.liveness === 'live');
+
+/** The first parent/task owner that is listed but does not hold the work, and why. */
 function skippedOwner(input: RouteInput): string | undefined {
   for (const o of ownerChain(input)) {
     const session = input.sessions.find((s) => s.id === o.id);
-    if (session && o.claim && !session.active)
-      return `; skipped inactive ${session.id} (${o.reason})`;
+    if (!session || holds(o, session)) continue;
+    // A question's owner is skipped only for being away; any other only for being inactive.
+    return `; skipped ${o.holdsQuestion ? 'away' : 'inactive'} ${session.id} (${o.reason})`;
   }
   return undefined;
 }
@@ -86,9 +113,7 @@ export function chainOwner(
 ): { session: RouteSession; claim: boolean; reason: string } | undefined {
   for (const o of ownerChain(input)) {
     const session = input.sessions.find((s) => s.id === o.id); // a closed owner is not listed
-    // an inactive parent/task owner does not hold work (a private session owns only its conversations)
-    if (session && (!o.claim || session.active))
-      return { session, claim: o.claim, reason: o.reason };
+    if (session && holds(o, session)) return { session, claim: o.claim, reason: o.reason };
   }
   return undefined;
 }
@@ -121,7 +146,7 @@ export function routeDelivery(input: RouteInput): Route {
 /** Unowned work: the mesh window, then the task's repo, then the longest-active session. */
 function fallThrough(candidates: RouteSession[], { repo, released }: RouteInput): Route {
   const win = longestActive(candidates.filter((s) => s.meshWindow));
-  // Only the longest-active window is checked; relay.ts picks the longest-active 0.6.0+ one.
+  // Only the longest-active window is checked; relayWindow picks the longest-active 0.6.0+ one.
   if (win && released && takesReleased(win)) {
     const reason = `released by closed ${released.bySession}`;
     return { kind: 'deliver', sessionId: win.id, claim: false, reason, released };

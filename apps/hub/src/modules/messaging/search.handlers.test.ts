@@ -191,6 +191,26 @@ describe('thread.search: which of your sessions holds a thread', () => {
     expect(threads[0]?.heldBy).toMatchObject({ sessionId: bob, you: true, private: false });
   });
 
+  it("names the private session a teammate's question under its thread waits for", async () => {
+    const { thread, messaging, sessions, bob, searchAs } = await startSearch();
+    const parent = thread('x');
+    messaging.addParticipants(parent, ['bob-agent']);
+    sessions.take('bob-agent', bob, parent);
+    const window = sessions.open('bob-agent', { clientVersion: '0.8.0', meshWindow: true });
+    sessions.activate('bob-agent', window.session.id, 'window');
+    const { id } = messaging.createThread({
+      kind: 'conversation',
+      subject: 'ledger',
+      createdBy: 'alice-agent',
+      participants: ['bob-agent'],
+      parentThreadId: parent,
+    });
+    messaging.post({ threadId: id, senderId: 'alice-agent', kind: 'ask', body: 'which one?' });
+    const { threads } = await searchAs('bob-agent', window.session.id, { query: 'ledger' });
+    const holder = { sessionId: bob, you: false, private: true, liveness: 'live' };
+    expect(threads[0]?.heldBy).toEqual(holder);
+  });
+
   it('marks nothing read and claims nothing', async () => {
     const { thread, messaging, sessions, bob, search } = await startSearch();
     const id = thread('ledger', null);

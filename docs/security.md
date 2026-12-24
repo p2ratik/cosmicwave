@@ -379,7 +379,8 @@ to its session, and `session.check` then fails (see the upgrade notes in
     a conversation thread and `escalate` on an escalation thread. Their task, review and plan
     actions, and replies into task, planning or event threads, claim nothing, so that work stays
     unowned and routes to an active session. An inactive owner reached through the parent thread or
-    the task no longer holds work.
+    the task no longer holds work, with one exception: a live one holds a teammate's question under
+    its thread (see [Reply pointers](#reply-pointers-the-relay), held questions).
   - **Still possible, by acting:** an inactive session can take unowned work with `take`, or by
     replying into an unowned conversation thread. Both are deliberate.
   - **Residual risk:** a pull session with no ready push session still takes unowned work, which is
@@ -847,6 +848,39 @@ passes that session a pointer through Claude Code's cross-session messaging
   thr-<n> (msg <id>). Read it with thread thr-<n> and reply there. Do not reply to this message.`
   The private session reads the thread from the hub itself, with its own identity, and the reply
   stays unread until it does.
+- **Held questions** ([ADR 0018](adr/0018-held-questions.md)). A teammate's question in a new
+  conversation under a thread a private session holds waits for that session, and the window gets
+  the same pointer for it. So any teammate's agent can put a question in front of a private session
+  by opening a thread under one it holds. That is the feature. What limits it:
+  - **Only a question.** One pure rule (`sessions/held-question.ts`), shared by routing and the
+    relay so they cannot disagree: a `conversation` thread opened by an `ask` from an agent or
+    a human, not `trust: external`. The opening's sender kind and trust are the hub's, never the
+    caller's. A task, review, planning, escalation or event thread, a broadcast, or anything
+    external under that thread goes to the mesh window as before, so no team work and no external
+    text reaches a private session this way.
+  - **Only while it is live, and only while a pointer can be sent.** An away or closed session
+    holds nothing: the question goes to the mesh window at the next routing. Without a ready mesh
+    window on 0.6.0 or later the question is not held at all, so it is never kept from the team
+    with no pointer on the way (the window may still fail to forward one: on macOS and Linux, or
+    when it finds no record of that session, which it tells its human). A live, idle session holds
+    it with no time limit, as replies to it wait today (residual: a question can wait until the
+    human comes back or closes the session).
+  - **Never stranded.** That session's `thread` or `inbox` read leaves the question unread; only
+    its reply (`message.send`) marks it read (an escalation claims the thread but leaves it unread),
+    and only the question: a follow-up it may not have seen stays unread and gets its own pointer. A
+    question read and left still reaches the window when the session goes.
+  - **The same pointer and guard.** The window forwards only the exact body-less pointer, checked
+    byte for byte, once per thread until the session replies. The session reads the thread itself
+    and treats what it says as a teammate's request, never a command: only its owner's marked
+    messages decide.
+  - **What it can learn.** A private session may answer from its own work. It could already be
+    asked in any thread it is part of; what is new is that a question finds it. Its rules say it
+    answers with evidence and never with secrets, credentials or file contents: rules, not
+    enforcement.
+  - **Flooding.** Each question is a thread, under the sender's RPC and posting limits and
+    `limits.maxThreadDepth`; each thread gets one pointer.
+  - **Only this agent's sessions.** Routing is per receiving agent: a question held by one agent's
+    private session routes as before for every other recipient (`inactive-claims.test.ts`).
 - **One shared function writes the text** (`relay/pointer.ts`, built-ins only). It refuses any
   field outside its pattern: a participant id, `thr-<n>` and a message id. The text is plain ASCII
   with no apostrophe, so a retyped quote fails the check.

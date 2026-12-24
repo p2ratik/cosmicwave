@@ -68,7 +68,7 @@ Conditions the design implies that a reviewer should try by hand, most likely fi
 **Interfaces:** Produces `searchWords(query: string): string[]` (throws `MeshError('invalid_request')`
 when none is left) and `toMatchQuery(words: readonly string[]): string`.
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `searchWords('relay  window')` is `['relay', 'window']`; `searchWords('route-input.ts')` is
     `['route', 'input', 'ts']`; `searchWords('The the THE')` is `['the']` (case folded, counted
     once), and so is a 200-character run of `the-`; nine words give the first eight; a 65-letter
@@ -81,8 +81,8 @@ when none is left) and `toMatchQuery(words: readonly string[]): string`.
     whole query or next to a word, either returns rows containing the literal words or none, and
     never throws an SQLite error. (This case lands with task 3, when the repo exists; list it here
     so task 3 adds it.)
-- [ ] Run them; they fail. Implement; run; they pass.
-- [ ] Commit: "Search: the query's words and its FTS5 match string".
+- [x] Run them; they fail. Implement; run; they pass.
+- [x] Commit: "Search: the query's words and its FTS5 match string".
 
 ### Task 2: The migration, the indexes and their triggers
 
@@ -93,7 +93,7 @@ migrations applied: 8 and 6 after); test `apps/hub/src/db/thread-search.migratio
 **Interfaces:** Produces the tables `message_search(body)` and `thread_search(subject)` and six
 triggers, exactly as §2's SQL.
 
-- [ ] Write the failing tests, each on a real `Db` in a temporary file:
+- [x] Write the failing tests, each on a real `Db` in a temporary file:
   - **Backfill:** a database at 009 with threads and messages, then migrated, finds an old message
     and an old subject by a word in them. `migrate` takes no target version, so build the old
     database as `migrate.test.ts` does: run the earlier migrations' SQL and fill
@@ -110,8 +110,8 @@ triggers, exactly as §2's SQL.
     `UPDATE threads SET status = 'closed'` leaves `thread_search` unchanged.
   - **Tokenizer:** "limits" finds "limit"; "Café" finds "cafe"; the words `route input ts` find
     the text `route-input.ts`.
-- [ ] Run; fail. Implement the migration as §2. Run; pass.
-- [ ] Commit: "Hub: a full-text index over thread subjects and message bodies".
+- [x] Run; fail. Implement the migration as §2. Run; pass.
+- [x] Commit: "Hub: a full-text index over thread subjects and message bodies".
 
 ### Task 3: The queries and the order (repo and pure merge)
 
@@ -130,7 +130,7 @@ tests `search.repo.test.ts`, and `search.test.ts`.
 - `MESSAGE_SCAN = 500` and `SUBJECT_SCAN = 5000` live in `search.repo.ts`; each scan asks for one
   row more and `capped` is true when it got it.
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `rankThreads`: subject matches first in the order given, then body hits by `matches` descending
     then `seq` descending; a thread in both appears once, first, with its `matches`; at most `limit`.
   - `subjects` and `bodies`: every term must match; `kind`, `openOnly` and `participant` filter;
@@ -143,8 +143,8 @@ tests `search.repo.test.ts`, and `search.test.ts`.
     `json_each`).
   - The injection cases listed in task 1.
   - `excerpts` returns the snippet with the matched words in `[` `]` and at most 16 words.
-- [ ] Run; fail. Implement Q1 to Q3 exactly as §2. Run; pass.
-- [ ] Commit: "Hub: the search's queries, newest matches first".
+- [x] Run; fail. Implement Q1 to Q3 exactly as §2. Run; pass.
+- [x] Commit: "Hub: the search's queries, newest matches first".
 
 ### Task 4: `thread.search`, its handler and who may call it
 
@@ -158,11 +158,11 @@ it); tests `search.handlers.test.ts`, `rpc/router.test.ts`, `rpc/rate-limit.test
 **Interfaces:** Consumes tasks 1 to 3, `MessagingServiceImpl.summaries`, `messaging.ownerOf`.
 Produces the RPC result of §5.
 
-- [ ] `ThreadOwner` gains `active`. `inbox.ts:38` spreads the owner into `otherSessions` today:
+- [x] `ThreadOwner` gains `active`. `inbox.ts:38` spreads the owner into `otherSessions` today:
   build that entry from `sessionId` and `liveness` explicitly, so `inbox.get` is unchanged.
   `messaging.reads.test.ts:165` and `sessions.service.test.ts:166` pass unchanged; that is the
   test for it.
-- [ ] Write the failing tests (on the handlers, as `messaging.reads.test.ts` does; who may call, the
+- [x] Write the failing tests (on the handlers, as `messaging.reads.test.ts` does; who may call, the
   rate limit and `onError` through the router, as `router.test.ts` does):
   - An agent finds a thread between two other agents (the whole team, decision 1).
   - A human or a service calling it is `forbidden`; an agent call without a session is refused as
@@ -176,14 +176,17 @@ Produces the RPC result of §5.
   - Rate limit: with `rpcBurst: 2`, the third `thread.search` in a row is `rate_limited`; a test in
     `rate-limit.test.ts` pins that `thread.search` is not free.
   - The query text appears in no log line (a capturing logger) and no `onError` argument.
-- [ ] Run; fail. Implement. Run; pass.
-- [ ] Docs: `docs/protocol.md` row next to `thread.get`; `docs/security.md`, a short section
+- [x] Run; fail. Implement. Run; pass.
+- [x] Docs: `docs/protocol.md` row next to `thread.get`; `docs/security.md`, a short section
   "Thread search" with §3's points (what it reads, secrets, external, lures).
-- [ ] Commit: "Hub: thread.search". Human reviewer: Pratik.
+- [x] Commit: "Hub: thread.search". Human reviewer: Pratik.
 
 ### Task 5: A question under a privately held thread waits for that session (decision 2)
 
-**Approved** by Pratik, 2026-12-24.
+**Approved** by Pratik, 2026-12-24. **Built**, with [ADR 0018](../adr/0018-held-questions.md). One ruling
+narrowed it: a question is held only while the agent has a ready push mesh window on 0.6.0 or later
+(`relayWindow`); otherwise routing is as before. A reply marks only the question read, not a
+follow-up.
 
 **Files:** Modify `apps/hub/src/modules/sessions/routing.ts` (`chainOwner`, `skippedOwner`),
 `route-input.ts` (the predicate's inputs), `relay.ts` (`relayTarget`, `relayFor`),
@@ -199,7 +202,7 @@ from: { kind: ActorKind }; trust: Trust }): boolean`, used by both `chainOwner` 
 `RouteInput` gains `heldQuestion: boolean`. `relayFor` takes the sessions module's dependencies so
 it can call `chainOwner(routeInput(...))` (as `effectiveOwner` does, `sessions.service.ts:161-165`).
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `held-question.test.ts`: true only for a `conversation` opened by an `ask` from an agent or a
     human, not external; false for a broadcast, for `task`, `planning`, `escalation` and `event`
     threads, and for external content.
@@ -219,9 +222,9 @@ it can call `chainOwner(routeInput(...))` (as `effectiveOwner` does, `sessions.s
     flush delivers the question to the window.
   - **Away:** the private session goes away while the question waits: the next routing gives it to
     the window.
-- [ ] Run; fail. Implement as design §6. Run; pass.
-- [ ] Docs and ADR; the threat note as design §3's last point.
-- [ ] Commit: "Hub: a question under a privately held thread waits for that session". Human
+- [x] Run; fail. Implement as design §6. Run; pass.
+- [x] Docs and ADR; the threat note as design §3's last point.
+- [x] Commit: "Hub: a question under a privately held thread waits for that session". Human
   reviewer: Pratik.
 
 Decision 2 is yes, so task 7 changes the private-session texts and the window's rule points to

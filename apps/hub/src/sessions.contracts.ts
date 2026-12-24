@@ -32,6 +32,11 @@ export interface ThreadOwner {
   /** False for a private session. */
   active: boolean;
   liveness: 'live' | 'away';
+  /**
+   * An inactive session holds it only through its parent, as a teammate's question (decision 2):
+   * its read leaves the question unread; its reply claims the thread and marks it read.
+   */
+  question: boolean;
 }
 
 /** What `session.hello` hands `open`. */
