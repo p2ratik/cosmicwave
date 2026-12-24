@@ -99,7 +99,8 @@ describe('a window under another Claude configuration folder than the private se
     const [note] = pushed;
     expect(note?.meta).toEqual({ kind: 'system', from: 'cosmicwave' });
     expect(note?.content).toMatch(/^Cosmicwave: /);
-    expect(note?.content).toContain('thr-12');
+    expect(note?.content).toContain('A message in thr-12 waits');
+    expect(note?.content).toContain('a question until it replies there');
     expect(note?.content).toContain('s-aaaaaaaaaaaa');
     expect(note?.content).toContain('Claude configuration folder');
     expect(note?.content).toContain('/cmw:window');

@@ -26,8 +26,8 @@ export const LimitsConfig = z.object({
   dedupWindowSeconds: z.number().int().nonnegative().default(120),
   maxBodyChars: z.number().int().positive().default(32_000),
   /**
-   * Calls that change state (task, plan, review, lease, session and message RPCs; reads are
-   * free), per agent or human: `rpcBurst` at once, refilled at `rpcPerMinute`.
+   * Calls that change state (task, plan, review, lease, session and message RPCs) and
+   * `thread.search`; other reads are free. Per agent or human: `rpcBurst` at once, refilled at `rpcPerMinute`.
    */
   rpcBurst: z.number().int().positive().default(60),
   rpcPerMinute: z.number().int().positive().default(20),

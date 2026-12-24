@@ -22,6 +22,7 @@ const input = (over: Partial<RouteInput> = {}): RouteInput => ({
   picked: null,
   repo: null,
   released: null,
+  heldQuestion: false,
   ...over,
 });
 

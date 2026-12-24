@@ -58,23 +58,50 @@ describe('claims by an inactive (private) session', () => {
     expect(sessions.ownerOf(t, 'bob-agent')).toBeNull();
   });
 
-  it("a child thread of a private session's conversation goes to an active session", () => {
-    const { priv, active, thread, messaging, sessions, callAs, ask } = setup();
-    const s = priv();
-    const parent = thread();
-    sessions.recordClaims(callAs(s), 'message.send', {}, { threadId: `thr-${parent}` });
-    const s2 = active();
-    const child = messaging.createThread({
-      kind: 'conversation',
+  /** A private session owning a conversation, an active session, and a child thread of `kind`. */
+  const underPrivate = (kind: 'conversation' | 'task') => {
+    const h = setup();
+    const s = h.priv();
+    const parent = h.thread();
+    h.sessions.recordClaims(h.callAs(s), 'message.send', {}, { threadId: `thr-${parent}` });
+    const s2 = h.active();
+    const child = h.messaging.createThread({
+      kind,
       subject: 'y',
       createdBy: 'alice-agent',
       participants: ['bob-agent'],
       parentThreadId: parent,
     }).id;
+    return { ...h, s, s2, child };
+  };
+
+  it("a teammate's question under a private session's conversation waits for it while it is live and a 0.6.0 window runs", () => {
+    const { sessions, ask, s, child, meshWindow } = underPrivate('conversation');
+    meshWindow(); // the hold needs a window that can relay the pointer
+    expect(sessions.route('bob-agent', ask(child))).toEqual({
+      kind: 'wait',
+      reason: `held for ${s} (inactive)`,
+    });
+    expect(sessions.effectiveOwner(child, 'bob-agent')).toBe(s);
+  });
+
+  it('a task created under it still goes to an active session', () => {
+    const { sessions, ask, s2, child } = underPrivate('task');
     expect(sessions.route('bob-agent', ask(child))).toMatchObject({
       kind: 'deliver',
       sessionId: s2,
     });
     expect(sessions.effectiveOwner(child, 'bob-agent')).toBeNull();
+  });
+
+  it('the hold is per agent: another recipient of the question routes as before', () => {
+    const { sessions, messaging, ask, child } = underPrivate('conversation');
+    messaging.addParticipants(child, ['carol-agent']);
+    const q = ask(child);
+    expect(sessions.route('carol-agent', q)).toEqual({
+      kind: 'wait',
+      reason: 'no active push session',
+    });
+    expect(sessions.effectiveOwner(child, 'carol-agent')).toBeNull();
   });
 });

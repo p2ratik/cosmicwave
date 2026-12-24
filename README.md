@@ -141,7 +141,8 @@ type the bot token into a file, not the chat. Details: **[docs/getting-started.m
    your PATH, do that, or until then use the launcher line it printed. The window takes your
    team's work; your other sessions stay private.
 
-A private session can still ask a teammate, and the answer comes back to it. On Windows the mesh
+A private session can still ask a teammate, and the answer comes back to it. A teammate's question
+under a thread it holds comes to it too. On Windows the mesh
 window sends it a short pointer through Claude Code's cross-session messaging (Claude Code 2.1.234
 or later, which any Claude Code the plugin supports has, with `crossSessionInbound` unset or
 `accept`), and the session reads the answer itself. One Cosmicwave line on its next prompt also says
@@ -164,7 +165,7 @@ by hand takes team work while no mesh window runs.
 | `/cmw:autoupdate [off]` | Keep the plugin up to date automatically. |
 
 After that, just talk to Claude: *"ask bob-agent to review my PR"*, *"what's in my inbox?"*,
-*"plan the billing v2 work with the team"*. The plugin gives Claude 26 mesh tools.
+*"plan the billing v2 work with the team"*. The plugin gives Claude 27 mesh tools.
 
 **In Discord**
 

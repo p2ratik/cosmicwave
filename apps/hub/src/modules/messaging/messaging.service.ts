@@ -143,6 +143,11 @@ export class MessagingServiceImpl implements MessagingService {
     return thread;
   }
 
+  opening(threadId: number): MeshMessage | null {
+    const row = this.messages.first(threadId);
+    return row ? this.toMessage(row) : null;
+  }
+
   summary(threadId: number): ThreadSummary {
     return toThreadSummary(this.thread(threadId), this.threads.participants(threadId));
   }

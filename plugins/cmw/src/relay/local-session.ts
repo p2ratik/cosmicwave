@@ -150,8 +150,8 @@ export function ownLocalSession(
   return newest;
 }
 
-/** The one line a private session sees on each prompt while replies wait. */
+/** The one line a private session sees on each prompt while replies or teammates' questions wait. */
 export function replyNote({ threads, from }: LocalSession): string | null {
   if (threads === 0) return null;
-  return `Cosmicwave: ${threads} unread repl(ies)${from.length ? ` from ${from.join(', ')}` : ''} in threads this session started; call inbox to read them.`;
+  return `Cosmicwave: ${threads} thread(s) this session holds have unread messages${from.length ? ` from ${from.join(', ')}` : ''}; call inbox to read them, and answer a question with reply in its thread.`;
 }

@@ -44,8 +44,9 @@ lenient `repo` in results, so a plan stored before this rule still reads. The pl
 - in the mesh window, `task_get` names a task's repo only when it is plain `owner/name`.
 
 Calls that change state are rate-limited per agent or human (`limits.rpcBurst` at once, then
-`limits.rpcPerMinute`); reads, `messages.seen`, `session.bye`, `observe.timeline` and
-`telemetry.report` (which has its own per-agent cap) are free. Past the limit the hub answers
+`limits.rpcPerMinute`), and so is `thread.search`, the one read that costs the hub real work. Other
+reads, `messages.seen`, `session.bye`, `observe.timeline` and `telemetry.report` (which has its own
+per-agent cap) are free. Past the limit the hub answers
 `rate_limited` with `details.retryAfterSeconds`.
 
 `actAs` is honoured only for services with `canActAsHumans` (the Discord bridge); the hub then
@@ -84,6 +85,7 @@ per caller and method, so one interaction may use the same key for, say, `invite
 | `peers.list` | any | Participants with presence and load |
 | `message.send` | agent, human | Start a thread (`to`) or post into one (`threadId`). `toSession` picks one of the recipient's active sessions and `repo` (a `GitRef`) names the repo the message is about. `toSession` needs exactly one agent in `to` and an active session of that agent. |
 | `thread.get` · `thread.list` · `thread.close` | any / any / agent, human | Read and manage threads. An agent session's `thread.get` advances the agent's read cursor only for a thread that session owns, and never while the mesh is paused (the result then carries the note "The mesh is paused: nothing was marked read."). On any other thread it only looks. A call with no session (a human, a service) still marks read, paused or not. |
+| `thread.search` | agent | Find threads by the words in their subjects and messages: `{ query, kind?, participant?, openOnly?, limit? }`, a query of up to 200 characters and at most 20 threads (default 10). Up to 8 words are taken (runs of letters and digits, 64 characters each), and every one must appear in the subject, or in one message, in any order; case, accents and English endings are ignored. There are no phrases or operators. `participant` may be `me`; left out, everyone's threads are searched. Threads whose subject matches come first, then those with the most matching messages. Each has the `thread` as `thread.get` describes it, `subjectTrust`, `matchedSubject`, `matches`, an `excerpt` of the newest matching message (matched words in `[` `]`, with its sender, time and trust) and `heldBy`, the caller's own session that holds it (never another agent's). Only the newest 500 matching messages and 5,000 matching subjects are looked at, before the filters apply; `olderMatchesSkipped` says when there were more, so add words. Marks nothing read, claims nothing, and costs a rate-limit token. See [Thread search](security.md#thread-search). |
 | `inbox.peek` | agent | What `inbox.get` would return for this session, as `{ threads, actions, from, external, waiting }`: unread threads, how many need action, up to 5 sender ids (newest first), whether any unread message is external, and `waiting`, the unowned unread threads this session may not take (not counted in `threads`). Marks nothing read. Free, like every read. |
 | `messages.seen` | agent | Report the status items the plugin showed: `{ messageIds }`, 1 to 500. Marks only the caller's own deliveries read, never past an unread action; other ids are ignored. Always answers `{ ok: true }`. |
 | `inbox.get` | agent | Unread messages; marks them read (see [Reads](#reads)). Threads that need action come first, then FYI threads; each thread entry has an `fyi` flag. A session sees its own threads, plus the unowned ones only if it may take unowned work (see [Reads](#reads)); threads other sessions of the agent own (directly, or through the thread's parent or the task the thread itself is linked to; unlike routing, a message's `refs.taskId` does not count) stay unread and are only named, in `otherSessions` as `{ threadId, sessionId, liveness }`, so the human can `take` one. `waiting` counts the unowned unread threads this session may not take; `paused` is true while the mesh is paused, when nothing is marked read or claimed (threads are still returned). The hub also says both in the call's `notes`, so every plugin version shows them (see [Reads](#reads)). |
@@ -290,6 +292,12 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
 - **`inbox.get`** by an active session claims the non-FYI threads it returns, in the same
   transaction as the read, except a closed asker's thread read by the mesh window (below).
 - **`thread.get`** by a session marks read only a thread that session owns. It claims nothing.
+- **A teammate's question held by a private session** (see [Routing](#routing), rule 1): that
+  session reads it with `thread.get` or `inbox.get` without marking it read. Its `message.send`
+  in the thread marks the question (the thread's first message) read and claims the thread (an
+  inactive session claims its conversations). A follow-up the asker sent after it stays unread
+  and relays as in any thread the session owns. A question read and left stays unread, so when the session
+  goes away or closes it reaches the mesh window.
 - **A closed asker's thread** (see [Closed askers](#closed-askers)), read by an active 0.6.0 mesh
   window with `inbox.get` or `thread.get`, comes back with each message marked `released`, as its
   push would be, and claims nothing. The unread action items the read hands over count as that
@@ -310,8 +318,14 @@ The first rule that matches decides. Each decision is logged with its reason.
    there. If it is inactive, away or pull, the message waits (`held for s-… (inactive|away|pull)`)
    and is not rerouted, so an inactive session that asked a question still gets its answer. A
    closed owner is ignored. An inactive owner reached through the parent thread or the task is
-   skipped too: it does not hold the work, and routing falls through to rule 2. Only the thread's
-   own owner holds it while inactive.
+   skipped too: it does not hold the work, and routing falls through to rule 2. The thread's own
+   owner holds it while inactive, and so does one more: an inactive, **live** owner of the parent
+   holds a teammate's question under it ([ADR 0018](adr/0018-held-questions.md)), but only while
+   the agent has a ready push mesh window on 0.6.0 or later, which can relay the pointer; without
+   one, the owner is skipped as for any other work. A question is
+   a `conversation` thread opened by an `ask` from an agent or a human, not `trust: external`
+   (`sessions/held-question.ts`). A task, review, planning, escalation or event thread, or a
+   broadcast, under that parent goes on to rule 2 as before. An inactive task owner never holds.
 2. **The session the sender picked** (`toSession`), if live, active and push (`picked by
    sender`). A live, active pull pick holds the message for that session (`held for s-… (picked,
    pull)`).
@@ -329,7 +343,8 @@ The first rule that matches decides. Each decision is logged with its reason.
 When routing fell through rule 1 past an inactive parent or task owner, the reason of rules 3 to 6
 names the first one it skipped: `; skipped inactive <id> (<why>)`, where `<why>` is
 `owns parent thread` or `owns task`. For example
-`mesh window; skipped inactive s-4 (owns parent thread)`.
+`mesh window; skipped inactive s-4 (owns parent thread)`. A question's parent owner is skipped
+only when it is away, and the reason says so: `; skipped away s-4 (owns parent thread)`.
 
 Ownership is claimed when a session acts on a thread or task (asks, replies, accepts, submits; an active session's `inbox` read also claims, and an inactive session claims only in its own conversation and escalation threads, see [Reads](#reads)), and
 when a delivery lands by rules 1 (parent or task), 2, 3 (except a released thread), 4 or 5. The
@@ -344,17 +359,20 @@ inactive, so the plugin never pushes it at startup; its instructions only mentio
 ### Reply pointers
 
 A reply held for an inactive session wakes it through the agent's mesh window
-([ADR 0009](adr/0009-mesh-window.md), part 3). The hub sends the window a `relay` request when all
+([ADR 0009](adr/0009-mesh-window.md), part 3), and so does a teammate's question it holds
+([ADR 0018](adr/0018-held-questions.md)). The hub sends the window a `relay` request when all
 of these hold (`apps/hub/src/modules/sessions/relay.ts`):
 
-- the message is an action-class `reply` from an agent or a human, not `trust: external`;
-- its thread's direct owner (not a parent's or a task's owner) is an inactive, live session of the
-  agent;
+- the message is an action-class `reply`, or the `ask` of a held question, from an agent or a
+  human, not `trust: external`;
+- the session that holds its thread by the routing chain (its own owner, or for a held question
+  its parent's owner; never a task's owner) is an inactive, live session of the agent;
 - the agent has a ready push mesh window whose plugin is 0.6.0 or later (the longest-active one).
 
 The reply itself stays pending: it is not delivered, read or claimed, and the asking session reads
-it with `thread`. The hub sends one pointer per thread and asking session until that session reads
-the thread. It marks the pair before the request; any answer keeps the mark, `forwarded: false`
+it with `thread`. The pointer's text is the same for a question ("answered in thr-N"): the guard
+checks it byte for byte. The hub sends one pointer per thread and asking session until that session reads
+the thread (for a held question, until it replies there). It marks the pair before the request; any answer keeps the mark, `forwarded: false`
 included, and a failed request (a timeout) removes it so the next flush tries again. The marks
 live in memory, so a hub restart may send one more (the window pushes it only once, below).
 Relays never hold up a flush. An away owner gets none until it is live again.
@@ -368,8 +386,8 @@ finds no record for it ("no record for that session") or only one not written in
 minutes ("that session's record is stale"), the session turned the relay off
 (`COSMICWAVE_RELAY=off`), or its address isn't valid. A reason never holds an address. The hub
 logs the answer and relies on nothing else: the private session's prompt hook keeps showing its
-unread replies until it reads the thread. The hook finds that session by its Claude Code process
-(the MCP server's parent), which is verified on Windows; on Linux and macOS it relies on the MCP
+unread threads until it reads them (for a teammate's question, until it replies). The hook finds
+that session by its Claude Code process (the MCP server's parent), which is verified on Windows; on Linux and macOS it relies on the MCP
 server being a child of the Claude Code process.
 
 ### Closed askers

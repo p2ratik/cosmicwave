@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ReplyStatus, SendableKind, ThreadKind, ThreadSummary } from '../messages';
-import { GitRef, IdRef } from '../primitives';
+import { GitRef, IdRef, IsoDate, Trust } from '../primitives';
 import { ReadMessage } from '../sessions';
 import { ANY_CALLER, defineMethod, PARTICIPANTS } from './define';
 
@@ -64,6 +64,55 @@ export const messagingMethods = {
       limit: z.number().int().min(1).max(100).default(20),
     }),
     result: z.object({ threads: z.array(ThreadSummary) }),
+  }),
+  'thread.search': defineMethod({
+    description:
+      'Find threads by the words in their subjects and messages. Every word must appear. The ' +
+      'newest 500 matching messages are looked at: use a few distinctive words.',
+    callers: ['agent'],
+    // The excerpts mark the words searched for, which the hub never stores.
+    cacheResponse: false,
+    params: z.object({
+      query: z.string().min(1).max(200),
+      kind: ThreadKind.optional(),
+      /** `me` is the caller. Left out: everyone's threads. */
+      participant: IdRef.optional(),
+      openOnly: z.boolean().default(false),
+      limit: z.number().int().min(1).max(20).default(10),
+    }),
+    result: z.object({
+      threads: z.array(
+        z.object({
+          thread: ThreadSummary,
+          /** `external` when the thread's first message is: its subject is outside text. */
+          subjectTrust: Trust,
+          matchedSubject: z.boolean(),
+          /** How many of the messages looked at matched. */
+          matches: z.number().int().nonnegative(),
+          /** The newest matching message, matched words in `[` `]`; null when only the subject matched. */
+          excerpt: z
+            .object({
+              messageId: z.string(),
+              from: z.string(),
+              createdAt: IsoDate,
+              trust: Trust,
+              text: z.string(),
+            })
+            .nullable(),
+          /** The caller's own session that holds the thread; never another agent's. */
+          heldBy: z
+            .object({
+              sessionId: z.string(),
+              you: z.boolean(),
+              private: z.boolean(),
+              liveness: z.enum(['live', 'away']),
+            })
+            .nullable(),
+        }),
+      ),
+      /** The scan stopped at its cap, so older matches may exist: add words to narrow it. */
+      olderMatchesSkipped: z.boolean(),
+    }),
   }),
   'inbox.get': defineMethod({
     description:

@@ -17,28 +17,40 @@ export function mayTakeUnowned(
 /**
  * The participant's unread threads this session may read: its own and the unowned
  * ones it may take (the rest only count as `waiting`), in `unreadThreads` order. Threads owned by the agent's other sessions are
- * only named (`otherSessions`) and stay unread. Without a session, every thread.
+ * only named (`otherSessions`) and stay unread. Without a session, every thread. `questions`: the
+ * selected threads this session holds only as a teammate's question, which its read leaves unread.
  */
 function selectUnread(
   messaging: MessagingServiceImpl,
   participantId: string,
   sessionId: string | null,
-): { unread: UnreadThread[]; otherSessions: OtherSession[]; waiting: number } {
+): {
+  unread: UnreadThread[];
+  otherSessions: OtherSession[];
+  waiting: number;
+  questions: Set<number>;
+} {
   const otherSessions: OtherSession[] = [];
+  const questions = new Set<number>();
   let waiting = 0;
   const mayTake = mayTakeUnowned(messaging, participantId, sessionId);
   const unread = messaging.reads.unreadThreads(participantId).filter((entry) => {
     const owner = messaging.ownerOf(entry.threadId, participantId);
-    if (sessionId === null || owner?.sessionId === sessionId) return true;
+    if (sessionId === null) return true;
+    if (owner?.sessionId === sessionId) {
+      if (owner.question) questions.add(entry.threadId);
+      return true;
+    }
     if (owner === null) {
       if (mayTake) return true;
       waiting += 1;
       return false;
     }
-    otherSessions.push({ threadId: threadKey(entry.threadId), ...owner });
+    const { sessionId: holder, liveness } = owner;
+    otherSessions.push({ threadId: threadKey(entry.threadId), sessionId: holder, liveness });
     return false;
   });
-  return { unread, otherSessions, waiting };
+  return { unread, otherSessions, waiting, questions };
 }
 
 /**
@@ -58,14 +70,19 @@ export function readInbox(
   perThread: number,
 ): RpcResult<'inbox.get'> {
   return messaging.ctx.db.transaction(() => {
-    const { unread, otherSessions, waiting } = selectUnread(messaging, participantId, sessionId);
+    const { unread, otherSessions, waiting, questions } = selectUnread(
+      messaging,
+      participantId,
+      sessionId,
+    );
     const paused = sessionId !== null && messaging.deps.control.isPaused();
     const picked = unread.slice(0, limit);
     const threads = picked.map((entry) => {
       const messages = messaging.reads
         .unreadMessages(entry.threadId, participantId, perThread)
         .map((row) => messaging.toMessage(row));
-      if (!paused) {
+      // A private session marks a teammate's question read by replying (record-claims.ts).
+      if (!paused && !questions.has(entry.threadId)) {
         messaging.reads.advance(
           entry.threadId,
           participantId,

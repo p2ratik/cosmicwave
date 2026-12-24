@@ -1,14 +1,17 @@
-import { isAtLeast, RELAY_MIN_VERSION } from '@cosmicwave/common/version';
+import { parseId } from '@cosmicwave/common';
 import type { SessionDelivery } from '@cosmicwave/protocol';
 import { internalId } from '../../core/ids';
-import { toRouteSession } from './mappers';
-import { longestActive, type RouteSession, ready } from './routing';
+import { routeInput } from './route-input';
+import { chainOwner, type RouteSession, relayWindow } from './routing';
 import type { SessionsRepo } from './sessions.repo';
+import type { SessionsDeps } from './sessions.service';
 
 export interface RelayInput {
   message: Pick<SessionDelivery, 'kind' | 'trust' | 'class' | 'from'>;
-  /** The session that owns the message's thread itself (not its parent's or task's owner). */
-  threadOwner: string | null;
+  /** The session the routing chain says holds the thread (`chainOwner`), if any. */
+  holder: string | null;
+  /** `RouteInput.heldQuestion`: a teammate's question under a held parent, whose `ask` relays too. */
+  heldQuestion: boolean;
   /** The agent's non-closed sessions. */
   sessions: RouteSession[];
 }
@@ -20,21 +23,24 @@ export interface RelayTarget {
 }
 
 /**
- * Whether a waiting message wakes its private asker through the mesh window (spec §4.1): an
- * action reply from a teammate or a human, not external, for a thread whose direct owner is
- * inactive and live, with a ready push mesh window on RELAY_MIN_VERSION or later (the
- * longest-active one). Pure.
+ * Whether a waiting message wakes the private session holding its thread through the mesh window
+ * (spec §4.1): an action reply, or the ask of a held question (decision 2), from a teammate or a
+ * human, not external, for a thread held by an inactive, live session, with a ready push mesh
+ * window on RELAY_MIN_VERSION or later (the longest-active one). Pure.
  */
-export function relayTarget({ message, threadOwner, sessions }: RelayInput): RelayTarget | null {
+export function relayTarget({
+  message,
+  holder,
+  heldQuestion,
+  sessions,
+}: RelayInput): RelayTarget | null {
   const { kind, class: cls, trust, from } = message;
-  if (kind !== 'reply' || cls !== 'action' || trust === 'external') return null;
+  if (kind !== 'reply' && !(kind === 'ask' && heldQuestion)) return null;
+  if (cls !== 'action' || trust === 'external') return null;
   if (from.kind !== 'agent' && from.kind !== 'human') return null;
-  const owner = sessions.find((s) => s.id === threadOwner);
+  const owner = sessions.find((s) => s.id === holder);
   if (!owner || owner.active || owner.liveness !== 'live') return null;
-  const windows = sessions.filter(
-    (s) => s.meshWindow && ready(s) && isAtLeast(s.clientVersion, RELAY_MIN_VERSION),
-  );
-  const win = longestActive(windows);
+  const win = relayWindow(sessions);
   if (!win) return null;
   return {
     windowId: win.id,
@@ -43,16 +49,20 @@ export function relayTarget({ message, threadOwner, sessions }: RelayInput): Rel
   };
 }
 
-/** `relayTarget` over the agent's sessions and the thread's direct owner, as stored now. */
+/** `relayTarget` over the thread as routing sees it now (the same task ref as `route`). */
 export function relayFor(
   repo: SessionsRepo,
+  deps: SessionsDeps,
   agentId: string,
   message: SessionDelivery,
 ): RelayTarget | null {
+  const taskId = message.refs.taskId ? parseId('task', message.refs.taskId) : null;
+  const input = routeInput(repo, deps, agentId, internalId('thread', message.threadId), taskId);
   return relayTarget({
     message,
-    threadOwner: repo.owner(internalId('thread', message.threadId), agentId),
-    sessions: repo.listLive(agentId).map(toRouteSession),
+    holder: chainOwner(input)?.session.id ?? null,
+    heldQuestion: input.heldQuestion,
+    sessions: input.sessions,
   });
 }
 

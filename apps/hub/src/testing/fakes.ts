@@ -98,6 +98,11 @@ export class FakeMessaging implements MessagingService {
     return this.#get(threadId);
   }
 
+  opening(threadId: number): MeshMessage | null {
+    const key = threadKey(threadId);
+    return this.posts.find((p) => p.message.threadId === key)?.message ?? null;
+  }
+
   summary(threadId: number): ThreadSummary {
     const t = this.#get(threadId);
     return {

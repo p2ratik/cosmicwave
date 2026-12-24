@@ -109,6 +109,14 @@ export class MessagesRepo {
       .reverse();
   }
 
+  /** The thread's first message. */
+  first(threadId: number): MessageRow | undefined {
+    return this.#db.get<MessageRow>(
+      `${MESSAGE_SELECT} WHERE m.thread_id = $threadId ORDER BY m.seq LIMIT 1`,
+      { threadId },
+    );
+  }
+
   maxSeq(threadId: number): number {
     return (
       this.#db.get<{ n: number | null }>(

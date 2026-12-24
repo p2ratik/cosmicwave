@@ -1,0 +1,63 @@
+v26.15.1
+{"tok":"porter","threads":20000,"messages":199754,"baseMB":171.6,"loadS":4.353}
+{"migrateAndBackfillS":6.343,"fileBeforeMB":171.6,"fileAfterMB":244.1,"messagesAndThreadsMB":151.4,"messageIndexMB":69.3,"threadIndexMB":1.35}
+PLAN body
+CO-ROUTINE hits
+  SCAN f VIRTUAL TABLE INDEX 192:M1
+  SEARCH m USING INTEGER PRIMARY KEY (rowid=?)
+  CORRELATED SCALAR SUBQUERY 1
+  SEARCH tp USING COVERING INDEX sqlite_autoindex_thread_participants_1 (thread_id=? AND participant_id=?)
+  SEARCH t USING INTEGER PRIMARY KEY (rowid=?)
+SCAN hits
+USE TEMP B-TREE FOR GROUP BY
+USE TEMP B-TREE FOR ORDER BY
+PLAN body fast
+CO-ROUTINE hits
+  SCAN message_search VIRTUAL TABLE INDEX 192:M1
+SCAN h
+SEARCH m USING INTEGER PRIMARY KEY (rowid=?)
+CORRELATED SCALAR SUBQUERY 2
+  SEARCH tp USING COVERING INDEX sqlite_autoindex_thread_participants_1 (thread_id=? AND participant_id=?)
+SEARCH t USING INTEGER PRIMARY KEY (rowid=?)
+USE TEMP B-TREE FOR GROUP BY
+USE TEMP B-TREE FOR ORDER BY
+PLAN subject
+SCAN s VIRTUAL TABLE INDEX 192:M1
+SEARCH t USING INTEGER PRIMARY KEY (rowid=?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH tp USING COVERING INDEX sqlite_autoindex_thread_participants_1 (thread_id=? AND participant_id=?)
+PLAN excerpt
+SCAN message_search VIRTUAL TABLE INDEX 0:=M1
+LIST SUBQUERY 1
+  SCAN json_each VIRTUAL TABLE INDEX 1:
+-- body ranking: bm25
+{"label":"rare word","text":"dw4bp","matchingMessages":477,"p50ms":8.87,"p95ms":10.33,"maxms":11.11}
+{"label":"mid-tail word","text":"dw60","matchingMessages":3566,"p50ms":5.85,"p95ms":8.13,"maxms":8.36}
+{"label":"two topic words","text":"relay window","matchingMessages":12437,"p50ms":9.2,"p95ms":11.84,"maxms":11.99}
+{"label":"code token","text":"assertCanPost","matchingMessages":50036,"p50ms":3.42,"p95ms":5.55,"maxms":6.19}
+{"label":"path phrase","text":"route-input.ts","matchingMessages":72838,"p50ms":21.3,"p95ms":26.14,"maxms":26.88}
+{"label":"very common word","text":"the","matchingMessages":198375,"p50ms":9.11,"p95ms":11.25,"maxms":13.63}
+{"label":"three common words","text":"the and work","matchingMessages":55089,"p50ms":21.65,"p95ms":28.31,"maxms":30.41}
+{"label":"eight words","text":"the hub relay window session thread nats work","matchingMessages":558,"p50ms":61.87,"p95ms":71.53,"maxms":73.82}
+{"label":"no match","text":"zzzznotaword","matchingMessages":0,"p50ms":0.11,"p95ms":0.21,"maxms":0.53}
+{"label":"open only","text":"nats callout","matchingMessages":9498,"p50ms":21.4,"p95ms":25.31,"maxms":26.21}
+{"label":"one participant","text":"relay window","matchingMessages":12437,"p50ms":23.74,"p95ms":33.47,"maxms":35.13}
+{"label":"kind=task","text":"relay window","matchingMessages":12437,"p50ms":28.43,"p95ms":30.72,"maxms":32.61}
+{"label":"kind=event (rare kind)","text":"the","matchingMessages":198375,"p50ms":30.58,"p95ms":33.59,"maxms":33.8}
+-- body ranking: fast
+{"label":"rare word","text":"dw4bp","matchingMessages":477,"p50ms":6.59,"p95ms":7.92,"maxms":10.88}
+{"label":"mid-tail word","text":"dw60","matchingMessages":3566,"p50ms":5.1,"p95ms":5.88,"maxms":6.51}
+{"label":"two topic words","text":"relay window","matchingMessages":12437,"p50ms":6.09,"p95ms":8.7,"maxms":8.99}
+{"label":"code token","text":"assertCanPost","matchingMessages":50036,"p50ms":1.97,"p95ms":3.45,"maxms":3.8}
+{"label":"path phrase","text":"route-input.ts","matchingMessages":72838,"p50ms":7.03,"p95ms":8.46,"maxms":10.83}
+{"label":"very common word","text":"the","matchingMessages":198375,"p50ms":1.16,"p95ms":1.53,"maxms":2.1}
+{"label":"three common words","text":"the and work","matchingMessages":55089,"p50ms":4.64,"p95ms":4.97,"maxms":6.84}
+{"label":"eight words","text":"the hub relay window session thread nats work","matchingMessages":558,"p50ms":35.06,"p95ms":40.97,"maxms":45.42}
+{"label":"no match","text":"zzzznotaword","matchingMessages":0,"p50ms":0.1,"p95ms":0.17,"maxms":0.51}
+{"label":"open only","text":"nats callout","matchingMessages":9498,"p50ms":5.5,"p95ms":6.45,"maxms":7.28}
+{"label":"one participant","text":"relay window","matchingMessages":12437,"p50ms":6.93,"p95ms":9.71,"maxms":9.84}
+{"label":"kind=task","text":"relay window","matchingMessages":12437,"p50ms":8.09,"p95ms":9.26,"maxms":10.28}
+{"label":"kind=event (rare kind)","text":"the","matchingMessages":198375,"p50ms":0.49,"p95ms":1.06,"maxms":2.14}
+integrity-check against the content passed after trigger inserts
+{"insertMsWithIndex":1.588,"insertMsWithout":0.362}
+{"triggerIndexedNewRows":true}

@@ -104,7 +104,7 @@ error.
 | `observability.retentionDays` | `14` | How long the hub keeps events, by the time it received them (minimum 1). |
 | `observability.maxEventsPerMinute` | `300` | Events the hub accepts per agent per minute, duplicates included; the rest are counted as dropped. The same cap applies, separately, to the hub's own failed-call events per caller, and to refused-connect events from all clients together. |
 | `observability.client.maxBufferedEvents` | `500` | Events a plugin keeps in memory while it cannot reach the hub (minimum 50); sent to plugins with `session.hello`. |
-| `limits.rpcBurst` | `60` | Calls that change state (tasks, plans, reviews, leases, sessions, messages) one agent or human may make at once. Reads are free; services acting as themselves are not metered. |
+| `limits.rpcBurst` | `60` | Calls that change state (tasks, plans, reviews, leases, sessions, messages), and searches (`thread.search`), one agent or human may make at once. Other reads are free; services acting as themselves are not metered. |
 | `limits.rpcPerMinute` | `20` | How fast that allowance refills. Past it the hub answers `rate_limited` with `retryAfterSeconds`. |
 | `limits.maxSessionsPerAgent` | `20` | Open (live or away) sessions per agent. A new one beyond it first closes the stalest (away before live, then least recently seen), which releases its threads. A reconnect reuses its session and closes nothing. |
 | `limits.maxThreadDepth` | `3` | How deep chains of agent-created threads may go (loop guard). |

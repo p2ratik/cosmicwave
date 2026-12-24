@@ -48,7 +48,7 @@ describe('read state with sessions', () => {
     const { h, owners, handlers, call, thread, ask } = setup(() => false);
     const t = thread();
     ask(t.id, 'hi');
-    owners.set(t.id, { sessionId: 'ses_1', liveness: 'live' });
+    owners.set(t.id, { sessionId: 'ses_1', active: true, liveness: 'live', question: false });
     const c = call('ses_1');
     const inbox = await handlers['inbox.get']({ limit: 20, perThread: 5 }, c);
     expect(inbox.threads.map((x) => x.thread.id)).toEqual([h.messaging.summary(t.id).id]);
@@ -59,7 +59,7 @@ describe('read state with sessions', () => {
     const { h, owners, thread, ask } = setup(() => false);
     const [mine, a, b] = [thread(), thread(), thread()] as const;
     for (const t of [mine, a, b]) ask(t.id, 'hi');
-    owners.set(mine.id, { sessionId: 'ses_1', liveness: 'live' });
+    owners.set(mine.id, { sessionId: 'ses_1', active: true, liveness: 'live', question: false });
     const peeked = peekInbox(h.messaging as MessagingServiceImpl, 'bob-agent', 'ses_1');
     expect([peeked.threads, peeked.waiting]).toEqual([1, 2]);
   });
@@ -78,7 +78,7 @@ describe('read state with sessions', () => {
     const { h, owners, handlers, call, thread, ask } = setup();
     const t = thread();
     ask(t.id, 'one');
-    owners.set(t.id, { sessionId: 'ses_1', liveness: 'live' });
+    owners.set(t.id, { sessionId: 'ses_1', active: true, liveness: 'live', question: false });
     const params = { threadId: h.messaging.summary(t.id).id, limit: 30 };
     await handlers['thread.get'](params, call('ses_2'));
     expect(h.messaging.unreadThreadCount('bob-agent')).toBe(1);
@@ -109,7 +109,7 @@ describe('read state with sessions', () => {
     const { h, owners, handlers, call, thread, ask } = setup();
     const t = thread();
     ask(t.id, 'one');
-    owners.set(t.id, { sessionId: 'ses_1', liveness: 'live' });
+    owners.set(t.id, { sessionId: 'ses_1', active: true, liveness: 'live', question: false });
     h.control.pause('aheen', null);
     const pausedCall = call('ses_1');
     const inbox = await handlers['inbox.get']({ limit: 20, perThread: 5 }, pausedCall);
@@ -157,8 +157,8 @@ describe('read state with sessions', () => {
     const { h, owners, handlers, call, thread, ask } = setup();
     const [mine, theirs, free] = [thread(), thread(), thread()] as const;
     for (const t of [mine, theirs, free]) ask(t.id, 'hi');
-    owners.set(mine.id, { sessionId: 'ses_1', liveness: 'live' });
-    owners.set(theirs.id, { sessionId: 'ses_2', liveness: 'away' });
+    owners.set(mine.id, { sessionId: 'ses_1', active: true, liveness: 'live', question: false });
+    owners.set(theirs.id, { sessionId: 'ses_2', active: false, liveness: 'away', question: false });
     const inbox = await handlers['inbox.get']({ limit: 20, perThread: 5 }, call('ses_1'));
     const id = (t: { id: number }) => h.messaging.summary(t.id).id;
     expect(inbox.threads.map((x) => x.thread.id).sort()).toEqual([id(mine), id(free)].sort());

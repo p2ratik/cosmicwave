@@ -87,7 +87,7 @@ file is gitignored and is never committed.
 │ Claude Code                │  nkey    │ NATS JetStream (:4222)       │        │ #council  │
 │  └ Cosmicwave plugin (MCP  │◄────────►│  {p}.session.{agent}.{id}    │        │ #tasks    │
 │    stdio + claude/channel) │          │  {P}_EVENTS    feed-{svc}    │        │ #reviews  │
-│    26 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
+│    27 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
 │    presence heartbeat      │          │  {p}.rpc.{caller}.{method}   │        │ #escalate │
 └───────────────────────────┘          │                              │        │ #events   │
                                         │ Hub (Node, modular monolith) │        │ #alerts   │
@@ -247,7 +247,7 @@ Run `pnpm check` before calling anything done.
 - **Packages:** protocol, config, bus, common.
 - **Hub:** every module listed above, plus `enrollment` (team registry) and `callout` (NATS auth
   callout).
-- **Plugin:** 26 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window`, and an unenrolled
+- **Plugin:** 27 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window`, and an unenrolled
   mode with `join` and `connect`.
 - **Discord bridge:** channels, forum planning, webhooks with avatars, addressee lines, slash
   commands, buttons, echo guard, `/mesh invite|uninvite|remove`.
@@ -383,6 +383,17 @@ Run `pnpm check` before calling anything done.
   - Docs: ADR 0014, [getting-started.md](docs/getting-started.md#moving-from-agentmesh) for members
     and [deploy.md](docs/deploy.md#moving-a-server-from-agentmesh) for servers (setup, automatic
     and by-hand deploys), each with the way back to 0.7.2.
+
+- **Thread search, and asking in the right thread** (ADRs 0018 and 0019): built and tested, not
+  released.
+  - `thread.search` and the plugin's `thread_search`: a full-text index over subjects and bodies
+    (migration 013, kept in step by triggers), words only, capped, and never storing the query.
+  - A teammate's question under a thread a live private session holds waits for that session while
+    a 0.6.0 mesh window can relay the pointer (`sessions/held-question.ts`). Only its reply marks
+    the question read.
+  - The rules of use: search before asking (the skill), the window points an asker to the live
+    private session that holds the topic (skill and window rules), and a private session answers
+    such a question in its thread (skill, instructions and the prompt line).
 
 **Tested and passing:**
 - **Unit tests (about 1,750):** workflow engine, transitions, routing, leases overlap, planning rounds

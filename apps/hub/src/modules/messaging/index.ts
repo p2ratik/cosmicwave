@@ -1,6 +1,7 @@
 import type { HubContext } from '../../context';
 import type { HubModule, MessagingService } from '../../contracts';
 import { type MessagingDeps, MessagingServiceImpl } from './messaging.service';
+import { searchHandlers } from './search.handlers';
 import { sendHandlers } from './send.handlers';
 import { threadHandlers } from './thread.handlers';
 
@@ -16,7 +17,11 @@ export function createMessagingModule(ctx: HubContext, deps: MessagingDeps): Mes
   const service = new MessagingServiceImpl(ctx, deps);
   return {
     service,
-    handlers: { ...sendHandlers(service), ...threadHandlers(service) },
+    handlers: {
+      ...sendHandlers(service),
+      ...threadHandlers(service),
+      ...searchHandlers(service),
+    },
     openThreadCount: () => service.openThreadCount(),
   };
 }

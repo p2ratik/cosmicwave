@@ -43,7 +43,9 @@ export function threadHandlers(messaging: MessagingServiceImpl): ThreadHandlers 
   return {
     /**
      * The team is trusted: anyone may read any thread. A call without a session marks it
-     * read; a session does so only for a thread it owns, and not while the mesh is paused.
+     * read; a session does so only for a thread it owns, and not while the mesh is paused. A
+     * private session holding a teammate's question marks it by replying, so a question read and
+     * left still reaches the mesh window once that session goes.
      * A closed asker's thread read by the mesh window is marked as in `inbox.get`.
      */
     'thread.get': (params, call) => {
@@ -62,7 +64,8 @@ export function threadHandlers(messaging: MessagingServiceImpl): ThreadHandlers 
       const owner = messaging.ownerOf(thread.id, call.actor.id);
       const paused = call.session !== null && messaging.deps.control.isPaused();
       if (paused) call.notes.push(PAUSED_NOTE);
-      const mayMarkRead = call.session === null || (owner?.sessionId === call.session && !paused);
+      const mine = owner?.sessionId === call.session && !owner.question;
+      const mayMarkRead = call.session === null || (mine && !paused);
       const messages = readMessages(messaging, call, thread.id, rows, paused);
       if (last && mayMarkRead) messaging.reads.advance(thread.id, call.actor.id, last.seq);
       return { thread: messaging.summary(thread.id), messages };

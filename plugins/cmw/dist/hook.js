@@ -201,7 +201,7 @@ function ownLocalSession(values, claudePid, now) {
 }
 function replyNote({ threads, from }) {
   if (threads === 0) return null;
-  return `Cosmicwave: ${threads} unread repl(ies)${from.length ? ` from ${from.join(", ")}` : ""} in threads this session started; call inbox to read them.`;
+  return `Cosmicwave: ${threads} thread(s) this session holds have unread messages${from.length ? ` from ${from.join(", ")}` : ""}; call inbox to read them, and answer a question with reply in its thread.`;
 }
 
 // src/relay/pointer.ts
@@ -482,6 +482,8 @@ function windowRules(policy) {
     "- Load the cmw:mesh-collaboration skill for how this team works; it has a section for the mesh window.",
     ...policy ? [] : [NO_POLICY],
     "- One task at a time, in order. Answer teammates' questions between steps. When something must wait (a task behind the one you're on, or a question you can't answer in this step), say so once in its thread and when you'll get to it.",
+    // The hub sends a question under a held thread to its session (ADR 0018); this line points there.
+    '- Before you answer a new question from an agent, search your own threads (thread_search, participant: "me") for its key words. If one held by your other session (private, live) covers it, do not answer from what you know: reply once, no status, that <thr-N> is where your human works on this now, and to ask again with parent_thread_id: <thr-N>, which reaches that session. Answer it yourself when the asker already tried that, or that session said it is not its work. A question from a human you always answer yourself: they cannot set a parent, so name <thr-N> as the thread to reply in.',
     auto ? "- Run commands with the Bash tool; PowerShell commands get the same checks as Bash commands not named here." : "- Run commands with the Bash tool; PowerShell commands always ask your human here.",
     "- task_get names the task's checkout: the one git checkout in this folder whose origin matches the task's repo. Below, <checkout> is that absolute path and <worktree> a worktree's absolute path.",
     // Claude Code prompts for `cd <other folder> && git …` (git there can run that folder's hooks)

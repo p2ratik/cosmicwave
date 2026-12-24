@@ -1,0 +1,15 @@
+v26.15.1
+{"w":"dw4bp","hitsWithRank":{"p50":7.55,"p95":8.89},"hitsNoRankNoJoin":{"p50":0.18,"p95":0.57},"cap100":{"p50":0.3,"p95":0.74},"excerpts10":{"p50":0.66,"p95":0.89}}
+{"w":"dw60","hitsWithRank":{"p50":4.67,"p95":5.95},"hitsNoRankNoJoin":{"p50":0.21,"p95":0.66},"cap100":{"p50":0.38,"p95":0.51},"excerpts10":{"p50":1.17,"p95":1.52}}
+{"w":"relay window","hitsWithRank":{"p50":6.26,"p95":7.12},"hitsNoRankNoJoin":{"p50":0.46,"p95":0.68},"cap100":{"p50":2.75,"p95":4.43},"excerpts10":{"p50":1.48,"p95":2.7}}
+{"w":"the and work","hitsWithRank":{"p50":15.8,"p95":18.85},"hitsNoRankNoJoin":{"p50":0.52,"p95":0.7},"cap100":{"p50":14.57,"p95":17.72},"excerpts10":{"p50":2.09,"p95":3.12}}
+{"w":"route-input.ts","hitsWithRank":{"p50":15.06,"p95":17.3},"hitsNoRankNoJoin":{"p50":0.51,"p95":0.63},"cap100":{"p50":11.59,"p95":16.38},"excerpts10":{"p50":1.95,"p95":2.89}}
+after optimize {"indexMB":69.1,"rare":{"p50":12.39,"p95":17.33},"common3":{"p50":17.15,"p95":21.03}}
+{"name":"alt_d_subject_in_every_row","MB":113.9,"buildS":9.473}
+{"name":"alt_body_porter","MB":69.6,"buildS":7.055}
+{"name":"alt_body_plain","MB":70,"buildS":6.424}
+{"name":"alt_body_detail_col","MB":60.3,"buildS":7.13}
+{"name":"alt_body_trigram","MB":345.6,"buildS":32.166}
+{"trigram":{"rare":{"p50":2.48,"p95":2.78},"common3":{"p50":0.64,"p95":0.94}}}
+{"likeScan":{"rare":{"p50":506.55,"p95":582.76},"none":{"p50":265.45,"p95":279.15}}}
+{"messagesAndThreadsMB":152.1}

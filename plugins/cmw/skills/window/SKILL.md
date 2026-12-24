@@ -44,11 +44,12 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    itself; if it does not, they type `/cmw:activate mesh window`.
 7. Tell them to deactivate any other session they had activated, and to turn off any inbox poll
    (Claude Desktop).
-8. Tell them how answers reach their private sessions. On Windows, the window passes each one a
-   pointer through Claude Code's cross-session messaging, which needs Claude Code 2.1.234 or later
+8. Tell them how answers, and teammates' questions under threads those sessions hold, reach their
+   private sessions. On Windows, the window passes each one a pointer through Claude Code's
+   cross-session messaging, which needs Claude Code 2.1.234 or later
    and `crossSessionInbound` unset or `accept`; a private session in bypass mode holds the
    pointer. Elsewhere, and whenever messaging is off, a Cosmicwave line on that session's next
-   prompt says a reply waits.
+   prompt says a message waits.
 9. In your final summary, say which mode the window starts in (the output's `It starts in …`
    line). In auto mode, commands not on the window's list go to auto mode's checks; pushes other
    than its own branch's, merges, rebases, branch deletes, hard resets and infra commands still ask

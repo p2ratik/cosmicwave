@@ -154,6 +154,41 @@ describe.skipIf(!NATS || !existsSync(PLUGIN))('the relay end to end', () => {
     expect(hub.services.messaging.isRead('bob-agent', replyId)).toBe(true);
   }, 60_000);
 
+  it('a question asked under a thread found by search reaches the private session that holds it', async () => {
+    const bob = laptop();
+    const [priv, carol] = await Promise.all([
+      spawnPrivate(bob),
+      spawn('carol-agent', temp('am-e2e-home-')),
+    ]);
+    const win = await spawnWindow(bob);
+    const topic = threadOf(
+      await priv.call('ask', { to: 'alice-agent', text: 'Does the walrus ledger retry?' }),
+    );
+    expect(await win.call('thread_search', { query: 'walrus ledgers', participant: 'me' })).toMatch(
+      /held by your other session s-\w+ \(private, live\)/,
+    );
+    const found = await carol.call('thread_search', { query: 'walrus ledgers' });
+    expect(found).toContain('│ Does the [walrus] [ledger] retry?');
+    expect(found).not.toContain('held by');
+
+    const args = { to: 'bob-agent', parent_thread_id: threadOf(found), text: 'How many times?' };
+    const asked = await carol.call('ask', args);
+    const [child, question] = [threadOf(asked), messageOf(asked)];
+    expect(threadOf(found)).toBe(topic);
+    if (process.platform === 'win32') {
+      const pointer = await win.waitFor((e) => e.meta.thread_id === child);
+      expect([pointer.meta.kind, pointer.meta.forward_to]).toEqual(['relay', `uds:${PRIVATE}`]);
+    } else {
+      await quiet();
+      expect(win.events.filter((e) => e.meta.thread_id === child)).toEqual([]);
+    }
+    const isRead = () => hub.services.messaging.isRead('bob-agent', question);
+    expect(await priv.call('thread', { thread_id: child })).toContain('How many times?');
+    expect(isRead()).toBe(false);
+    await priv.call('reply', { thread_id: child, text: 'Three times.', status: 'answer' });
+    expect(isRead()).toBe(true);
+  }, 60_000);
+
   it('a closed private asker produces the notice and an orphan_decisions row', async () => {
     const bob = laptop();
     const [alice, priv] = await Promise.all([spawnAlice(), spawnPrivate(bob)]);

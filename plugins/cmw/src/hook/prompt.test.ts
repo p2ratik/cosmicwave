@@ -23,7 +23,7 @@ const POINTER = pointerText({
   messageId: 'msg-01JC9Z8Q4W6Y7X5V3T2R1P0N9M',
 }) as string;
 const NOTE =
-  'Cosmicwave: 2 unread repl(ies) from alice-agent in threads this session started; call inbox to read them.';
+  'Cosmicwave: 2 thread(s) this session holds have unread messages from alice-agent; call inbox to read them, and answer a question with reply in its thread.';
 
 const turn = (from: string, body: string, name = 'mesh-bob-agent') =>
   `<cross-session-message from="${from}" from-name="${name}">\n${body}\n</cross-session-message>`;

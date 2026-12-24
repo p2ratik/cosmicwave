@@ -29,7 +29,14 @@ export interface SessionRecord {
 /** The session that owns an agent's side of a thread (owners are never closed). */
 export interface ThreadOwner {
   sessionId: string;
+  /** False for a private session. */
+  active: boolean;
   liveness: 'live' | 'away';
+  /**
+   * An inactive session holds it only through its parent, as a teammate's question (decision 2):
+   * its read leaves the question unread; its reply claims the thread and marks it read.
+   */
+  question: boolean;
 }
 
 /** What `session.hello` hands `open`. */

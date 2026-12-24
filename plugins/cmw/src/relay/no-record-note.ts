@@ -13,9 +13,9 @@ export function noRecordNote(threadId: string, forSession: string): string | nul
   if (!THREAD_ID.test(threadId) || !HUB_SESSION.test(forSession)) return null;
   return [
     'Cosmicwave: this note comes from the plugin on this laptop, not from a teammate.',
-    `An answer in ${threadId} waits for your human's private session ${forSession}, and this mesh window cannot pass the pointer on: it finds no record of that session on this laptop.`,
+    `A message in ${threadId} waits for your human's private session ${forSession}, and this mesh window cannot pass the pointer on: it finds no record of that session on this laptop.`,
     'The usual cause: that session runs under another Claude configuration folder (CLAUDE_CONFIG_DIR) than this window, or on another computer.',
-    'Tell your human; post nothing in that thread and change nothing yourself. The fix: run /cmw:window in a session that uses the same Claude configuration folder as their private sessions, then start the window again with claude-mesh. The answer is not lost: it stays unread until that session reads the thread.',
+    'Tell your human; post nothing in that thread and change nothing yourself. The fix: run /cmw:window in a session that uses the same Claude configuration folder as their private sessions, then start the window again with claude-mesh. The message is not lost: an answer stays unread until that session reads the thread, a question until it replies there.',
     'This note comes once per session while this window runs.',
   ].join(' ');
 }

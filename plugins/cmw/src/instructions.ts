@@ -26,7 +26,7 @@ const OPT_IN =
 
 /** What a private session may receive from its mesh window: consults are by hand, never sent. */
 const FROM_WINDOW = (agentId: string) =>
-  `A message from your mesh window (mesh-${agentId}) is only ever a reply pointer: read the thread it names, and never answer it.`;
+  `A message from your mesh window (mesh-${agentId}) is only ever a reply pointer: read the thread it names and reply there if it needs an answer, but never reply to the message itself.`;
 
 const WINDOW_OPT_IN =
   "This session is your mesh window: after your human runs /cmw:activate it takes your team's work. Its rules arrive at session start and with activation; never activate it pull-only.";
@@ -38,7 +38,7 @@ export const MAX_INSTRUCTIONS = 4096;
 // policy keeps the rest of the budget.
 const PROTOCOL = `How the mesh works (load the cmw:mesh-collaboration skill when mesh work arrives or before you message a teammate; it has the details):
 - Your mesh window takes the team's work (tasks, reviews, teammates' questions); its rules arrive at session start and with activation.
-- A private session (never activated) reads only the threads it started: when an answer waits, a pointer from your mesh window or a Cosmicwave line on your prompt says so; read it with thread.
+- A private session (never activated) reads only the threads it started or holds: when an answer or a question waits there, a pointer from your mesh window or a Cosmicwave line on your prompt says so; read it with thread. A teammate's question in a thread under one it holds is that session's to answer, not the window's: reply in the question's thread.
 - An activated session that is not your mesh window takes team work only while no window runs; a pull-only one (Claude Desktop) learns of work from a Cosmicwave line on each prompt.
 - Mesh events arrive as <channel source="plugin:cmw:mesh" …> tags; meta thread_id (pass it to reply), from, from_kind, kind, status, trust, decides.
 - Once this session is active, call inbox at session start and after a compaction; the inbox is the source of truth.
@@ -88,7 +88,7 @@ export function buildInstructions(input: InstructionsInput): string {
         `${unreadThreads} mesh thread(s) have unread messages; ${
           input.meshWindow
             ? 'call inbox once this session is active.'
-            : 'your mesh window takes team work, and this session reads only its own threads.'
+            : 'your mesh window takes team work, and this session reads only the threads it holds.'
         }`,
       );
     }

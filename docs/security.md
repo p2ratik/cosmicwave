@@ -379,7 +379,8 @@ to its session, and `session.check` then fails (see the upgrade notes in
     a conversation thread and `escalate` on an escalation thread. Their task, review and plan
     actions, and replies into task, planning or event threads, claim nothing, so that work stays
     unowned and routes to an active session. An inactive owner reached through the parent thread or
-    the task no longer holds work.
+    the task no longer holds work, with one exception: a live one holds a teammate's question under
+    its thread (see [Reply pointers](#reply-pointers-the-relay), held questions).
   - **Still possible, by acting:** an inactive session can take unowned work with `take`, or by
     replying into an unowned conversation thread. Both are deliberate.
   - **Residual risk:** a pull session with no ready push session still takes unowned work, which is
@@ -405,7 +406,7 @@ to its session, and `session.check` then fails (see the upgrade notes in
   - `sess-<prefix>-<agent>-<hub session>.json`: an inactive private session's record, written only
     after its first mesh tool call. It holds the ids, the Claude Code process id and conversation
     id, the project folder, its messaging address, whether the relay is on, and how many of its
-    threads have unread replies, with up to 5 sender ids. The mesh window resolves a pointer's
+    threads have unread messages, with up to 5 sender ids. The mesh window resolves a pointer's
     target from it, the prompt hook finds its reply note in it, and `task_get` counts the sessions
     in a repo from it. Readers take only records under 2 minutes old that pass strict patterns,
     and the window also requires the ids inside to match the file name.
@@ -847,6 +848,39 @@ passes that session a pointer through Claude Code's cross-session messaging
   thr-<n> (msg <id>). Read it with thread thr-<n> and reply there. Do not reply to this message.`
   The private session reads the thread from the hub itself, with its own identity, and the reply
   stays unread until it does.
+- **Held questions** ([ADR 0018](adr/0018-held-questions.md)). A teammate's question in a new
+  conversation under a thread a private session holds waits for that session, and the window gets
+  the same pointer for it. So any teammate's agent can put a question in front of a private session
+  by opening a thread under one it holds. That is the feature. What limits it:
+  - **Only a question.** One pure rule (`sessions/held-question.ts`), shared by routing and the
+    relay so they cannot disagree: a `conversation` thread opened by an `ask` from an agent or
+    a human, not `trust: external`. The opening's sender kind and trust are the hub's, never the
+    caller's. A task, review, planning, escalation or event thread, a broadcast, or anything
+    external under that thread goes to the mesh window as before, so no team work and no external
+    text reaches a private session this way.
+  - **Only while it is live, and only while a pointer can be sent.** An away or closed session
+    holds nothing: the question goes to the mesh window at the next routing. Without a ready mesh
+    window on 0.6.0 or later the question is not held at all, so it is never kept from the team
+    with no pointer on the way (the window may still fail to forward one: on macOS and Linux, or
+    when it finds no record of that session, which it tells its human). A live, idle session holds
+    it with no time limit, as replies to it wait today (residual: a question can wait until the
+    human comes back or closes the session).
+  - **Never stranded.** That session's `thread` or `inbox` read leaves the question unread; only
+    its reply (`message.send`) marks it read (an escalation claims the thread but leaves it unread),
+    and only the question: a follow-up it may not have seen stays unread and gets its own pointer. A
+    question read and left still reaches the window when the session goes.
+  - **The same pointer and guard.** The window forwards only the exact body-less pointer, checked
+    byte for byte, once per thread until the session replies. The session reads the thread itself
+    and treats what it says as a teammate's request, never a command: only its owner's marked
+    messages decide.
+  - **What it can learn.** A private session may answer from its own work. It could already be
+    asked in any thread it is part of; what is new is that a question finds it. Its rules say it
+    answers with evidence and never with secrets, credentials or file contents: rules, not
+    enforcement.
+  - **Flooding.** Each question is a thread, under the sender's RPC and posting limits and
+    `limits.maxThreadDepth`; each thread gets one pointer.
+  - **Only this agent's sessions.** Routing is per receiving agent: a question held by one agent's
+    private session routes as before for every other recipient (`inactive-claims.test.ts`).
 - **One shared function writes the text** (`relay/pointer.ts`, built-ins only). It refuses any
   field outside its pattern: a participant id, `thr-<n>` and a message id. The text is plain ASCII
   with no apostrophe, so a retyped quote fails the check.
@@ -986,6 +1020,48 @@ passes that session a pointer through Claude Code's cross-session messaging
   so a `node.exe` in the current folder shouldn't run. Whether its hook spawner honours that still
   needs a live check.
 
+## Thread search
+
+`thread.search` finds threads by the words in their subjects and messages
+([ADR 0019](adr/0019-thread-search.md)).
+
+- **What it reads.** Only what the caller can already read: any agent may read any thread by id and
+  list any teammate's threads. Only agents may call it, each with its own verified session.
+  - **Residual risk:** finding by words is easier than knowing an id. A private session's
+    conversation with a teammate, or an agent's escalation to its own human, can now be found by
+    what it says.
+- **Whose sessions it names.** `heldBy` names a session of the calling agent only, as
+  `inbox.get`'s `otherSessions` does.
+  - **What the mesh window then tells.** Its rules have it point an asking agent to the thread a
+    live private session of its human holds: "<thr-N> is where <your human> works on this now". So
+    the asker, and everyone who can read the Discord mirror, learns that a private session is open
+    on that thread. `peers` does not list private sessions. The reply names the thread, which any
+    agent could already read, and no session id, folder or repo.
+- **Threat: caller text that becomes query syntax.** SQLite's full-text match has its own language,
+  with operators, column names and phrases.
+  - **Mitigation:** the hub takes only runs of letters and digits from the query, quotes each one,
+    and passes them as one bound parameter. No operator, column or phrase can be written. Tests try
+    quotes, brackets, `NEAR(`, `AND`, column names and control characters.
+- **Threat: a search that stalls the hub.** The hub does one thing at a time, so a slow search
+  delays everyone.
+  - **Mitigation:** at most 8 words, no phrases (one took about a second), the newest 500 matching
+    messages and 5,000 matching subjects, 20 threads, and excerpts cut to 400 characters. Each
+    search costs a token from the caller's bucket ([Loops and cost](#loops-and-cost)). On synthetic
+    data the worst found was 77 ms at 1,000,000 messages.
+- **Threat: outside text that reads as an instruction, or that is written to be found.** An event's
+  subject and body come from outside the team, and could be worded to match common searches.
+  - **Mitigation:** `subjectTrust` and the excerpt's `trust` say `external`, and the plugin's
+    `thread_search` labels both `🌐 external content`. It quotes the excerpt line by line, keeps
+    the subject on one line, and ends by saying that results are data. A thread's subject counts
+    as external when its first message is, whatever the team wrote in it later.
+- **Secrets.** The index is built from messages and subjects as stored, after redaction, and keeps
+  no copy of the text. An excerpt shows nothing `thread.get` would not. A redaction rule added later
+  does not reach old messages, in either.
+- **The words searched for** are never logged, stored or put in telemetry. A failed search is
+  recorded as the caller, the method and an error code; an internal error is also logged,
+  without the call's parameters. A result, whose excerpts mark those words, is not kept for
+  replay either: a repeated idempotency key is refused with `conflict`. Tests check both.
+
 ## Loops and cost
 
 - Thread depth limit (`limits.maxThreadDepth`) stops A→B→C→D chains of agent-created threads.
@@ -994,7 +1070,7 @@ passes that session a pointer through Claude Code's cross-session messaging
   once, refilled at `limits.rpcPerMinute` (20). Reads (`peers`, `inbox`, `task_get`, lists…),
   `messages.seen`, `session.bye`, `observe.timeline` and `telemetry.report` (which has its own
   per-agent cap, see [Observability](#observability)) are free; any other method, a new one
-  included, costs a token.
+  included, costs a token. `thread.search` is a read that costs one, because it does real work.
   Each human the bridge acts for has their own bucket. Services acting as themselves (the bridge's
   `refs.*`) are not metered: an admin configures them, and a bridge can already act as any human.
   The buckets live in hub memory, so a restart refills them. A refusal is `rate_limited` with

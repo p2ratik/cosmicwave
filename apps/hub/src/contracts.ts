@@ -193,6 +193,8 @@ export interface MessagingService {
   participants(threadId: number): string[];
   closeThread(threadId: number, by: string): ThreadSummary;
   thread(threadId: number): ThreadRecord;
+  /** The thread's first message, null while it has none. */
+  opening(threadId: number): MeshMessage | null;
   summary(threadId: number): ThreadSummary;
   linkThread(threadId: number, link: { taskId?: number; planId?: number }): void;
   /** Threads with unread messages for this participant. */
