@@ -25588,7 +25588,7 @@ function expandHome(path2, home = homedir3()) {
 }
 
 // ../../packages/common/src/version.ts
-var VERSION = "0.8.0";
+var VERSION = "0.9.0";
 var RELAY_MIN_VERSION = "0.6.0";
 var DOTTED = /^\d+(\.\d+)*$/;
 function isAtLeast(version2, min) {

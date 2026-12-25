@@ -25789,7 +25789,7 @@ var sleep = (ms, signal) => new Promise((resolve3, reject) => {
 });
 
 // ../../packages/common/src/version.ts
-var VERSION = "0.8.0";
+var VERSION = "0.9.0";
 var DOTTED = /^\d+(\.\d+)*$/;
 function isAtLeast(version2, min) {
   if (!DOTTED.test(version2) || !DOTTED.test(min)) return false;

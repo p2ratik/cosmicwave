@@ -1,6 +1,6 @@
 {
   "name": "@cosmicwave/integration-tests",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "description": "End-to-end tests: real NATS, the hub, and the bundled plugin over MCP.",

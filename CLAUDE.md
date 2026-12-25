@@ -241,9 +241,9 @@ node <plugin dir>/dist/cli.js setup status --dir <workspace>   # the CLI the plu
 
 Run `pnpm check` before calling anything done.
 
-## Status (as of 2026-11-19)
+## Status (as of 2026-12-25)
 
-**Built (v1; released up to 0.7.2, with the 0.8.0 rename built and not yet released):**
+**Built (v1; released up to 0.9.0):**
 - **Packages:** protocol, config, bus, common.
 - **Hub:** every module listed above, plus `enrollment` (team registry) and `callout` (NATS auth
   callout).
@@ -356,7 +356,7 @@ Run `pnpm check` before calling anything done.
     worktree included) or runs in or names a teammate's worktree (any `cd` target or mesh path).
   - The window's rules follow `policy.mode`; every mode, and the `mesh-collaboration` skill, get the
     hard rule on secrets; a window set up before auto mode says at session start that it is manual.
-- **Renamed to Cosmicwave (0.8.0)** (ADR 0014): built and tested; the release gates below are next.
+- **Renamed to Cosmicwave (0.8.0)** (ADR 0014): released 2026-11-27.
   - Names only: the plugin `cmw` (`cmw@cosmicwave`), the CLI `cmw`, `@cosmicwave/*`, `COSMICWAVE_*`,
     the `cosmicwave-*` images and server scripts, `/opt/cosmicwave`, `~/.cosmicwave`. No subject,
     RPC, schema, migration, tool name or invite format changed; the reason code
@@ -384,8 +384,7 @@ Run `pnpm check` before calling anything done.
     and [deploy.md](docs/deploy.md#moving-a-server-from-agentmesh) for servers (setup, automatic
     and by-hand deploys), each with the way back to 0.7.2.
 
-- **Thread search, and asking in the right thread** (ADRs 0018 and 0019): built and tested, not
-  released.
+- **Thread search, and asking in the right thread (0.9.0)** (ADRs 0018 and 0019): built and tested.
   - `thread.search` and the plugin's `thread_search`: a full-text index over subjects and bodies
     (migration 013, kept in step by triggers), words only, capped, and never storing the query.
   - A teammate's question under a thread a live private session holds waits for that session while

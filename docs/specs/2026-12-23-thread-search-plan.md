@@ -1,6 +1,6 @@
 # Thread search, and asking in the right thread: implementation plan
 
-> **Status: built, tasks 1 to 7; not released.** Pratik approved decision 2 of the design (the
+> **Status: built, tasks 1 to 7; released in 0.9.0.** Pratik approved decision 2 of the design (the
 > routing change) on 2026-12-24. Decision 1 is open; what is built follows the design's
 > recommendation for it.
 
