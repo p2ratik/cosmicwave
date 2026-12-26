@@ -4,7 +4,7 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 import { homedir as homedir3 } from "node:os";
 
 // ../../packages/common/src/version.ts
-var VERSION = "0.8.0";
+var VERSION = "0.9.0";
 
 // ../../packages/common/src/window.ts
 import { readFileSync as readFileSync2 } from "node:fs";

@@ -298,6 +298,15 @@ its next prompt.
 **To 0.8.0 (the rename).** A workspace made as AgentMesh is converted first; see
 [Moving a server from AgentMesh](#moving-a-server-from-agentmesh).
 
+**To 0.9.0 (thread search).** The hub adds migration 013, a full-text index over thread subjects and
+message bodies, and builds it from the existing rows on its first start. It also routes a
+teammate's question under a thread a live private session holds to that session
+([ADR 0018](adr/0018-held-questions.md)), while the agent's mesh window (0.6.0 or later) can relay
+the pointer. It still accepts plugins from 0.3.0 on. Upgrade the hub first: a 0.9.0 plugin works
+with an older hub, but its `thread_search` answers that the hub has no thread search. Each member
+then updates the plugin and restarts their mesh window and open sessions; an older plugin keeps
+working, without the search.
+
 ## Checking and changing a setup deploy
 
 - **`cmw doctor --dir <workspace>`** prints a ✓ or ✗ line per check, with what to do for

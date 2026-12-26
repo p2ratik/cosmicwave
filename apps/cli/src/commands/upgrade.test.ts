@@ -14,11 +14,11 @@ const { finish } = remoteCommands('/opt/cosmicwave');
 describe('upgrade', () => {
   it('upgrade moves the pin and deploys', async () => {
     const t = await workspace(serverAnswers(), ['discord', 'host']);
-    expect(await t.run('upgrade', '--dir', t.p.root, '--to', '0.9.0')).toBe(0);
-    expect(readEnvFile(t.p.envFile).get('COSMICWAVE_VERSION')).toBe('0.9.0');
+    expect(await t.run('upgrade', '--dir', t.p.root, '--to', '99.0.0')).toBe(0);
+    expect(readEnvFile(t.p.envFile).get('COSMICWAVE_VERSION')).toBe('99.0.0');
     expect(t.out).toEqual([
-      `Hub version ${VERSION} → 0.9.0`,
-      'Deployed ghcr.io/p2ratik/cosmicwave-hub:0.9.0 to mesh.acme.dev.',
+      `Hub version ${VERSION} → 99.0.0`,
+      'Deployed ghcr.io/p2ratik/cosmicwave-hub:99.0.0 to mesh.acme.dev.',
     ]);
     expect(t.calls.map((c) => c.cmd)).toEqual(['ssh', 'scp', 'scp', 'scp', 'scp', 'ssh']);
     expect(readState(t.p).done.deploy).toBeDefined();

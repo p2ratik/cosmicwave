@@ -1,6 +1,6 @@
 {
   "name": "@cosmicwave/discord-bridge",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "description": "Mirrors the Cosmicwave activity feed into Discord and relays humans' commands and replies.",
