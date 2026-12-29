@@ -215,7 +215,7 @@ function linkedWorktree(root, o, read2 = readLine) {
   if (!backReal || !dotGitReal || keys(backReal, o).join("/") !== keys(dotGitReal, o).join("/")) {
     return null;
   }
-  return { gitDir };
+  return { gitDir, back: backReal };
 }
 function registered(resolved, o) {
   const p = lib(o);

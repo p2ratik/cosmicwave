@@ -149,12 +149,13 @@ const readLine = (file: string) =>
   attempt(() => readFileSync(file, 'utf8'))?.replace(/[\r\n]+$/, '');
 
 /** The git folder of the worktree at `root`: `root/.git` is a file naming it, and its own record
- * names that file back. Null for anything else. `read` gives a file's line, or undefined. */
+ * names that file back (`back`, resolved), compared as `key` does. Null for anything else. `read`
+ * gives a file's line, or undefined. */
 export function linkedWorktree(
   root: string,
   o: PathOptions,
   read: (file: string) => string | undefined = readLine,
-): { gitDir: string } | null {
+): { gitDir: string; back: string } | null {
   const p = lib(o);
   const dotGit = p.join(root, '.git');
   if (!attempt(() => lstatSync(dotGit))?.isFile()) return null;
@@ -167,7 +168,7 @@ export function linkedWorktree(
   if (!backReal || !dotGitReal || keys(backReal, o).join('/') !== keys(dotGitReal, o).join('/')) {
     return null;
   }
-  return { gitDir };
+  return { gitDir, back: backReal };
 }
 
 /** Steps 3 to 7: the registered mesh worktree holding `resolved`, and the key segments below it. */

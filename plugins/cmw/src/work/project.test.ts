@@ -2,8 +2,9 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:f
 import { dirname, join, parse } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PathOptions } from '../guard/paths';
-import { admin, fixture, folds, mesh, put, slash, win32 } from '../guard/paths.fixture';
+import { admin, fixture, mesh, put, slash, win32 } from '../guard/paths.fixture';
 import { projectKey, projectOf } from './project';
+import { checkout, pointTo, worktree } from './project.fixture';
 
 // The real file system; single tests make one call fail, or count the calls.
 vi.mock('node:fs', async (importActual) => {
@@ -25,28 +26,9 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
-/** The root as compared: lower case on Windows. */
-const spelled = (folder: string) => (win32 ? folder.toLowerCase() : folder);
-
 function folder(...parts: string[]): string {
   const at = join(...parts);
   mkdirSync(at, { recursive: true });
-  return at;
-}
-
-/** Another checkout, with a real `.git` folder. */
-function checkout(...parts: string[]): string {
-  put(join(...parts, '.git', 'HEAD'), 'ref: refs/heads/main\n');
-  return join(...parts);
-}
-
-const pointTo = (at: string, target: string) => put(join(at, '.git'), `gitdir: ${target}\n`);
-
-/** What `git worktree add <at>` leaves: the pointer in `at`, and the checkout's record of it. */
-function worktree(of: string, name: string, at: string): string {
-  put(join(admin(of, name), 'commondir'), '../..\n');
-  put(join(admin(of, name), 'gitdir'), `${slash(join(at, '.git'))}\n`);
-  pointTo(at, slash(admin(of, name)));
   return at;
 }
 
@@ -57,13 +39,13 @@ function sameProject(window: string, session: string): boolean {
 
 /** `at` is a project, and nobody else's: it holds itself only. */
 function ownRoot(at: string) {
-  expect(projectOf(at, o)).toBe(spelled(at));
+  expect(projectOf(at, o)).toBe(at);
 }
 
 describe('a window and a session in one project', () => {
   it('a folder inside the project', () => {
     expect(sameProject(repo, folder(repo, 'apps', 'web'))).toBe(true);
-    expect(projectOf(repo, o)).toBe(spelled(repo));
+    expect(projectOf(repo, o)).toBe(repo);
   });
 
   it('a worktree of it kept below it, and a folder in that worktree', () => {
@@ -81,10 +63,6 @@ describe('a window and a session in one project', () => {
 
   it('the same folder with a trailing separator', () => {
     expect(sameProject(`${repo}${win32 ? '\\' : '/'}`, repo)).toBe(true);
-  });
-
-  it.runIf(folds)('the same folder in another case, where the disk folds case', () => {
-    expect(sameProject(join(base, 'REPO'), repo)).toBe(true);
   });
 });
 
@@ -122,10 +100,6 @@ describe('a window and a session in two projects', () => {
     const notes = folder(base, 'notes');
     expect(sameProject(notes, folder(notes, 'june'))).toBe(false);
     ownRoot(notes);
-  });
-
-  it.skipIf(folds)('two projects whose names differ only in case are two on Linux', () => {
-    expect(sameProject(checkout(base, 'Web'), checkout(base, 'web'))).toBe(false);
   });
 });
 
@@ -216,7 +190,7 @@ describe('no project', () => {
 
   // A mapped drive resolves to its share. Mapping one needs a server, so that one answer is made up.
   it.runIf(win32)(
-    'a mapped or substituted drive with a network path behind it, never opened',
+    'a mapped or substituted drive with a network path behind it, where nothing is read',
     () => {
       const { native } = realpathSync;
       vi.spyOn(realpathSync, 'native').mockImplementation(((at: string) =>

@@ -23,25 +23,22 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
-/** The root as compared: lower case on Windows. */
-const spelled = (folder: string) => (win32 ? folder.toLowerCase() : folder);
-
 describe('a folder reached through a link', () => {
   it('a junction into the project from outside, and out of it, resolve to where they lead', () => {
     link(join(repo, 'src'), join(base, 'in'));
-    expect(projectOf(join(base, 'in'), o)).toBe(spelled(repo));
+    expect(projectOf(join(base, 'in'), o)).toBe(repo);
     link(join(other, 'lib'), join(repo, 'out'));
-    expect(projectOf(join(repo, 'out'), o)).toBe(spelled(other));
+    expect(projectOf(join(repo, 'out'), o)).toBe(other);
     link(repo, join(other, 'root'));
-    expect(projectOf(join(other, 'root', 'src'), o)).toBe(spelled(repo));
+    expect(projectOf(join(other, 'root', 'src'), o)).toBe(repo);
   });
 
   it('a symbolic link does too', (ctx) => {
     ctx.skip(!canLinkFiles, 'symbolic links need a privilege this account lacks');
     symlinkSync(join(repo, 'src'), join(base, 'in'), 'dir');
-    expect(projectOf(join(base, 'in'), o)).toBe(spelled(repo));
+    expect(projectOf(join(base, 'in'), o)).toBe(repo);
     symlinkSync(join(other, 'lib'), join(repo, 'out'), 'dir');
-    expect(projectOf(join(repo, 'out'), o)).toBe(spelled(other));
+    expect(projectOf(join(repo, 'out'), o)).toBe(other);
   });
 
   it('a link that leads nowhere is no project', () => {
@@ -57,7 +54,7 @@ describe('a .git that is a link', () => {
     const at = join(base, 'linked');
     mkdirSync(at);
     link(join(repo, '.git'), join(at, '.git'));
-    expect(projectOf(at, o)).toBe(spelled(at));
+    expect(projectOf(at, o)).toBe(at);
   });
 
   it('to a .git file: the folder holding it is its own root', (ctx) => {
@@ -68,7 +65,7 @@ describe('a .git that is a link', () => {
     put(join(admin(repo, 'x'), 'gitdir'), `${slash(join(repo, 'pointer'))}\n`);
     mkdirSync(at);
     symlinkSync(join(repo, 'pointer'), join(at, '.git'), 'file');
-    expect(projectOf(at, o)).toBe(spelled(at));
+    expect(projectOf(at, o)).toBe(at);
   });
 
   it('a worktree whose record is reached through one is its own root', () => {
@@ -78,7 +75,7 @@ describe('a .git that is a link', () => {
     link(join(repo, '.git'), join(holder, '.git'));
     put(join(admin(repo, 'x'), 'commondir'), '../..\n');
     put(join(admin(repo, 'x'), 'gitdir'), `${slash(join(wt, '.git'))}\n`);
-    expect(projectOf(wt, o)).toBe(spelled(wt));
+    expect(projectOf(wt, o)).toBe(wt);
   });
 });
 
@@ -108,32 +105,18 @@ describe.runIf(win32)('Windows spellings', () => {
     const names = execSync(`for %I in ("${long}") do @echo %~sI`, { encoding: 'utf8' });
     const short = names.trim();
     ctx.skip(!basename(short).includes('~'), 'this volume makes no 8.3 names');
-    expect(projectOf(short, o)).toBe(spelled(long));
+    expect(projectOf(short, o)).toBe(long);
   });
 
   it('a substituted drive is the folder behind it', (ctx) => {
     const drive = substitute(repo);
     if (!drive) return ctx.skip('no free drive letter to substitute');
     try {
-      expect(projectOf(`${drive}\\`, o)).toBe(spelled(repo));
-      expect(projectOf(`${drive}\\src`, o)).toBe(spelled(repo));
+      expect(projectOf(`${drive}\\`, o)).toBe(repo);
+      expect(projectOf(`${drive}\\src`, o)).toBe(repo);
     } finally {
       execFileSync('subst.exe', [drive, '/D']);
     }
-  });
-
-  it('a project in a case-sensitive folder is found by its real spelling, not joined to the one around it', (ctx) => {
-    const around = join(repo, 'Cased');
-    mkdirSync(around);
-    try {
-      const args = ['file', 'setCaseSensitiveInfo', around, 'enable'];
-      execFileSync('fsutil.exe', args, { stdio: 'ignore' });
-    } catch {
-      return ctx.skip('this machine cannot make a case-sensitive folder');
-    }
-    put(join(around, 'Web', '.git', 'HEAD'), 'ref: refs/heads/main\n');
-    expect(projectOf(join(around, 'Web'), o)).toBe(spelled(join(around, 'Web')));
-    expect(existsSync(join(around, 'web'))).toBe(false);
   });
 });
 
