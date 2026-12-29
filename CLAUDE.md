@@ -218,8 +218,9 @@ tests/integration   e2e against a real nats-server + hub + bundled plugin over M
     `src/hook.ts`, `src/guard.ts`, `src/guard/**`, `src/hook/**`,
     `src/relay/{pointer,address,local-session,forward-record}.ts`, `src/resume/claude-session.ts`,
     `src/agent-id.ts`, `src/window/{rules,heartbeat,session-start,guard-stamp,start-state}.ts`,
-    `src/pull/state.ts`, `src/telemetry/events-file.ts`, `src/work/{project,worktree-dir}.ts` (all
-    under `plugins/cmw`), `packages/common/src/{window,version,mesh-home,folders}.ts` and
+    `src/pull/state.ts`, `src/telemetry/events-file.ts`,
+    `src/work/{project,worktree-dir,records,store}.ts` (all under `plugins/cmw`),
+    `packages/common/src/{window,version,mesh-home,folders,replace-file,redact}.ts` and
     `packages/protocol/src/observe-codes.ts`.
   - Cross-session messaging (the relay) needs Claude Code 2.1.234+ on native Windows. That is
     older than the plugin's own 2.1.295 minimum, so every supported install has it.

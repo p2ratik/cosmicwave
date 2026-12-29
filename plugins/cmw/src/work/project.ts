@@ -20,9 +20,9 @@ function realFolder(folder: string, o: PathOptions): string | null {
 }
 
 /** The line of a small regular file, or undefined: a huge file or a pipe would hold up a prompt. */
-function smallLine(file: string): string | undefined {
+export function smallLine(file: string, max = MAX_GIT_FILE): string | undefined {
   const stat = lstatSync(file);
-  if (!stat.isFile() || stat.size > MAX_GIT_FILE) return undefined;
+  if (!stat.isFile() || stat.size > max) return undefined;
   return readFileSync(file, 'utf8').replace(/[\r\n]+$/, '');
 }
 
