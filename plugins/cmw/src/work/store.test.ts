@@ -59,8 +59,8 @@ describe('workPlace', () => {
 describe('the two files of a conversation', () => {
   it('are read as they were written, under their own names, with nothing beside them', () => {
     writeFacts(place, facts({ prompts: 1 }));
-    writeFacts(place, facts());
-    writeNote(place, note());
+    expect(writeFacts(place, facts())).toBe(true);
+    expect(writeNote(place, note())).toBe(true);
     expect(fs.readdirSync(place.dir).sort()).toEqual([FACTS_FILE, NOTE_FILE]);
     expect(readBoth()).toEqual([facts(), note()]);
     expect(readFacts(place, PROJECT)).toEqual([facts()]);
@@ -96,8 +96,8 @@ describe('the two files of a conversation', () => {
     ['conversation', '../../../../elsewhere'],
   ] as const)('a bad %s writes nothing and reads as nothing', (part, bad) => {
     const from = part === 'agent' ? { ...place, agentId: bad } : place;
-    writeFacts(from, facts({ [part]: bad }));
-    writeNote(from, note({ [part]: bad }));
+    expect(writeFacts(from, facts({ [part]: bad }))).toBe(false);
+    expect(writeNote(from, note({ [part]: bad }))).toBe(false);
     expect(fs.readdirSync(base)).toEqual([]);
     vi.mocked(fs.lstatSync).mockClear();
     const { project, conversation } = facts({ [part]: bad });
@@ -108,8 +108,8 @@ describe('the two files of a conversation', () => {
   });
 
   it("another agent's facts and note are not written in this one's place", () => {
-    writeFacts(place, facts({ agent: 'eve-agent' }));
-    writeNote(place, note({ agent: 'eve-agent' }));
+    expect(writeFacts(place, facts({ agent: 'eve-agent' }))).toBe(false);
+    expect(writeNote(place, note({ agent: 'eve-agent' }))).toBe(false);
     expect(fs.readdirSync(base)).toEqual([]);
   });
 });
@@ -208,6 +208,13 @@ describe('a file someone else could have written', () => {
     expect(readBoth()).toEqual([null, null]);
     expect(readFacts(place, PROJECT)).toEqual([]);
     expect(fs.readFileSync).not.toHaveBeenCalled();
+  });
+
+  it('does not hold up a prompt when it is full of line breaks', () => {
+    put(at(FACTS_FILE), `${'\n'.repeat(65_000)}x`);
+    const start = performance.now();
+    expect(readFactsOf(place, PROJECT, CONVERSATION)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 
   it('is not read through a link', (ctx) => {

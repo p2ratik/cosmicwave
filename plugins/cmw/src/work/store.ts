@@ -51,11 +51,13 @@ function read<T extends Facts | Note>(
   }
 }
 
-/** Writes nothing for a record that reading would ignore. Throws when the disk refuses. */
-function write(kind: Kind, place: Place, record: Facts | Note | null): void {
-  if (record?.agent !== place.agentId) return;
+/** Whether it wrote: not for a record that reading would ignore. Throws when the disk refuses. */
+function write(kind: Kind, place: Place, record: Facts | Note | null): boolean {
+  if (record?.agent !== place.agentId) return false;
   const file = fileOf(kind, place, record.project, record.conversation);
-  if (file && makeStateDir(place.dir)) replaceFile(file, JSON.stringify(record));
+  if (!file || !makeStateDir(place.dir)) return false;
+  replaceFile(file, JSON.stringify(record));
+  return true;
 }
 
 export const readFactsOf = (place: Place, project: string, conversation: string): Facts | null =>
@@ -64,10 +66,11 @@ export const readFactsOf = (place: Place, project: string, conversation: string)
 export const readNote = (place: Place, project: string, conversation: string): Note | null =>
   read('note', parseNote, place, project, conversation);
 
-export const writeFacts = (place: Place, facts: Facts): void =>
+export const writeFacts = (place: Place, facts: Facts): boolean =>
   write('facts', place, parseFacts(facts));
 
-export const writeNote = (place: Place, note: Note): void => write('note', place, parseNote(note));
+export const writeNote = (place: Place, note: Note): boolean =>
+  write('note', place, parseNote(note));
 
 const NAME =
   /^(?<kind>facts|note)-(?<agent>.+)-(?<project>[0-9a-f]{16})-(?<conversation>[0-9a-f-]{36})\.json(?<staged>\.\d+\.tmp)?$/;

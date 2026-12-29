@@ -32,6 +32,62 @@ describe('cleanLine', () => {
     expect(cleanLine(text, 200)).toBe('see [REDACTED] there');
   });
 
+  const NUL = '\u0000';
+  const ESC = '\u001b';
+  const secrets = [
+    ['a GitHub token', TOKEN],
+    ['an AWS key', `AKIA${'ABCDEFGHIJKLMNOP'}`],
+    ['a NATS seed', `SU${'A'.repeat(56)}`],
+    ['an Anthropic key', `sk-ant-${'abcdefghijklmnopqrstuvwxyz'}`],
+    ['a JWT', `eyJ${'hbGciOiJIUzI1NiJ9'}.eyJzdWIiOiIxMjM0In0.abcdefghijklmnop`],
+    ['a bearer token', `Bearer ${'abcdefghijklmnop1234'}`],
+  ] as const;
+  const hiding = [
+    ['a control character', NUL],
+    ['a zero-width space', '\u200b'],
+    ['a colour code', `${ESC}[32m`],
+    ['a window title', `${ESC}]0;title\u0007`],
+    ['a character set and a colour code', `${ESC}(B${ESC}[m`],
+    ['a character set', `${ESC}(B`],
+    ['a cursor code', `${ESC}M`],
+  ] as const;
+  const rows = secrets.flatMap(([secret, token]) =>
+    hiding.map(([what, hidden]) => ({ secret, what, token, hidden })),
+  );
+
+  it.each(rows)('$secret is redacted with $what before or after it', ({ token, hidden }) => {
+    for (const text of [`name${hidden}${token}`, `${token}${hidden}next`, `${hidden}${token}`]) {
+      const line = cleanLine(text, 300);
+      expect(line).toContain('[REDACTED]');
+      expect(line).not.toContain(token.slice(-12));
+    }
+  });
+
+  it.each(secrets)('%s is redacted in three pieces, between two words', (_what, token) => {
+    const pieces = [token.slice(0, 2), token.slice(2, 14), token.slice(14)].join(NUL);
+    const line = cleanLine(`see name${NUL}${pieces}${NUL}next there`, 300);
+    expect(line).toContain('[REDACTED]');
+    expect(line).not.toContain(token.slice(-12));
+  });
+
+  it('a password in quotes is redacted whole after a colour code', () => {
+    const text = `password=${ESC}[31m"correct horse"${ESC}[0m`;
+    expect(cleanLine(text, 200)).toBe('password="[REDACTED]"');
+  });
+
+  it('a long name beside an emoji stays: only a hidden character that touches text joins words', () => {
+    const text = '\u2714\ufe0f merged task-42-fix-the-login-form-of-the-new-client';
+    expect(cleanLine(text, 200)).toBe(text.replace('\ufe0f', ''));
+  });
+
+  it('does not slow down on hostile text', () => {
+    for (const unit of [NUL, `a${NUL}`, `${ESC}[`, `${ESC}]`, `eyJ-${NUL}`, `token${NUL}`, ' \n']) {
+      const start = performance.now();
+      cleanLine(unit.repeat(200_000 / unit.length), 200);
+      expect(performance.now() - start, JSON.stringify(unit)).toBeLessThan(1_000);
+    }
+  });
+
   it('cuts by code points, and leaves no space at the end', () => {
     expect(cleanLine('👍👍👍👍', 3)).toBe('👍👍👍');
     expect(cleanLine('one two', 4)).toBe('one');

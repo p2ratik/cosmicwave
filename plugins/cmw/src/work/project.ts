@@ -23,7 +23,8 @@ function realFolder(folder: string, o: PathOptions): string | null {
 export function smallLine(file: string, max = MAX_GIT_FILE): string | undefined {
   const stat = lstatSync(file);
   if (!stat.isFile() || stat.size > max) return undefined;
-  return readFileSync(file, 'utf8').replace(/[\r\n]+$/, '');
+  // The lookbehind keeps a long run of line breaks from being tried again from each of them.
+  return readFileSync(file, 'utf8').replace(/(?<![\r\n])[\r\n]+$/, '');
 }
 
 /** The checkout that the worktree at `dir` belongs to, when it lies above it and names it back. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REDACTED, redactSecrets } from './redact';
+import { REDACTED, redactGlued, redactSecrets } from './redact';
 
 /**
  * Fake credentials, assembled at runtime so repository secret scanners never
@@ -43,9 +43,9 @@ describe('redactSecrets', () => {
 });
 
 /** Milliseconds one call takes. */
-function timed(text: string): number {
+function timed(text: string, redact = redactSecrets): number {
   const start = performance.now();
-  redactSecrets(text);
+  redact(text);
   return performance.now() - start;
 }
 
@@ -57,8 +57,10 @@ describe('redactSecrets on hostile input', () => {
     ['one long word', 'a'.repeat(32_000)],
     ['key characters without a value', 'db.password_'.repeat(2_600)],
     ['JWT-like runs', 'eyJ-'.repeat(8_000)],
+    ['JWT-like runs with dots', 'eyJ-eyJ-.'.repeat(4_000)],
   ])('stays linear on %s', (_label, text) => {
     expect(timed(text)).toBeLessThan(250);
+    expect(timed(text, redactGlued)).toBeLessThan(250);
   });
 
   it('still masks a secret after a long run of key characters', () => {
@@ -99,5 +101,36 @@ describe('redactSecrets keeps what is not a credential', () => {
     ['otp_token: 123456', `otp_token: ${REDACTED}`],
   ])('still masks %s', (text, masked) => {
     expect(redactSecrets(text)).toBe(masked);
+  });
+});
+
+// What is left when characters that show nothing were taken out: a token may touch a word.
+describe('redactGlued', () => {
+  const JWT = fake('eyJ', 'hbGciOiJIUzI1NiJ9', '.eyJzdWIiOiIxMjM0In0.', 'abcdefghijklmnop');
+  const SEED = fake('SU', 'A'.repeat(56));
+
+  it.each([
+    ['AWS key', AWS],
+    ['GitHub token', GITHUB],
+    ['Slack token', SLACK],
+    ['Anthropic key', ANTHROPIC],
+    ['JWT', JWT],
+    ['NATS seed', SEED],
+    ['NATS seed with an AWS prefix inside', fake('SU', 'B'.repeat(18), 'AKIA', 'C'.repeat(34))],
+    ['bearer token', fake('Bearer ', 'abcdefghijklmnop1234')],
+  ])('masks a %s that touches a word on either side', (_what, secret) => {
+    const body = secret.slice(-12);
+    expect(redactSecrets(`name${secret}`)).toContain(body);
+    for (const text of [`name${secret}`, `${secret}next`, `see name${secret}next there`]) {
+      const out = redactGlued(text);
+      expect(out).toContain(REDACTED);
+      expect(out).not.toContain(body);
+    }
+  });
+
+  it('masks what redactSecrets masks, and leaves ordinary text alone', () => {
+    expect(redactGlued('DB_PASSWORD=hunter2-prod')).toBe(`DB_PASSWORD=${REDACTED}`);
+    const text = 'Set retries=3; see task-42 and https://github.com/acme/api/pull/7';
+    expect(redactGlued(text)).toBe(text);
   });
 });

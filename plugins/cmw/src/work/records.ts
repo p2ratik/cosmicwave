@@ -2,7 +2,7 @@
 // its own work, and facts the hook knows. A file may be half-written, or written by something else,
 // so each is checked field by field and only known fields are kept. Built-ins only: the hook's
 // bundle may import this.
-import { redactSecrets } from '@cosmicwave/common/redact';
+import { redactGlued, redactSecrets } from '@cosmicwave/common/redact';
 import { PARTICIPANT_ID } from '../pull/state';
 import { CLAUDE_SESSION_ID } from '../resume/claude-session';
 
@@ -63,18 +63,22 @@ const TERMINAL_CODE = /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]/g;
 /** Format characters and others that show nothing, and control characters that are not spaces. */
 const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\s\u0085])\p{Cc}/gu;
 
+/** Where something unseen was, right before visible text: the two sides may now be one word. */
+const JOINED = /\0[!-~]/;
+
 /**
  * `text` as one plain line of at most `max` code points, its secrets redacted. Redacted after the
  * line is plain, because a character that shows nothing hides a token from the patterns; and before
  * the cut, because half a token matches none.
  */
 export function cleanLine(text: string, max: number): string {
-  const plain = text
-    .replace(TERMINAL_CODE, '')
-    .replace(UNSEEN, '')
+  const marked = text.replace(TERMINAL_CODE, '\0').replace(UNSEEN, '\0');
+  const plain = marked
+    .replaceAll('\0', '')
     .replace(/[\s\u0085]+/g, ' ')
     .trim();
-  return [...redactSecrets(plain)].slice(0, max).join('').trimEnd();
+  const redacted = JOINED.test(marked) ? redactGlued(plain) : redactSecrets(plain);
+  return [...redacted].slice(0, max).join('').trimEnd();
 }
 
 /** The permission mode, while the process it was seen in is the one that runs the conversation:
