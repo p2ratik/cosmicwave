@@ -162,6 +162,22 @@ describe('PullWatcher', () => {
     expect(existsSync(sess)).toBe(false);
   });
 
+  it('a session that used the mesh still counts as used under a renewed hub session', async () => {
+    const { dir, hub, watcher } = setup();
+    watcher.markUsed();
+    await watcher.refresh();
+    hub.sessionId = 's-bbbbbbbbbbbb';
+    await watcher.refresh();
+    const renewed = 'sess-mesh-alice-agent-s-bbbbbbbbbbbb.json';
+    expect(readdirSync(dir)).toEqual([renewed]);
+    expect(JSON.parse(readFileSync(join(dir, renewed), 'utf8'))).toMatchObject({
+      hubSessionId: 's-bbbbbbbbbbbb',
+      used: true,
+      threads: 2,
+      from: ['bob-agent'],
+    });
+  });
+
   it('drops the record when the session activates', async () => {
     const { activation, watcher, sess, beat } = setup();
     watcher.markUsed();

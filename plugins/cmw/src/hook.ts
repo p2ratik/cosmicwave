@@ -15,7 +15,7 @@ import {
 import { type LocalSession, ownLocalSession, readLocalSessions } from './relay/local-session';
 import {
   deleteClaudeSession,
-  pruneClaudeSessions,
+  pruneSessionRecords,
   writeClaudeSession,
 } from './resume/claude-session';
 import { leaveEvent } from './telemetry/events-file';
@@ -140,7 +140,7 @@ function recordConversation(event: string, dir: string, input: Input | null): vo
       return;
     }
     const prompt = event === 'UserPromptSubmit';
-    if (!prompt) pruneClaudeSessions(dir, Date.now());
+    if (!prompt) pruneSessionRecords(dir, Date.now());
     const source = prompt ? 'prompt' : input?.source;
     writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, new Date());
   } catch {

@@ -266,7 +266,7 @@ import { readdirSync as readdirSync2, readFileSync as readFileSync4, renameSync 
 import { join as join4 } from "node:path";
 var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var RECORD_MAX_AGE_MS = 24 * 36e5;
-var RECORD_FILE = /^cc-\d{1,10}\.json(?:\.tmp)?$/;
+var RECORD_FILE = /^(?:cc-\d{1,10}|sess-[a-z0-9_-]+)\.json(?:\.tmp)?$/;
 function claudeSessionFile(pid) {
   if (typeof pid !== "string" && typeof pid !== "number") return null;
   const text = String(pid);
@@ -297,7 +297,7 @@ function deleteClaudeSession(dir, pid, sessionId) {
   const file = join4(dir, name);
   if (readRecord(file)?.session_id === sessionId) rmSync2(file, { force: true });
 }
-function pruneClaudeSessions(dir, now) {
+function pruneSessionRecords(dir, now) {
   let names;
   try {
     names = readdirSync2(dir).filter((name) => RECORD_FILE.test(name));
@@ -1173,7 +1173,7 @@ function recordConversation(event, dir, input) {
       return;
     }
     const prompt = event === "UserPromptSubmit";
-    if (!prompt) pruneClaudeSessions(dir, Date.now());
+    if (!prompt) pruneSessionRecords(dir, Date.now());
     const source = prompt ? "prompt" : input?.source;
     writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, /* @__PURE__ */ new Date());
   } catch {

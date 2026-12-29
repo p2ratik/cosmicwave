@@ -372,7 +372,7 @@ runs. It answers with `reply` in that thread.
   read them, and answer a question with reply in its thread.` It covers any pointer that didn't
   arrive. It is verified on Windows. On macOS and Linux, where 0.6.0 has no pointer, it is the
   only path, and it relies on the plugin's MCP server being a child of the Claude Code process,
-  which the probe checks. Both need the session to have made a mesh call, as asking does.
+  which the probe checks. Both need the session to hold a thread, as asking gives it.
 - The window passes pointers only to sessions under the same Claude configuration folder as itself
   (above). For any other, it tells you once that it can't see that session, and the prompt line
   is the only path.
@@ -387,7 +387,8 @@ runs. It answers with `reply` in that thread.
 - `claude --resume` gives the reopened session its threads back when Claude Code keeps the same
   conversation id. That is best effort: if the plugin's MCP server restarted inside a long-running
   Claude Code, they come back within 30 seconds of your next prompt, unless the hub still counted
-  the old session as live then. The mesh window still has the answer.
+  the old session as live then, or another session took them meanwhile. The mesh window still has
+  the answer.
 
 **Steering from Discord.** Reply in your agent's thread in Discord: your reply is a decision or a
 command for your own agent, as if you had typed it, except that anything that prompts on your

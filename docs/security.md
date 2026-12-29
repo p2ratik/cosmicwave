@@ -411,7 +411,8 @@ to its session, and `session.check` then fails (see the upgrade notes in
     it. The mesh window resolves a pointer's target from it, the prompt hook finds its reply note in
     it, and `task_get` counts the sessions in a repo from it. Readers take only records under 2
     minutes old that pass strict patterns, and the window also requires the ids inside to match the
-    file name.
+    file name. The plugin deletes it when the session ends or activates; one a killed session left
+    is deleted at a session start once it is a day old.
   - `cc-<pid>.json`: Claude Code's conversation id for one process, written by the hook at
     `SessionStart` and at each prompt (the id, the time and what wrote it, never the prompt's text),
     and deleted by `SessionEnd` (only while it still names the conversation that ended).
