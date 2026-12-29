@@ -16,6 +16,8 @@ const KEEP_MS = 30 * DAY_MS;
 const STAGED_MS = DAY_MS;
 /** Far above any record: a long folder path is most of one. */
 const MAX_BYTES = 64 * 1024;
+/** A prompt waits for the facts to be written: a busy file may cost it this long, no more. */
+const FACTS_GIVE_UP_MS = 200;
 
 type Kind = 'facts' | 'note';
 
@@ -52,11 +54,11 @@ function read<T extends Facts | Note>(
 }
 
 /** Whether it wrote: not for a record that reading would ignore. Throws when the disk refuses. */
-function write(kind: Kind, place: Place, record: Facts | Note | null): boolean {
+function write(kind: Kind, place: Place, record: Facts | Note | null, giveUpMs?: number): boolean {
   if (record?.agent !== place.agentId) return false;
   const file = fileOf(kind, place, record.project, record.conversation);
   if (!file || !makeStateDir(place.dir)) return false;
-  replaceFile(file, JSON.stringify(record));
+  replaceFile(file, JSON.stringify(record), giveUpMs);
   return true;
 }
 
@@ -67,7 +69,7 @@ export const readNote = (place: Place, project: string, conversation: string): N
   read('note', parseNote, place, project, conversation);
 
 export const writeFacts = (place: Place, facts: Facts): boolean =>
-  write('facts', place, parseFacts(facts));
+  write('facts', place, parseFacts(facts), FACTS_GIVE_UP_MS);
 
 export const writeNote = (place: Place, note: Note): boolean =>
   write('note', place, parseNote(note));

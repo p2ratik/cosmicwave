@@ -22,6 +22,7 @@ import { leaveEvent } from './telemetry/events-file';
 import { anyFresh, isHeartbeatFile, windowAddresses } from './window/heartbeat';
 import { sessionStartOutput } from './window/session-start';
 import { windowStartState } from './window/start-state';
+import { keepFacts } from './work/keep-facts';
 
 /**
  * The plugin's UserPromptSubmit / SessionStart / SessionEnd hook (dist/hook.js, ADR 0008):
@@ -29,9 +30,10 @@ import { windowStartState } from './window/start-state';
  * of context saying so. A private session that used the mesh gets its reply note, or
  * on a cross-session turn a label saying whether it is a verified pointer from its
  * mesh window. Session start records the conversation id for the MCP server and session
- * end deletes it. It prints nothing otherwise, never fails the prompt and always exits
- * 0. Each note or label it adds leaves a timeline event (the note and a count, never the
- * prompt). Node built-ins only: it runs on every prompt.
+ * end deletes it. Each run also keeps a few facts about a private session in a file on the
+ * laptop (work/keep-facts.ts), never the prompt's text. It prints nothing otherwise, never fails
+ * the prompt and always exits 0. Each note or label it adds leaves a timeline event (the note
+ * and a count, never the prompt). Node built-ins only: it runs on every prompt.
  */
 
 const EVENTS = new Set(['UserPromptSubmit', 'SessionStart', 'SessionEnd']);
@@ -190,6 +192,7 @@ async function main(): Promise<void> {
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (event !== 'UserPromptSubmit' && dir) recordConversation(event, dir, input);
+  keepFacts(input, process.env, homedir());
   if (event === 'SessionEnd') return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));
   const states = selectStates(

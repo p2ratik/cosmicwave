@@ -202,6 +202,29 @@ describe('dist/hook.js (from source)', () => {
     expect(readdirSync(data)).toEqual([]);
   }, 30_000);
 
+  it('keeps facts about a private session from its start to its end, and none in the window', async () => {
+    const work = join(base, 'home', '.cosmicwave', 'run', 'work');
+    const cwd = join(base, 'web');
+    for (const dir of [join(base, 'home'), cwd]) mkdirSync(dir);
+    const env = { CLAUDE_PLUGIN_OPTION_AGENT_ID: 'alice-agent', CLAUDE_PID: '4242' };
+    const run = async (hook_event_name: string, more: object = {}, window = {}) => {
+      const session_id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+      const input = JSON.stringify({ hook_event_name, session_id, cwd, ...more });
+      expect((await hook(input, { CLAUDE_PROJECT_DIR: cwd, ...env, ...window })).status).toBe(0);
+    };
+    await run('UserPromptSubmit', { prompt: 'hi' }, { COSMICWAVE_MESH_WINDOW: 'x' });
+    expect(existsSync(work)).toBe(false);
+    await run('SessionStart', { source: 'startup' });
+    await run('UserPromptSubmit', { prompt: 'secret words', permission_mode: 'default' });
+    await run('SessionEnd', { reason: 'exit' });
+    const text = readdirSync(work).map((name) => readFileSync(join(work, name), 'utf8'));
+    expect(text).toHaveLength(1);
+    expect(text[0]).not.toContain('secret');
+    expect(JSON.parse(text[0] ?? '')).toMatchObject({
+      ...{ folder: cwd, prompts: 1, mode: 'default', endedAt: expect.any(String) },
+    });
+  }, 30_000);
+
   it("hints to start the window only when the policy file is this agent's", async () => {
     const policy = windowFiles(join(base, 'home'), process.platform).policy;
     mkdirSync(join(policy, '..'), { recursive: true });

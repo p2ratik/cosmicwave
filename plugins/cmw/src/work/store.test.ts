@@ -90,6 +90,14 @@ describe('the two files of a conversation', () => {
     expect(() => writeNote(place, note())).toThrow('ENOSPC');
   });
 
+  it('facts that cannot be replaced do not hold up a prompt', () => {
+    fs.mkdirSync(at(FACTS_FILE), { recursive: true });
+    const start = performance.now();
+    expect(() => writeFacts(place, facts())).toThrow();
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(fs.readdirSync(place.dir)).toEqual([FACTS_FILE]);
+  });
+
   it.each([
     ['agent', '../bob'],
     ['project', '../0123456789abcd'],

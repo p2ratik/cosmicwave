@@ -13,7 +13,7 @@ import { MAX_GIT_FILE, worktreeCommonDir } from './worktree-dir';
 /** The folder as the disk spells it, with links, short names and substituted drives resolved. Null
  * when it can't be, or when it is a network or device path, before (never opened) or after (a
  * mapped drive). */
-function realFolder(folder: string, o: PathOptions): string | null {
+export function realFolder(folder: string, o: PathOptions): string | null {
   if (badInput(folder, o)) return null;
   const real = realpathSync.native(folder);
   return badInput(real, o) ? null : real;
@@ -49,40 +49,53 @@ function checkoutAbove(dir: string, o: PathOptions): string | null {
   return null;
 }
 
-/** The nearest folder with a `.git` entry, or its checkout; `folder` itself when there is none.
- * Throws when a `.git` is there but can't be read: going on up would join the project around it. */
-function rootOf(folder: string, o: PathOptions): string {
+/** A project's root, and the nearest folder with a `.git` entry at or above the one asked about:
+ * the root itself, or a worktree of it. Null when there is none. */
+export interface Project {
+  root: string;
+  checkout: string | null;
+}
+
+/** The nearest folder with a `.git` entry, or the checkout it is a worktree of, is the root;
+ * `folder` itself when there is none. Throws when a `.git` is there but can't be read: going on up
+ * would join the project around it. */
+function rootOf(folder: string, o: PathOptions): Project {
   for (let dir = folder; ; dir = path.dirname(dir)) {
     const dotGit = path.join(dir, '.git');
     try {
-      if (!lstatSync(dotGit).isFile()) return dir;
+      if (!lstatSync(dotGit).isFile()) return { root: dir, checkout: dir };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      if (path.dirname(dir) === dir) return folder;
+      if (path.dirname(dir) === dir) return { root: folder, checkout: null };
       continue;
     }
-    return smallLine(dotGit) === undefined ? dir : (checkoutAbove(dir, o) ?? dir);
+    const above = smallLine(dotGit) === undefined ? null : checkoutAbove(dir, o);
+    return { root: above ?? dir, checkout: dir };
   }
 }
 
 /**
- * The root of the project `folder` is in, as the disk spells it, or null for no project, which
- * equals nothing. Two sessions are in one project when both roots are the same string: never fold
- * their case.
+ * The project `folder` is in, as the disk spells it, or null for no project, which equals nothing.
+ * Two sessions are in one project when both roots are the same string: never fold their case.
  */
-export function projectOf(folder: string, o: PathOptions): string | null {
+export function projectAt(folder: string, o: PathOptions): Project | null {
   try {
     const real = realFolder(folder, o);
     if (real === null) return null;
-    const root = rootOf(real, o);
+    const project = rootOf(real, o);
     // Home as given and as it resolves: a home reached through a link is too wide under both.
     const home = realFolder(o.home, o);
-    if (home === null || [o.home, home].some((h) => tooWide(root, h, o.platform))) return null;
-    return root;
+    if (home === null || [o.home, home].some((h) => tooWide(project.root, h, o.platform)))
+      return null;
+    return project;
   } catch {
     return null;
   }
 }
+
+/** The root alone. */
+export const projectOf = (folder: string, o: PathOptions): string | null =>
+  projectAt(folder, o)?.root ?? null;
 
 /** A project's root as a file name carries it. */
 export function projectKey(root: string): string {

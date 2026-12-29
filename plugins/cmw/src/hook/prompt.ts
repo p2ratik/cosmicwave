@@ -51,7 +51,7 @@ function noteFor(own: LocalSession): PromptLine | null {
 }
 
 /** Starts like a cross-session turn, whether or not the strict pattern reads it. */
-const tagged = (prompt: unknown): boolean =>
+export const tagged = (prompt: unknown): boolean =>
   typeof prompt === 'string' && prompt.trimStart().startsWith('<cross-session-message');
 
 export interface PromptInput {

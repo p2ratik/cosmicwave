@@ -55,7 +55,8 @@ const CAN_ANSWER_MAX = 300;
 const BRANCH_MAX = 255;
 
 const PROJECT_KEY = /^[0-9a-f]{16}$/;
-const MODE = /^[A-Za-z]{1,32}$/;
+/** A permission mode, as Claude Code names it. */
+export const MODE = /^[A-Za-z]{1,32}$/;
 
 // A letter that could start a token or a secret's name is left: the code before it may be unfinished.
 const TERMINAL_CODE =

@@ -3,7 +3,7 @@ import { dirname, join, parse } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PathOptions } from '../guard/paths';
 import { admin, fixture, mesh, put, slash, win32 } from '../guard/paths.fixture';
-import { projectKey, projectOf } from './project';
+import { projectAt, projectKey, projectOf } from './project';
 import { checkout, pointTo, worktree } from './project.fixture';
 
 // The real file system; single tests make one call fail, or count the calls.
@@ -248,6 +248,16 @@ describe('no project', () => {
       expect(projectOf(lib, o), code).toBeNull();
     }
     vi.mocked(lstatSync).mockImplementation(actual.lstatSync);
+  });
+});
+
+describe('projectAt', () => {
+  it("also gives the checkout the folder is in: a worktree's own, not the project's", () => {
+    const wt = worktree(repo, 'x', join(repo, '.claude', 'worktrees', 'x'));
+    expect(projectAt(folder(wt, 'apps'), o)).toEqual({ root: repo, checkout: wt });
+    expect(projectAt(folder(repo, 'apps'), o)).toEqual({ root: repo, checkout: repo });
+    const notes = folder(base, 'notes');
+    expect(projectAt(notes, o)).toEqual({ root: notes, checkout: null });
   });
 });
 

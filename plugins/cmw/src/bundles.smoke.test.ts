@@ -165,6 +165,42 @@ describe('the built hook and guard bundles', () => {
     expect(events()).toEqual([
       expect.objectContaining({ source: 'hook', note: 'note_shown', unread: 2 }),
     ]);
+
+    // The same line, and no error, where the session's facts have no folder to go to.
+    const work = join(base, 'home', '.cosmicwave', 'run', 'work');
+    const cwd = join(base, 'web');
+    const kept = { ...prompt, session_id: '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10', cwd };
+    const env = { CLAUDE_PID: '4242', CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
+    for (const dir of [join(work, '..'), cwd]) mkdirSync(dir, { recursive: true });
+    writeFileSync(work, 'a file where the folder should be');
+    const { status, stdout, stderr } = run('hook', kept, env);
+    expect({ status, stdout, stderr }).toEqual({ status: 0, stdout: r.stdout, stderr: '' });
+    rmSync(work);
+    expect(run('hook', kept, env).stdout).toBe(r.stdout);
+    expect(readdirSync(work)).toHaveLength(1);
+  });
+
+  it("the hook keeps a session's facts from what Claude Code gives it, without the prompt", () => {
+    const cwd = join(base, 'web');
+    for (const dir of [join(base, 'home'), cwd]) mkdirSync(dir);
+    const session_id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+    const prompt = { hook_event_name: 'UserPromptSubmit', prompt: 'secret words' };
+    const r = run(
+      'hook',
+      { ...prompt, session_id, cwd, permission_mode: 'acceptEdits' },
+      { CLAUDE_PID: '4242', CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' },
+    );
+    expect(r).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    const work = join(base, 'home', '.cosmicwave', 'run', 'work');
+    const [name = '', ...others] = readdirSync(work);
+    expect(others).toEqual([]);
+    expect(name).toMatch(new RegExp(`^facts-bob-agent-[0-9a-f]{16}-${session_id}\\.json$`));
+    const text = readFileSync(join(work, name), 'utf8');
+    expect(text).not.toContain('secret');
+    expect(JSON.parse(text)).toMatchObject({
+      ...{ conversation: session_id, folder: cwd, branch: null, prompts: 1 },
+      ...{ claudePid: 4242, mode: 'acceptEdits', modePid: 4242, endedAt: null },
+    });
   });
 
   it('the hook writes cc-<CLAUDE_PID>.json at session start and deletes it at its end', () => {

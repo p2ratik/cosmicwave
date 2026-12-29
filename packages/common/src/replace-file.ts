@@ -7,13 +7,14 @@ const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const RETRY_MS = 10;
 const GIVE_UP_MS = 2_000;
 
-/** Writes `text` beside `file` (0600) and renames it over, so a reader never sees half a file. */
-export function replaceFile(file: string, text: string): void {
+/** Writes `text` beside `file` (0600) and renames it over, so a reader never sees half a file.
+ * Throws when `file` is still busy after `giveUpMs`. */
+export function replaceFile(file: string, text: string, giveUpMs = GIVE_UP_MS): void {
   // Per process, so two writers never share a staged file.
   const staged = `${file}.${process.pid}.tmp`;
   try {
     writeFileSync(staged, text, { mode: 0o600 });
-    renameWhenFree(staged, file);
+    renameWhenFree(staged, file, giveUpMs);
   } catch (error) {
     // Whatever failed, a full disk included: the text may be private, so no copy stays behind.
     rmSync(staged, { force: true });
@@ -21,8 +22,8 @@ export function replaceFile(file: string, text: string): void {
   }
 }
 
-function renameWhenFree(from: string, to: string): void {
-  const deadline = Date.now() + GIVE_UP_MS;
+function renameWhenFree(from: string, to: string, giveUpMs: number): void {
+  const deadline = Date.now() + giveUpMs;
   for (;;) {
     try {
       renameSync(from, to);

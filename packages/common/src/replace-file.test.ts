@@ -117,6 +117,17 @@ describe('replaceFile', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe('old');
   });
 
+  it('a caller that cannot wait that long gives up sooner', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+    rename.mockImplementation(() => {
+      vi.setSystemTime(Date.now() + 60);
+      throw refusal('EBUSY');
+    });
+    rename.mockClear();
+    expect(() => replaceFile(file, 'new', 100)).toThrow('EBUSY');
+    expect(rename).toHaveBeenCalledTimes(2);
+  });
+
   it('a write that fails halfway leaves no staged file, and the old file is untouched', () => {
     fs.writeFileSync(file, 'old');
     write.mockImplementationOnce((path, _text, options) => {
