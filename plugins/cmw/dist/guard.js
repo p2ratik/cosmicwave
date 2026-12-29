@@ -202,6 +202,21 @@ function realFile(file, o) {
   return badInput(file, o) ? void 0 : attempt(() => realpathSync.native(file));
 }
 var readLine = (file) => attempt(() => readFileSync3(file, "utf8"))?.replace(/[\r\n]+$/, "");
+function linkedWorktree(root, o, read2 = readLine) {
+  const p = lib(o);
+  const dotGit = p.join(root, ".git");
+  if (!attempt(() => lstatSync(dotGit))?.isFile()) return null;
+  const pointer = /^gitdir: (.+)$/.exec(read2(dotGit) ?? "")?.[1];
+  const gitDir = pointer === void 0 ? void 0 : realFile(p.resolve(root, pointer), o);
+  if (gitDir === void 0 || !attempt(() => lstatSync(p.join(gitDir, "commondir")))) return null;
+  const back = read2(p.join(gitDir, "gitdir"));
+  const backReal = back ? realFile(p.resolve(gitDir, back), o) : void 0;
+  const dotGitReal = realFile(dotGit, o);
+  if (!backReal || !dotGitReal || keys(backReal, o).join("/") !== keys(dotGitReal, o).join("/")) {
+    return null;
+  }
+  return { gitDir };
+}
 function registered(resolved, o) {
   const p = lib(o);
   const { top, segments: segments2 } = split(resolved, o);
@@ -210,19 +225,9 @@ function registered(resolved, o) {
   while (i >= 0 && !(k[i] === key(".claude", o) && k[i + 1] === key("worktrees", o))) i--;
   if (i < 0 || !k[i + 2]?.startsWith(key("mesh-", o))) return OUTSIDE;
   const root = p.join(top, ...segments2.slice(0, i + 3));
-  const dotGit = p.join(root, ".git");
-  if (!attempt(() => lstatSync(dotGit))?.isFile()) return UNREGISTERED;
-  const pointer = /^gitdir: (.+)$/.exec(readLine(dotGit) ?? "")?.[1];
-  const gitDir = pointer === void 0 ? void 0 : realFile(p.resolve(root, pointer), o);
-  if (gitDir === void 0 || !attempt(() => lstatSync(p.join(gitDir, "commondir")))) {
-    return UNREGISTERED;
-  }
-  const back = readLine(p.join(gitDir, "gitdir"));
-  const backReal = back ? realFile(p.resolve(gitDir, back), o) : void 0;
-  const dotGitReal = realFile(dotGit, o);
-  if (!backReal || !dotGitReal || keys(backReal, o).join("/") !== keys(dotGitReal, o).join("/")) {
-    return UNREGISTERED;
-  }
+  const linked = linkedWorktree(root, o);
+  if (!linked) return UNREGISTERED;
+  const { gitDir } = linked;
   const head = readLine(p.join(gitDir, "HEAD")) ?? "";
   const branch = /^ref: refs\/heads\/(.+)$/.exec(head)?.[1] ?? null;
   return { worktree: { root, gitDir, branch }, below: k.slice(i + 3) };

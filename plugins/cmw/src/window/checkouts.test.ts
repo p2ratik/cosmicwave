@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkoutLine, findCheckout, originRepo, worktreeCommonDir } from './checkouts';
+import { worktreeCommonDir } from '../work/worktree-dir';
+import { checkoutLine, findCheckout, originRepo } from './checkouts';
 
 let root: string;
 beforeEach(() => {

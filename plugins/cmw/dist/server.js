@@ -50597,7 +50597,7 @@ ${windowRules(window.policy)}${full}`;
 
 // src/window/checkouts.ts
 import { lstatSync, readdirSync as readdirSync4, readFileSync as readFileSync12 } from "node:fs";
-import path, { join as join12, sep } from "node:path";
+import { join as join12, sep } from "node:path";
 
 // src/git.ts
 import { execFile } from "node:child_process";
@@ -50625,6 +50625,9 @@ async function readGitInfo(cwd) {
   return toGitInfo(remote, branch);
 }
 
+// src/work/worktree-dir.ts
+import path from "node:path";
+
 // src/guard/paths.ts
 var NOT_ABSOLUTE = { refused: "the path is not absolute", code: "path.not_absolute" };
 var DEVICE = {
@@ -50644,11 +50647,21 @@ function badInput(file2, o) {
   return segments.slice(1).some((s) => /[. ]$/.test(s) || DOS_DEVICE.test(s)) ? DEVICE : null;
 }
 
+// src/work/worktree-dir.ts
+var MAX_GIT_FILE = 4096;
+function worktreeCommonDir(dir, target, platform2) {
+  const p = platform2 === "win32" ? path.win32 : path.posix;
+  const resolved = p.resolve(dir, target);
+  if (badInput(resolved, { platform: platform2, home: "" })) return null;
+  const worktrees = p.dirname(resolved);
+  const common2 = p.dirname(worktrees);
+  return p.basename(worktrees) === "worktrees" && p.basename(common2) === ".git" ? common2 : null;
+}
+
 // src/window/checkouts.ts
 var NO_REPO = "checkout: this task names no repo. Ask your human which checkout to use.";
 var BAD_REPO = "checkout: this task's repo isn't owner/name. Ask your human which checkout to use.";
 var OWNER_NAME = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
-var MAX_GIT_FILE = 4096;
 var MAX_CONFIG = 64 * 1024;
 var repoKey = (repo) => repo.replace(/\.git$/i, "").toLowerCase();
 var isOwnerName = (repo) => OWNER_NAME.test(repo.replace(/\.git$/i, ""));
@@ -50677,14 +50690,6 @@ function originUrl(config2) {
     if (entry?.[1]?.toLowerCase() === "url") return configValue(entry[2] ?? "");
   }
   return null;
-}
-function worktreeCommonDir(dir, target, platform2) {
-  const p = platform2 === "win32" ? path.win32 : path.posix;
-  const resolved = p.resolve(dir, target);
-  if (badInput(resolved, { platform: platform2, home: "" })) return null;
-  const worktrees = p.dirname(resolved);
-  const common2 = p.dirname(worktrees);
-  return p.basename(worktrees) === "worktrees" && p.basename(common2) === ".git" ? common2 : null;
 }
 function gitDir(dir, followWorktree) {
   const dotGit = join12(dir, ".git");
