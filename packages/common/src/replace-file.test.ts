@@ -6,14 +6,19 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceFile } from './replace-file';
 
-// The real file system, except that a test can make the rename refuse: no portable way makes a
-// real one refuse for a moment.
+// The real file system, except that a test can make a write or a rename fail: no portable way fills
+// a real disk or makes a real rename refuse for a moment.
 vi.mock('node:fs', async (importActual) => {
   const actual = await importActual<typeof import('node:fs')>();
-  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+  return {
+    ...actual,
+    renameSync: vi.fn(actual.renameSync),
+    writeFileSync: vi.fn(actual.writeFileSync),
+  };
 });
-const { renameSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
+const { renameSync, writeFileSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
 const rename = vi.mocked(fs.renameSync);
+const write = vi.mocked(fs.writeFileSync);
 
 const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const refusal = (code: string) => Object.assign(new Error(`${code}: refused`), { code });
@@ -27,6 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   rename.mockReset().mockImplementation(renameSync);
+  write.mockReset().mockImplementation(writeFileSync);
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
@@ -55,7 +61,7 @@ describe('replaceFile', () => {
     const script = `
       const { replaceFile } = await import(${JSON.stringify(new URL('./replace-file.ts', import.meta.url).href)});
       const texts = ['a', 'b'].map((c) => c.repeat(${size}));
-      for (let i = 1; i <= 30; i++) replaceFile(${JSON.stringify(file)}, texts[i % 2]);`;
+      for (let i = 1; i <= 31; i++) replaceFile(${JSON.stringify(file)}, texts[i % 2]);`;
     const writer = spawn(process.execPath, ['--input-type=module', '-e', script], {
       stdio: ['ignore', 'ignore', 'pipe'],
     });
@@ -65,7 +71,7 @@ describe('replaceFile', () => {
     });
     const closed = once(writer, 'close');
     const seen = new Set<string>();
-    while (writer.exitCode === null) {
+    const look = () => {
       try {
         const text = fs.readFileSync(file, 'utf8');
         const whole = text.length === size && text === (text[0] ?? '').repeat(size);
@@ -74,10 +80,15 @@ describe('replaceFile', () => {
         // Windows may refuse an open during the rename; a refused read is not half a file.
         if (!BUSY.has((error as NodeJS.ErrnoException).code ?? '')) throw error;
       }
+    };
+    while (writer.exitCode === null && writer.signalCode === null) {
+      look();
       await new Promise((resolve) => setImmediate(resolve));
     }
-    const [code] = await closed;
-    expect({ code, stderr }).toEqual({ code: 0, stderr: '' });
+    const [code, signal] = await closed;
+    expect({ code, signal, stderr }).toEqual({ code: 0, signal: null, stderr: '' });
+    // The last of the odd number of writes is a 'b', however the two processes were scheduled.
+    look();
     expect([...seen].sort()).toEqual(['whole a', 'whole b']);
   });
 
@@ -102,6 +113,17 @@ describe('replaceFile', () => {
     });
     expect(() => replaceFile(file, 'new')).toThrow('EBUSY');
     expect(triedAt).toEqual([0, 999, 1998]);
+    expect(fs.readdirSync(dir)).toEqual(['state.json']);
+    expect(fs.readFileSync(file, 'utf8')).toBe('old');
+  });
+
+  it('a write that fails halfway leaves no staged file, and the old file is untouched', () => {
+    fs.writeFileSync(file, 'old');
+    write.mockImplementationOnce((path, _text, options) => {
+      writeFileSync(path, 'ne', options);
+      throw refusal('ENOSPC');
+    });
+    expect(() => replaceFile(file, 'new')).toThrow('ENOSPC');
     expect(fs.readdirSync(dir)).toEqual(['state.json']);
     expect(fs.readFileSync(file, 'utf8')).toBe('old');
   });

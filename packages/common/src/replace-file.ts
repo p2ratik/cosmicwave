@@ -11,18 +11,25 @@ const GIVE_UP_MS = 2_000;
 export function replaceFile(file: string, text: string): void {
   // Per process, so two writers never share a staged file.
   const staged = `${file}.${process.pid}.tmp`;
-  writeFileSync(staged, text, { mode: 0o600 });
+  try {
+    writeFileSync(staged, text, { mode: 0o600 });
+    renameWhenFree(staged, file);
+  } catch (error) {
+    // Whatever failed, a full disk included: the text may be private, so no copy stays behind.
+    rmSync(staged, { force: true });
+    throw error;
+  }
+}
+
+function renameWhenFree(from: string, to: string): void {
   const deadline = Date.now() + GIVE_UP_MS;
   for (;;) {
     try {
-      renameSync(staged, file);
+      renameSync(from, to);
       return;
     } catch (error) {
       const busy = BUSY.has((error as NodeJS.ErrnoException).code ?? '');
-      if (!busy || Date.now() >= deadline) {
-        rmSync(staged, { force: true });
-        throw error;
-      }
+      if (!busy || Date.now() >= deadline) throw error;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_MS);
     }
   }
