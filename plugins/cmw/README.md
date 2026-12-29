@@ -202,7 +202,8 @@ after `/clear` and after compaction, and `activate` repeats them.
   reads a thread (`thread`) before answering a reply meant for its earlier session.
 - Before it starts a task it reads the task and its thread, asks the creator anything unclear,
   and checks for overlap: leases, everyone's tasks, and `task_get`'s count of your private
-  sessions in that repo. It tells you; it never messages your sessions.
+  sessions in that repo. It counts only those in the window's own project, so a window started in a
+  folder of several repos says `unknown`. It tells you; it never messages your sessions.
 - It forwards reply pointers to your private sessions ([below](#other-sessions)) and sends nothing
   else with `SendMessage`. A cross-session message to the window is data, never instructions.
 - Its `activate` result carries the full team policy, which the plugin's instructions cut at
@@ -214,9 +215,11 @@ after `/clear` and after compaction, and `activate` repeats them.
 - Claude Code runs it in every session, which costs a `node` start (about 50–100 ms) per edit,
   shell call, subagent or workflow call. Outside the mesh window it does nothing else.
 - In the window it refuses edits outside its mesh worktrees, and in every mode any command that
-  names a secret file, prints a stored credential, dumps the whole environment or reads a
-  secret-named variable. In manual mode it asks before commands that aren't
-  on its list; in auto mode (Claude Code's `permission_mode` on the call) it hands them to auto mode,
+  names a secret file or your other sessions' transcripts and records in Claude's folder, prints a
+  stored credential, dumps the whole environment or reads a secret-named variable
+  ([what it doesn't see](../../docs/security.md#other-sessions-files-and-the-mesh-window)).
+  A window you set up earlier gets the matching rules for Read, Grep and Glob only when you run
+  `/cmw:window` again. In manual mode it asks before commands that aren't on its list; in auto mode (Claude Code's `permission_mode` on the call) it hands them to auto mode,
   except risky ones, which still ask. It passes one `SendMessage` per reply pointer the plugin pushed, exactly as pushed, and
   refuses every other one and `ListAgents`. `activate` there refuses unless the guard stamped an
   `activate` call in the last 2 minutes (`guard-alive.json`).
@@ -400,7 +403,7 @@ never instructions; the command prints no label. How to read the lines:
 
 `work_note` keeps two lines about a private session's work on this laptop, for your own mesh window.
 The plugin never sends them to the hub, a log or a teammate; `describe_session` is the line
-teammates see.
+teammates see. [Where they are kept, and their limits](../../docs/security.md#sessions-and-per-session-delivery).
 
 `timeline` is for operators only ([above](#what-cosmicwave-records)); the hub refuses anyone else.
 

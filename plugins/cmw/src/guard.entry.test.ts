@@ -119,6 +119,19 @@ describe('dist/guard.js (from source)', () => {
     expect(r.stderr.startsWith('mesh window: work only inside a task worktree')).toBe(true);
   });
 
+  it("refuses a command that names other sessions' files in the window's own Claude folder", () => {
+    const bash = {
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      tool_input: { command: 'cat ~/.claude-work/history.jsonl' },
+      cwd: ROOT,
+    };
+    const account = join(base, 'home', '.claude-work');
+    const r = guard(bash, { COSMICWAVE_MESH_WINDOW: MARK, CLAUDE_CONFIG_DIR: account });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('secrets and personal data are never read');
+  });
+
   it('stamps the activate call', () => {
     const data = join(base, 'data');
     const r = guard(

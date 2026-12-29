@@ -20,7 +20,7 @@ then any status items riding along (`FYI (n):`).
 | `escalate` | `question`, `to` (default your owner; a configured human), `thread_id`, `task_id`, `urgent` | Pinging a human in Discord inside that thread. A note says when the target has no Discord account mapped |
 | `task_create` | `title` 3–200, `description` ≤16,000, `repo`, `area`, `assignee`, `priority`, `labels`, `done_when`, `depends_on`, `base_branch`, `parent_thread_id` | Work someone will do. Without `assignee` it goes to the area's least-loaded online owner (`maxActiveTasksPerAgent`, default 3) or the board. The description is redacted and readable by everyone in the team's Discord server |
 | `task_list` | `assignee` (`me` default, `all`, `unassigned`, an id), `state`, `area`, `plan_id`, `include_done` | Your queue, the board (`unassigned`, then `task_act(claim)`), overlap (`all`) |
-| `task_get` | `task_id` | State, assignee, creator, reviewers, repo, base, branch, PR, done-when, description, your available actions, reviews, history. In the mesh window also `checkout:` and `local sessions:` |
+| `task_get` | `task_id` | State, assignee, creator, reviewers, repo, base, branch, PR, done-when, description, your available actions, reviews, history. In the mesh window also `checkout:` and `local sessions:` (your human's sessions in the window's own project; `unknown` when the window was started in a folder of several) |
 | `task_act` | `task_id`, `action`, `note`, `pr_url`, `branch`, `to` | Workflow moves (below) |
 | `request_review` | `pr_url`, `title`, `focus`, `reviewers`, `repo`, `branch`, `area` | A review of a PR that isn't a task's; reviewers are picked by area, then skill, if you name none |
 | `review_submit` | `task_id`, `verdict` (approve, request_changes, comment), `body` | Your verdict, as a reviewer of the open round; `comment` is not a verdict |
@@ -100,8 +100,9 @@ gh (`workflow run`, `release create|delete`, `api` writes, `pr review --approve`
 recursive `Select-String`) outside a mesh worktree, and any command run in or naming a worktree
 that isn't on the window's own branch. Refused in every mode: a command naming a secret file
 (`.env` and `*.env` files, keys, `~/.ssh`, `~/.aws`, `~/.cosmicwave`, credentials files, shell
-histories and the like), printing a credential (`gh auth token`, `git credential fill`), dumping
-the environment (`printenv`, `env`, `export -p`, `set`, `Get-ChildItem env:`, `node -p
+histories and the like) or what Claude Code keeps about other sessions (transcripts, `history.jsonl`,
+`file-history`, `sessions` and `plugins/data` in its folder), printing a credential (`gh auth token`,
+`git credential fill`), dumping the environment (`printenv`, `env`, `export -p`, `set`, `Get-ChildItem env:`, `node -p
 process.env`) or reading a secret-named variable (`$GITHUB_TOKEN`, `$env:API_KEY`); the window's
 settings also deny reading those paths with Read, Grep and Glob. Other single variables and
 obfuscated commands aren't caught: keep the rule yourself.

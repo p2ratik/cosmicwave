@@ -1,6 +1,8 @@
+import { homedir } from 'node:os';
 import { z } from 'zod';
 import { checkoutLine, isOwnerName } from '../window/checkouts';
 import { localSessionsLine } from '../window/local-sessions';
+import { projectAt } from '../work/project';
 import { formatTask, formatTaskLine } from './format';
 import { defineTool, withKey } from './types';
 
@@ -89,7 +91,11 @@ export const taskTools = [
       if (window.state !== 'verified') return out;
       const lines = [out, checkoutLine(task.repo, window.folder)];
       if (task.repo && isOwnerName(task.repo)) {
-        const deps = { dataDir: window.dataDir, prefix, agentId, now: Date.now() };
+        const o = { platform: process.platform, home: homedir() };
+        const at = projectAt(window.folder, o);
+        // A folder with no checkout is its own project, which no session in a repo can share.
+        const project = at?.checkout ? at.root : null;
+        const deps = { ...o, dataDir: window.dataDir, prefix, agentId, now: Date.now(), project };
         lines.push(localSessionsLine(task.repo, deps));
       }
       return lines.join('\n');

@@ -50678,6 +50678,9 @@ ${windowRules(window.policy)}${full}`;
   })
 ];
 
+// src/tools/tasks.ts
+import { homedir as homedir7 } from "node:os";
+
 // src/window/checkouts.ts
 import { lstatSync as lstatSync2, readdirSync as readdirSync4, readFileSync as readFileSync13 } from "node:fs";
 import { join as join12, sep } from "node:path";
@@ -50871,13 +50874,107 @@ function checkoutLine(repo, folder) {
   return `checkout: ${"path" in found ? found.path : found.problem}`;
 }
 
+// src/work/project.ts
+import { createHash } from "node:crypto";
+import { lstatSync as lstatSync3, readFileSync as readFileSync14, realpathSync as realpathSync2 } from "node:fs";
+import path3 from "node:path";
+
+// ../../packages/common/src/folders.ts
+import { posix as posix3, win32 as win323 } from "node:path";
+var pathsOf = (platform2) => platform2 === "win32" ? win323 : posix3;
+function normalFolder(path5, platform2) {
+  const { normalize, parse: parse3, sep: sep2 } = pathsOf(platform2);
+  let folder = normalize(path5);
+  if (folder !== parse3(folder).root && folder.endsWith(sep2)) folder = folder.slice(0, -1);
+  return platform2 === "win32" ? folder.toLowerCase() : folder;
+}
+function selfAndAbove(folder, platform2) {
+  const { dirname: dirname2 } = pathsOf(platform2);
+  const dirs = [];
+  let dir = normalFolder(folder, platform2);
+  for (; ; ) {
+    dirs.push(dir);
+    const up = dirname2(dir);
+    if (up === dir) return dirs;
+    dir = up;
+  }
+}
+function tooWide(folder, home, platform2) {
+  const place = normalFolder(folder, platform2);
+  return selfAndAbove(home, platform2).includes(place) || place === pathsOf(platform2).parse(place).root;
+}
+
+// src/work/project.ts
+function realFolder(folder, o) {
+  if (badInput(folder, o)) return null;
+  const real = realpathSync2.native(folder);
+  return badInput(real, o) ? null : real;
+}
+function smallLine(file2, max = MAX_GIT_FILE) {
+  const stat = lstatSync3(file2);
+  if (!stat.isFile() || stat.size > max) return void 0;
+  return readFileSync14(file2, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
+}
+function checkoutAbove(dir, o) {
+  const linked = linkedWorktree(dir, o, (file2) => {
+    try {
+      return smallLine(file2);
+    } catch {
+      return void 0;
+    }
+  });
+  if (linked?.back !== path3.join(dir, ".git")) return null;
+  const common2 = worktreeCommonDir(dir, linked.gitDir, o.platform);
+  if (!common2) return null;
+  const checkout = path3.dirname(common2);
+  for (let at = dir; at !== path3.dirname(at); at = path3.dirname(at)) {
+    if (path3.dirname(at) === checkout) return checkout;
+  }
+  return null;
+}
+function rootOf(folder, o) {
+  for (let dir = folder; ; dir = path3.dirname(dir)) {
+    const dotGit = path3.join(dir, ".git");
+    try {
+      if (!lstatSync3(dotGit).isFile()) return { root: dir, checkout: dir };
+    } catch (error63) {
+      if (error63.code !== "ENOENT") throw error63;
+      if (path3.dirname(dir) === dir) return { root: folder, checkout: null };
+      continue;
+    }
+    const above = smallLine(dotGit) === void 0 ? null : checkoutAbove(dir, o);
+    return { root: above ?? dir, checkout: dir };
+  }
+}
+function projectAt(folder, o) {
+  try {
+    const real = realFolder(folder, o);
+    if (real === null) return null;
+    const project = rootOf(real, o);
+    const home = realFolder(o.home, o);
+    if (home === null || [o.home, home].some((h) => tooWide(project.root, h, o.platform)))
+      return null;
+    return project;
+  } catch {
+    return null;
+  }
+}
+var projectOf = (folder, o) => projectAt(folder, o)?.root ?? null;
+function projectKey(root) {
+  return createHash("sha256").update(root).digest("hex").slice(0, 16);
+}
+
 // src/window/local-sessions.ts
+var UNKNOWN = "local sessions: unknown. This window was started in a folder that holds several projects; start it inside one to see your sessions there.";
 function localSessionsLine(repo, deps) {
+  if (deps.project === null) return UNKNOWN;
   const want = repoKey(repo);
   const mine = readLocalSessions(deps.dataDir, deps.now).filter(
-    (s) => s.prefix === deps.prefix && s.agentId === deps.agentId && originRepo(s.projectDir, true)?.toLowerCase() === want
+    (s) => s.prefix === deps.prefix && s.agentId === deps.agentId && projectOf(s.projectDir, deps) === deps.project && originRepo(s.projectDir, true)?.toLowerCase() === want
   );
-  if (mine.length === 0) return "local sessions: none of your sessions are in this repo.";
+  if (mine.length === 0) {
+    return "local sessions: none of your sessions in this window's project are in this repo.";
+  }
   const n = mine.length;
   const unread = mine.filter((s) => s.threads > 0).length;
   return `local sessions: ${n} of your sessions ${n === 1 ? "is" : "are"} in this repo (${unread} with unread mesh replies); tell your human, never message them.`;
@@ -50961,7 +51058,10 @@ var taskTools = [
       if (window.state !== "verified") return out;
       const lines = [out, checkoutLine(task.repo, window.folder)];
       if (task.repo && isOwnerName(task.repo)) {
-        const deps = { dataDir: window.dataDir, prefix, agentId, now: Date.now() };
+        const o = { platform: process.platform, home: homedir7() };
+        const at = projectAt(window.folder, o);
+        const project = at?.checkout ? at.root : null;
+        const deps = { ...o, dataDir: window.dataDir, prefix, agentId, now: Date.now(), project };
         lines.push(localSessionsLine(task.repo, deps));
       }
       return lines.join("\n");
@@ -51046,7 +51146,7 @@ var taskTools = [
 ];
 
 // src/resume/claude-session.ts
-import { readdirSync as readdirSync5, readFileSync as readFileSync14, renameSync as renameSync5, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync5 } from "node:fs";
+import { readdirSync as readdirSync5, readFileSync as readFileSync15, renameSync as renameSync5, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync5 } from "node:fs";
 import { join as join13 } from "node:path";
 var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var CLAUDE_SESSION_SLACK_MS = 6e4;
@@ -51058,7 +51158,7 @@ function claudeSessionFile(pid) {
 }
 function readRecord(file2) {
   try {
-    return JSON.parse(readFileSync14(file2, "utf8"));
+    return JSON.parse(readFileSync15(file2, "utf8"));
   } catch {
     return null;
   }
@@ -51175,96 +51275,6 @@ function renameWhenFree(from, to, giveUpMs) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_MS);
     }
   }
-}
-
-// src/work/project.ts
-import { createHash } from "node:crypto";
-import { lstatSync as lstatSync3, readFileSync as readFileSync15, realpathSync as realpathSync2 } from "node:fs";
-import path3 from "node:path";
-
-// ../../packages/common/src/folders.ts
-import { posix as posix3, win32 as win323 } from "node:path";
-var pathsOf = (platform2) => platform2 === "win32" ? win323 : posix3;
-function normalFolder(path5, platform2) {
-  const { normalize, parse: parse3, sep: sep2 } = pathsOf(platform2);
-  let folder = normalize(path5);
-  if (folder !== parse3(folder).root && folder.endsWith(sep2)) folder = folder.slice(0, -1);
-  return platform2 === "win32" ? folder.toLowerCase() : folder;
-}
-function selfAndAbove(folder, platform2) {
-  const { dirname: dirname2 } = pathsOf(platform2);
-  const dirs = [];
-  let dir = normalFolder(folder, platform2);
-  for (; ; ) {
-    dirs.push(dir);
-    const up = dirname2(dir);
-    if (up === dir) return dirs;
-    dir = up;
-  }
-}
-function tooWide(folder, home, platform2) {
-  const place = normalFolder(folder, platform2);
-  return selfAndAbove(home, platform2).includes(place) || place === pathsOf(platform2).parse(place).root;
-}
-
-// src/work/project.ts
-function realFolder(folder, o) {
-  if (badInput(folder, o)) return null;
-  const real = realpathSync2.native(folder);
-  return badInput(real, o) ? null : real;
-}
-function smallLine(file2, max = MAX_GIT_FILE) {
-  const stat = lstatSync3(file2);
-  if (!stat.isFile() || stat.size > max) return void 0;
-  return readFileSync15(file2, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
-}
-function checkoutAbove(dir, o) {
-  const linked = linkedWorktree(dir, o, (file2) => {
-    try {
-      return smallLine(file2);
-    } catch {
-      return void 0;
-    }
-  });
-  if (linked?.back !== path3.join(dir, ".git")) return null;
-  const common2 = worktreeCommonDir(dir, linked.gitDir, o.platform);
-  if (!common2) return null;
-  const checkout = path3.dirname(common2);
-  for (let at = dir; at !== path3.dirname(at); at = path3.dirname(at)) {
-    if (path3.dirname(at) === checkout) return checkout;
-  }
-  return null;
-}
-function rootOf(folder, o) {
-  for (let dir = folder; ; dir = path3.dirname(dir)) {
-    const dotGit = path3.join(dir, ".git");
-    try {
-      if (!lstatSync3(dotGit).isFile()) return { root: dir, checkout: dir };
-    } catch (error63) {
-      if (error63.code !== "ENOENT") throw error63;
-      if (path3.dirname(dir) === dir) return { root: folder, checkout: null };
-      continue;
-    }
-    const above = smallLine(dotGit) === void 0 ? null : checkoutAbove(dir, o);
-    return { root: above ?? dir, checkout: dir };
-  }
-}
-function projectAt(folder, o) {
-  try {
-    const real = realFolder(folder, o);
-    if (real === null) return null;
-    const project = rootOf(real, o);
-    const home = realFolder(o.home, o);
-    if (home === null || [o.home, home].some((h) => tooWide(project.root, h, o.platform)))
-      return null;
-    return project;
-  } catch {
-    return null;
-  }
-}
-var projectOf = (folder, o) => projectAt(folder, o)?.root ?? null;
-function projectKey(root) {
-  return createHash("sha256").update(root).digest("hex").slice(0, 16);
 }
 
 // src/work/store.ts
@@ -51469,7 +51479,7 @@ function text(value, isError2 = false) {
 }
 
 // src/join/tool.ts
-import { homedir as homedir7 } from "node:os";
+import { homedir as homedir8 } from "node:os";
 import { join as join15 } from "node:path";
 var JOIN_TOOL = "join";
 var CLI = join15(import.meta.dirname, "cli.js").replaceAll("\\", "/");
@@ -51493,7 +51503,7 @@ var joinToolListing = listTools([
 async function callJoinTool(rawArgs, deps) {
   const parsed = JoinInput.safeParse(rawArgs ?? {});
   if (!parsed.success) return text2(`Invalid arguments for join: ${parsed.error.message}`, true);
-  const home = deps.home ?? homedir7();
+  const home = deps.home ?? homedir8();
   const file2 = parsed.data.invite_file ? expandHome(parsed.data.invite_file) : defaultInviteFile(home);
   try {
     const outcome = await runJoin({
@@ -51523,7 +51533,7 @@ function text2(value, isError2 = false) {
 }
 
 // src/mesh-tools.ts
-import { homedir as homedir8 } from "node:os";
+import { homedir as homedir9 } from "node:os";
 
 // src/work/branch.ts
 import { lstatSync as lstatSync4 } from "node:fs";
@@ -51571,9 +51581,9 @@ function toolDeps(session, agentId) {
 }
 function workOf(session, agentId) {
   const { folder, dataDir } = session.window;
-  const options = () => ({ platform: process.platform, home: homedir8() });
+  const options = () => ({ platform: process.platform, home: homedir9() });
   return {
-    place: () => workPlace(homedir8(), agentId),
+    place: () => workPlace(homedir9(), agentId),
     project: () => {
       const root = projectOf(folder, options());
       return root === null ? null : projectKey(root);
@@ -53368,7 +53378,7 @@ function pushEvent(server, event2) {
 }
 
 // src/session.ts
-import { homedir as homedir9, platform } from "node:os";
+import { homedir as homedir10, platform } from "node:os";
 
 // src/hub.ts
 import { setTimeout as sleep2 } from "node:timers/promises";
@@ -53929,7 +53939,7 @@ async function openSession(config2, logger) {
   const projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const presence = new Presence(hub2, logger, projectDir);
   const activation = newActivationState();
-  const window = meshWindowContext(process.env, homedir9(), platform(), projectDir, config2.agentId);
+  const window = meshWindowContext(process.env, homedir10(), platform(), projectDir, config2.agentId);
   const uds = ownAddress(process.env.CLAUDE_CODE_MESSAGING_SOCKET);
   hub2.connect();
   await presence.refreshGit();

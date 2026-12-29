@@ -21,7 +21,8 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    ask them to confirm their private sessions use the same one. If they don't, stop: they run
    `/cmw:window` in a session under that folder instead.
 3. Ask for the team folder (default "$ARGUMENTS", else the current folder). Recommend the folder
-   that holds the team's repos.
+   that holds the team's repos. Say that only a window started inside one repo can count their
+   private sessions there.
 4. Ask for the exact test command lines. Explain that they run without a prompt on the window's own
    branches and with a prompt on everyone else's. Suggest the repo’s install command (such as
    `pnpm install --frozen-lockfile`) as one of them: a new worktree has no dependencies. Each is

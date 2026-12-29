@@ -315,7 +315,8 @@ Run `pnpm check` before calling anything done.
     inside the thread. `mesh validate` warns about other services that can act as humans.
   - Context: a private session's `task_create` reaches the window, its description a redacted
     handoff note. Thread headers show `parent`, `task_list` takes `all`, and the window's
-    `task_get` counts the human's private sessions in the task's repo.
+    `task_get` counts the human's private sessions in the task's repo that are in the window's own
+    project.
   - `peers` shows away sessions and when they close; closing a terminal sends `session.bye`; a new
     mesh window takes over away windows' threads; `window init` warns about a shell function or
     alias named `claude-mesh`.

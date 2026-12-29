@@ -39,18 +39,27 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-async function run(repo: string | null, state: 'verified' | 'marked' | 'none') {
+async function run(repo: string | null, state: 'verified' | 'marked' | 'none', at = '') {
   const { deps } = fakeHub({ 'task.get': task(repo) });
-  deps.window = { ...deps.window, state, folder, dataDir: folder };
+  deps.window = { ...deps.window, state, folder: join(folder, at), dataDir: folder };
   return text(await callTool('task_get', { task_id: 'task-3' }, deps));
 }
 
-const NONE = 'local sessions: none of your sessions are in this repo.';
+const NONE = "local sessions: none of your sessions in this window's project are in this repo.";
+const UNKNOWN =
+  'local sessions: unknown. This window was started in a folder that holds several projects; start it inside one to see your sessions there.';
 
 describe('task_get in the mesh window', () => {
   it('ends with the checkout line, with forward slashes, then the local sessions line', async () => {
     const web = join(folder, 'web').replaceAll('\\', '/');
-    expect((await run('acme/web', 'verified')).endsWith(`\ncheckout: ${web}\n${NONE}`)).toBe(true);
+    const out = await run('acme/web', 'verified', 'web');
+    expect(out.endsWith(`\ncheckout: ${web}\n${NONE}`)).toBe(true);
+  });
+
+  it('knows no local sessions in a folder that only holds repositories', async () => {
+    const web = join(folder, 'web').replaceAll('\\', '/');
+    const out = await run('acme/web', 'verified');
+    expect(out.endsWith(`\ncheckout: ${web}\n${UNKNOWN}`)).toBe(true);
   });
 
   it("counts this agent's fresh private sessions in the task's repo", async () => {
@@ -71,7 +80,7 @@ describe('task_get in the mesh window', () => {
       join(folder, 'sess-mesh-alice-agent-s-aaaaaaaaaaaa.json'),
       JSON.stringify(record),
     );
-    expect(await run('acme/web', 'verified')).toMatch(
+    expect(await run('acme/web', 'verified', 'web')).toMatch(
       /\nlocal sessions: 1 of your sessions is in this repo \(1 with unread mesh replies\); tell your human, never message them\.$/,
     );
   });

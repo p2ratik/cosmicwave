@@ -481,16 +481,24 @@ var SECRET_HOME_PATHS = [
   ".config/chromium/**"
 ];
 var CLAUDE_ACCOUNT_FILES = [".credentials.json", ".claude.json"];
+var CLAUDE_PRIVATE_PATHS = [
+  "projects/**/*.jsonl",
+  "history.jsonl",
+  "file-history/**",
+  "sessions/**",
+  "plugins/data/**"
+];
 
 // src/guard/secrets.ts
 var AT = String.raw`(?:^|[\s/\\])`;
 var END = String.raw`(?=\s|$)`;
 var NAME = String.raw`[\w.-]`;
+var SLASH = String.raw`(?:\.?[/\\])+`;
 var literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function token(glob) {
   const parts = glob.replace(/\/\*\*$/, "").split("*");
   const spelled = parts.map(
-    (p) => literal(p).replaceAll("/", String.raw`[/\\]`).replaceAll(" ", String.raw`\\? `)
+    (p) => literal(p).replaceAll("/", SLASH).replaceAll(" ", String.raw`\\? `)
   );
   return spelled.join(`${NAME}*`);
 }
@@ -503,6 +511,22 @@ var SECRET_PATH = new RegExp(
   ].join("|")})`,
   "i"
 );
+function privateSteps(configDir) {
+  const own = configDir?.split(/[/\\]/).findLast(Boolean);
+  const folders = [".claude", ...own ? [own] : []].map(token).join("|");
+  const folder = `(?:(?<!${NAME})(?:${folders})|CLAUDE_CONFIG_DIR)["'}%]*${SLASH}`;
+  return CLAUDE_PRIVATE_PATHS.map((glob) => {
+    const [names = "", ...rest] = glob.split("/**/");
+    return [
+      // Dots at the end of a name are dropped by Windows, so they don't make it another one.
+      new RegExp(String.raw`${folder}${token(names)}(?!\.*[\w-])`, "gi"),
+      ...rest.map((name) => new RegExp(token(name.replace(/^\*/, "")), "gi"))
+    ];
+  });
+}
+function namesPrivate(text, paths) {
+  return text.split(/[;&|\r\n]/).some((piece) => paths.some((steps) => steps.reduce((at, s) => after(s, piece, at), 0) >= 0));
+}
 var CONTINUATION = /\\\r?\n/g;
 var unfold = (command) => command.replace(CONTINUATION, " ");
 var SEPARATORS = /&&|\|\||\$\(|[;&|\n\r()`{}"'<>]/;
@@ -565,11 +589,11 @@ var VARIABLE = /\$\{?(?:env:)?([A-Za-z_]\w*)|%([A-Za-z_]\w*)%|GetEnvironmentVari
 var SECRET_VARIABLE = /TOKEN|SECRET|PASSW|API_?KEY|PRIVATE_?KEY|SEED|CREDENTIAL|AUTH(?!OR(?!IZ))/i;
 var isSecretVariable = (name) => SECRET_VARIABLE.test(name) || name.toUpperCase() === "COSMICWAVE_MESH_WINDOW";
 var readsSecretVariable = (text) => [...text.matchAll(VARIABLE)].some((m) => isSecretVariable(m[1] ?? m[2] ?? m[3] ?? m[4] ?? ""));
-function secretUse(command) {
+function secretUse(command, configDir = null) {
   const text = unfold(command);
-  if (SECRET_PATH.test(text) || SECRET_PATH.test(command.replace(CONTINUATION, ""))) {
-    return "secret.path";
-  }
+  const paths = privateSteps(configDir);
+  const named = (t) => SECRET_PATH.test(t) || namesPrivate(t, paths);
+  if (named(text) || named(command.replace(CONTINUATION, ""))) return "secret.path";
   const pieces2 = segments(command);
   if (pieces2.some(printsCredential)) return "secret.credential";
   const dumps = dumpsAnywhere(text) || pieces2.some((s) => DUMP_SEGMENT.test(s));
@@ -869,7 +893,7 @@ function toAuto(command, c, p) {
 function shell(tool, args, cwd, ctx, o, live) {
   try {
     const command = args.command;
-    const secret = typeof command === "string" ? secretUse(command) : null;
+    const secret = typeof command === "string" ? secretUse(command, ctx.configDir) : null;
     if (secret) return deny(SECRET, secret);
     const p = ctx.policy;
     const auto = live === "auto" && p !== null && typeof command === "string" && typeof cwd === "string";
@@ -1082,7 +1106,8 @@ async function main(marked2) {
   const dir = pullStateDirs(env, home)[0] ?? ".";
   const forwards = forwardReader(dir);
   input = parse(text);
-  const decision = decide(input, { marked: marked2, policy, home, platform, forwards });
+  const configDir = env.CLAUDE_CONFIG_DIR;
+  const decision = decide(input, { marked: marked2, policy, home, platform, configDir, forwards });
   if (decision.kind === "stamp") writeGuardStamp(dir, /* @__PURE__ */ new Date(), VERSION);
   const out = hookOutput(decision);
   process.stdout.write(out.stdout);

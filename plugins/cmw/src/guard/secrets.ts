@@ -5,6 +5,7 @@
 // which is the safe side. Other single variables and obfuscated forms are not seen.
 import {
   CLAUDE_ACCOUNT_FILES,
+  CLAUDE_PRIVATE_PATHS,
   SECRET_HOME_PATHS,
   SECRET_NAMES,
 } from '@cosmicwave/common/secret-paths';
@@ -16,14 +17,16 @@ export const END = String.raw`(?=\s|$)`;
 
 /** A character of a file name: a path token starts and ends next to anything else. */
 const NAME = String.raw`[\w.-]`;
+/** What separates two names: either slash, also doubled (a string in code) or around a `.`. */
+const SLASH = String.raw`(?:\.?[/\\])+`;
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** A deny glob as a token pattern: its folder (`.ssh/**` is `.ssh`), `*` within one name, either
- * slash between names, and a space that may be escaped. */
+/** A deny glob as a token pattern: its folder (`.ssh/**` is `.ssh`), `*` within one name, and a
+ * space that may be escaped. */
 function token(glob: string): string {
   const parts = glob.replace(/\/\*\*$/, '').split('*');
   const spelled = parts.map((p) =>
-    literal(p).replaceAll('/', String.raw`[/\\]`).replaceAll(' ', String.raw`\\? `),
+    literal(p).replaceAll('/', SLASH).replaceAll(' ', String.raw`\\? `),
   );
   return spelled.join(`${NAME}*`);
 }
@@ -41,6 +44,33 @@ const SECRET_PATH = new RegExp(
   ].join('|')})`,
   'i',
 );
+
+/** A private path of the Claude folder as the steps of a search: the folder right before the names up
+ * to `**`, then the name after it, anywhere later in the same simple command. One pattern would try
+ * the span between them again from every folder it finds. So a path of any length counts, one with
+ * wildcards in it, and `find <folder> -name '*.jsonl'`. The folder is `.claude`; `configDir` by its
+ * own name, because the path before it can be spelled in many ways (a folder with a common name
+ * refuses more than it should); or the variable, in quotes or as `${CLAUDE_CONFIG_DIR:-…}`. */
+function privateSteps(configDir: string | null): RegExp[][] {
+  const own = configDir?.split(/[/\\]/).findLast(Boolean);
+  const folders = ['.claude', ...(own ? [own] : [])].map(token).join('|');
+  const folder = `(?:(?<!${NAME})(?:${folders})|CLAUDE_CONFIG_DIR)["'}%]*${SLASH}`;
+  return CLAUDE_PRIVATE_PATHS.map((glob) => {
+    const [names = '', ...rest] = glob.split('/**/');
+    return [
+      // Dots at the end of a name are dropped by Windows, so they don't make it another one.
+      new RegExp(String.raw`${folder}${token(names)}(?!\.*[\w-])`, 'gi'),
+      ...rest.map((name) => new RegExp(token(name.replace(/^\*/, '')), 'gi')),
+    ];
+  });
+}
+
+/** Whether a simple command of `text` names a private path of the Claude folder. */
+function namesPrivate(text: string, paths: RegExp[][]): boolean {
+  return text
+    .split(/[;&|\r\n]/)
+    .some((piece) => paths.some((steps) => steps.reduce((at, s) => after(s, piece, at), 0) >= 0));
+}
 
 const CONTINUATION = /\\\r?\n/g;
 /** A line continuation as a space, so the pieces split where the shell's words do. */
@@ -149,13 +179,14 @@ const readsSecretVariable = (text: string) =>
   [...text.matchAll(VARIABLE)].some((m) => isSecretVariable(m[1] ?? m[2] ?? m[3] ?? m[4] ?? ''));
 
 /** Why `command` must be refused: it names a secret file (also when a line continuation splits
- * the name), prints a stored credential, or dumps the environment or a secret-named variable (the
- * window's own environment holds its marker token). Null when it does none of these. */
-export function secretUse(command: string): ReasonCode | null {
+ * the name) or what Claude Code keeps about other sessions, prints a stored credential, or dumps the
+ * environment or a secret-named variable (the window's own environment holds its marker token). Null
+ * when it does none of these. `configDir` is the window's CLAUDE_CONFIG_DIR, when it has one. */
+export function secretUse(command: string, configDir: string | null = null): ReasonCode | null {
   const text = unfold(command);
-  if (SECRET_PATH.test(text) || SECRET_PATH.test(command.replace(CONTINUATION, ''))) {
-    return 'secret.path';
-  }
+  const paths = privateSteps(configDir);
+  const named = (t: string) => SECRET_PATH.test(t) || namesPrivate(t, paths);
+  if (named(text) || named(command.replace(CONTINUATION, ''))) return 'secret.path';
   const pieces = segments(command);
   if (pieces.some(printsCredential)) return 'secret.credential';
   const dumps = dumpsAnywhere(text) || pieces.some((s) => DUMP_SEGMENT.test(s));

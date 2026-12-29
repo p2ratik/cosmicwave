@@ -51306,6 +51306,13 @@ var SECRET_HOME_PATHS = [
   ".config/chromium/**"
 ];
 var CLAUDE_ACCOUNT_FILES = [".credentials.json", ".claude.json"];
+var CLAUDE_PRIVATE_PATHS = [
+  "projects/**/*.jsonl",
+  "history.jsonl",
+  "file-history/**",
+  "sessions/**",
+  "plugins/data/**"
+];
 
 // ../../apps/cli/src/render/window.ts
 var sessionName = (agentId) => `mesh-${agentId}`.slice(0, 64);
@@ -51326,7 +51333,8 @@ function secretReadRules(configDir = null) {
   return [
     ...SECRET_NAMES.map((name) => `Read(//**/${name})`),
     ...SECRET_HOME_PATHS.map((path) => `Read(~/${path})`),
-    ...own2 ? CLAUDE_ACCOUNT_FILES.map((file2) => `Read(/${own2}/${file2})`) : []
+    ...CLAUDE_PRIVATE_PATHS.map((path) => `Read(~/.claude/${path})`),
+    ...own2 ? [...CLAUDE_ACCOUNT_FILES, ...CLAUDE_PRIVATE_PATHS].map((path) => `Read(/${own2}/${path})`) : []
   ];
 }
 function windowSettings(i) {

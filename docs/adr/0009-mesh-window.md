@@ -228,6 +228,8 @@ follow, as built.
 - The window reads the task, its thread and the parent the header names, and asks the creator
   first. Then it checks for overlap: `leases`, `task_list(assignee: "all")`, and `task_get`'s count
   of the human's local sessions in that repo. It tells its human and never messages those sessions.
+  (Amended 2026-12-30: it counts only sessions of the window's own project, the checkout it was
+  started in and the worktrees inside it. In a folder that only holds repositories it says unknown.)
 - Consults are by hand in 0.6.0. The window drafts one question, the human pastes it into the
   private session, and the answer is data.
 

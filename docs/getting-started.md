@@ -203,7 +203,8 @@ owner and Git rules from the `join` (or `connect`) result, since that session's 
 written before it joined; if it can't find them, it asks you to run it in a new session. Claude asks
 for:
 - your team's folder. We recommend the folder that holds the team's repos, so every repo is in
-  reach; one repo checkout works too.
+  reach; one repo checkout works too. Only a window started inside a checkout can tell you how many
+  of your private sessions work in a task's repo, and it counts only those in that checkout.
 - the exact test commands the window may run on its own branches, such as
   `pnpm install --frozen-lockfile` and `pnpm test`. Only these exact strings run without a prompt
   in manual mode; in auto mode other commands on its own branches go to auto mode's checks. Each
@@ -326,9 +327,9 @@ it couldn't. It doesn't if another mesh window you started meanwhile is live: it
   `kubectl`, `aws`, `ssh` and the like) and recursive searches (`grep -r`) outside a task worktree.
   In manual mode it also asks for PowerShell commands and anything else not on its list.
 - **Refused outright, in every mode:** commands that name secret files (`.env` files, keys,
-  `~/.ssh`, `~/.aws`, credentials, shell histories, browser profiles, `~/.cosmicwave/`), print a
-  stored credential (`gh auth token`), dump the whole environment or read a secret-named variable
-  (`$GITHUB_TOKEN`); edits outside its mesh worktrees, in `~/.cosmicwave/`, or in any `.git` folder.
+  `~/.ssh`, `~/.aws`, credentials, shell histories, browser profiles, `~/.cosmicwave/`) or your other
+  sessions' transcripts and records in Claude's folder, print a stored credential
+  (`gh auth token`), dump the whole environment or read a secret-named variable (`$GITHUB_TOKEN`); edits outside its mesh worktrees, in `~/.cosmicwave/`, or in any `.git` folder.
   `.env.example` is blocked too: paste what the window needs from it yourself. So is a commit
   message that names a secret file: the window rewords it.
 - It never runs in bypass mode. The details and their limits are in

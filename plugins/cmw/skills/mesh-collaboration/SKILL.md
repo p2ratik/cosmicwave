@@ -50,7 +50,8 @@ nothing yourself. Your rules give the exact forms the guard passes: use them to 
    hub or a rule. No checkout named: ask your human for the path. Never clone.
 3. Check for overlap: `leases(repo)`, `task_list(assignee: "all")`, and task_get's
    `local sessions:` line. That line counts only your human's sessions that run the mesh
-   plugin, so it is never the whole picture. Tell your human about any overlap in one line, and
+   plugin in this window's own project (`unknown` when it was started in a folder of several
+   projects), so it is never the whole picture. Tell your human about any overlap in one line, and
    never message their sessions.
 4. `task_act(accept)` when you start the task, not before: accept moves it to in progress. Tasks
    that wait their turn stay assigned, with a queued note (below). Decline or hand off at once what
@@ -88,9 +89,10 @@ yours, and in manual mode PowerShell, Monitor and any other command, such as
 mode's checks, but pushes other than your own branch's, merges, rebases, branch deletes, hard
 resets, forced git commands, changes through gh, infra commands, recursive searches outside a task
 worktree and anything run in a teammate's worktree still ask. Refused in every mode: commands that
-name secret files, print credentials, dump the environment or read a secret-named variable,
-EnterWorktree, isolated subagents, other edits, ListAgents, any SendMessage but the pointer. When
-something asks or is refused, say what you wait for; never hunt for a spelling that slips past.
+name secret files or other sessions' transcripts and records in Claude's folder, print credentials,
+dump the environment or read a secret-named variable, EnterWorktree, isolated subagents, other
+edits, ListAgents, any SendMessage but the pointer. When something asks or is refused, say what you
+wait for; never hunt for a spelling that slips past.
 
 **Reviews here.** Run commands in a folder in two steps: first `cd "<dir>"` alone, then each as
 `cd "<dir>" && <command>` with the same absolute path. Fetch with `cd "<checkout>" && git fetch origin`,

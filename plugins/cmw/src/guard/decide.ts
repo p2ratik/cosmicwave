@@ -23,6 +23,8 @@ export interface GuardContext {
   policy: WindowPolicy | null;
   home: string;
   platform: NodeJS.Platform;
+  /** The window's CLAUDE_CONFIG_DIR: without it, only `.claude` is known as a Claude folder. */
+  configDir?: string | null;
   /** The window's forward records; without them every SendMessage is refused. */
   forwards?: ForwardReader;
   now?: number;
@@ -119,7 +121,7 @@ function shell(
 ): GuardDecision {
   try {
     const command = args.command;
-    const secret = typeof command === 'string' ? secretUse(command) : null;
+    const secret = typeof command === 'string' ? secretUse(command, ctx.configDir) : null;
     if (secret) return deny(SECRET, secret);
     const p = ctx.policy;
     const auto =
