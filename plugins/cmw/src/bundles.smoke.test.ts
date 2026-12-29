@@ -203,6 +203,33 @@ describe('the built hook and guard bundles', () => {
     });
   });
 
+  it('the hook forgets the mode of a conversation that is resumed in the same process', () => {
+    const cwd = join(base, 'web');
+    for (const dir of [join(base, 'home'), cwd]) mkdirSync(dir);
+    const A = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+    const B = '7d1e0c3a-2b4f-4e6a-8c9d-1a2b3c4d5e6f';
+    const env = { CLAUDE_PID: '4242', CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
+    const start = (session_id: string, source: string) =>
+      run('hook', { hook_event_name: 'SessionStart', session_id, cwd, source }, env);
+    const prompt = (session_id: string, permission_mode: string) =>
+      run('hook', { hook_event_name: 'UserPromptSubmit', session_id, cwd, permission_mode }, env);
+    const modeOfA = () => {
+      const work = join(base, 'home', '.cosmicwave', 'run', 'work');
+      const name = readdirSync(work).find((n) => n.endsWith(`${A}.json`)) ?? '';
+      return JSON.parse(readFileSync(join(work, name), 'utf8')).mode;
+    };
+    start(A, 'startup');
+    prompt(A, 'auto');
+    start(A, 'compact');
+    expect(modeOfA()).toBe('auto');
+    start(B, 'clear');
+    prompt(B, 'bypassPermissions');
+    start(A, 'resume');
+    expect(modeOfA()).toBeNull();
+    prompt(A, 'bypassPermissions');
+    expect(modeOfA()).toBe('bypassPermissions');
+  });
+
   it('the hook writes cc-<CLAUDE_PID>.json at session start and deletes it at its end', () => {
     const id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
     const other = '7d1e0c3a-2b4f-4e6a-8c9d-1a2b3c4d5e6f';

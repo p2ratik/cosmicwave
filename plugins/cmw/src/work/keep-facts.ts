@@ -14,6 +14,7 @@ interface Input {
   cwd?: unknown;
   permission_mode?: unknown;
   prompt?: unknown;
+  source?: unknown;
 }
 
 const KINDS = new Map<unknown, FactsEvent['kind']>([
@@ -50,6 +51,7 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): void {
       claudePid: Number(pid),
       mode: input?.permission_mode,
       fromSession: tagged(input?.prompt),
+      source: input?.source,
     },
     now,
   );

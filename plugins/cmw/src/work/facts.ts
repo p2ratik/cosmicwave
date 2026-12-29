@@ -17,6 +17,8 @@ export interface FactsEvent {
   mode: unknown;
   /** The prompt is a message from another session, not from a person. */
   fromSession: boolean;
+  /** What a start follows, as the hook's input has it. */
+  source: unknown;
 }
 
 /** The facts after `event`, or null when it leaves nothing to write. */
@@ -27,15 +29,16 @@ export function nextFacts(old: Facts | null, event: FactsEvent, at: Date): Facts
     return old?.claudePid === event.claudePid ? { ...old, endedAt: now } : null;
   }
   const { agent, project, conversation, folder, branch, claudePid } = event;
-  // A start says nothing of the mode, so it stays with the process it was seen in: `modeOf` then
-  // knows it after a compaction, and not after a resume.
+  // A start says nothing of the mode. Only after a compaction is it still the last one seen: one
+  // process can leave a conversation, change its mode in another and come back.
+  const same = event.source === 'compact' ? old : null;
   const next: Facts = {
     ...{ version: 1, agent, project, conversation, folder, branch, claudePid },
     startedAt: old?.startedAt ?? now,
     lastPromptAt: old?.lastPromptAt ?? null,
     prompts: old?.prompts ?? 0,
-    mode: old?.mode ?? null,
-    modePid: old?.modePid ?? null,
+    mode: same?.mode ?? null,
+    modePid: same?.modePid ?? null,
     endedAt: null,
     askedAt: old?.askedAt ?? null,
   };

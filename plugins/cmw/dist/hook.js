@@ -888,13 +888,14 @@ function nextFacts(old, event, at) {
     return old?.claudePid === event.claudePid ? { ...old, endedAt: now } : null;
   }
   const { agent, project, conversation, folder, branch, claudePid } = event;
+  const same = event.source === "compact" ? old : null;
   const next = {
     ...{ version: 1, agent, project, conversation, folder, branch, claudePid },
     startedAt: old?.startedAt ?? now,
     lastPromptAt: old?.lastPromptAt ?? null,
     prompts: old?.prompts ?? 0,
-    mode: old?.mode ?? null,
-    modePid: old?.modePid ?? null,
+    mode: same?.mode ?? null,
+    modePid: same?.modePid ?? null,
     endedAt: null,
     askedAt: old?.askedAt ?? null
   };
@@ -1044,7 +1045,8 @@ function keep(input, env, home) {
       branch: at.checkout && branchOf(at.checkout, o),
       claudePid: Number(pid),
       mode: input?.permission_mode,
-      fromSession: tagged(input?.prompt)
+      fromSession: tagged(input?.prompt),
+      source: input?.source
     },
     now
   );

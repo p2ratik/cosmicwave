@@ -8,7 +8,7 @@ const event = (kind: FactsEvent['kind'], change: Partial<FactsEvent> = {}): Fact
   ...{ kind, agent: AGENT, project: PROJECT, conversation: CONVERSATION },
   ...{ folder: '/work/app', branch: 'feature/login', claudePid: 4242 },
   // Claude Code gives a mode on prompts only.
-  ...{ mode: kind === 'prompt' ? 'auto' : undefined, fromSession: false },
+  ...{ mode: kind === 'prompt' ? 'auto' : undefined, fromSession: false, source: undefined },
   ...change,
 });
 
@@ -31,18 +31,36 @@ describe('a start', () => {
   it('of a conversation with facts keeps when it began, its prompts and when it was asked', () => {
     const old = facts({ endedAt: ago(1), askedAt: 3 });
     const now = { folder: '/work/app/web', branch: 'main', claudePid: 5 };
-    expect(nextFacts(old, event('start', now), at)).toEqual({ ...old, ...now, endedAt: null });
+    const unknown = { mode: null, modePid: null };
+    expect(nextFacts(old, event('start', now), at)).toEqual({
+      ...{ ...old, ...now, ...unknown, endedAt: null },
+    });
   });
 
-  it('in another process (resumed): no mode until its prompt', () => {
-    const resumed = after(facts(), event('start', { claudePid: 5 }));
-    expect(mode(resumed)).toBeNull();
-    expect(mode(after(resumed, event('prompt', { claudePid: 5 })))).toBe('auto');
+  it.each([5, 4242])(
+    'resumed in process %i, another or the same: no mode until its prompt',
+    (claudePid) => {
+      const resumed = after(facts(), event('start', { claudePid, source: 'resume' }));
+      expect(resumed).toMatchObject({ mode: null, modePid: null });
+      expect(mode(after(resumed, event('prompt', { claudePid })))).toBe('auto');
+    },
+  );
+
+  it('after a compaction: the mode stays', () => {
+    expect(mode(after(facts(), event('start', { source: 'compact' })))).toBe('acceptEdits');
   });
 
-  it('in the same process (compacted): the mode stays', () => {
-    expect(mode(after(facts(), event('start')))).toBe('acceptEdits');
+  it('said to be a compaction, but in another process: no mode', () => {
+    const e = event('start', { source: 'compact', claudePid: 5 });
+    expect(mode(after(facts(), e))).toBeNull();
   });
+
+  it.each(['startup', 'clear', 'something new', undefined, 7])(
+    'with source %j: no mode',
+    (source) => {
+      expect(mode(after(facts(), event('start', { source })))).toBeNull();
+    },
+  );
 });
 
 describe('a prompt', () => {
