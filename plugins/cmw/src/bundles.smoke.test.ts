@@ -15,6 +15,7 @@ import { ReportedEvent } from '@cosmicwave/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LIST_AGENTS, SEND_DENIED } from './guard/send';
 import { WINDOW_LABEL } from './hook/prompt';
+import { setUpWindow } from './hook.fixture';
 import { FORWARD_TTL_MS, writeForward } from './relay/forward-record';
 import { type LocalSession, localSessionFile, replyNote } from './relay/local-session';
 import { pointerText } from './relay/pointer';
@@ -228,6 +229,19 @@ describe('the built hook and guard bundles', () => {
     expect(modeOfA()).toBeNull();
     prompt(A, 'bypassPermissions');
     expect(modeOfA()).toBe('bypassPermissions');
+  });
+
+  it('the hook asks a private session for its work note at the third prompt', () => {
+    const cwd = join(base, 'web');
+    mkdirSync(cwd);
+    setUpWindow(join(base, 'home'), 'bob-agent');
+    const session_id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+    const env = { CLAUDE_PID: '4242', CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
+    const input = { hook_event_name: 'UserPromptSubmit', prompt: 'go on', session_id, cwd };
+    const [first, second, third] = [1, 2, 3].map(() => run('hook', input, env));
+    expect([first?.stdout, second?.stdout]).toEqual(['', '']);
+    expect(third).toMatchObject({ status: 0, stderr: '' });
+    expect(context(third?.stdout ?? '')).toMatch(/^Cosmicwave: your work note is missing\. /);
   });
 
   it('the hook writes cc-<CLAUDE_PID>.json at session start and deletes it at its end', () => {

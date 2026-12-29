@@ -1,6 +1,6 @@
 // How a conversation's facts follow from what the hook sees. Pure and built-ins only: the hook's
 // bundle imports this.
-import { type Facts, MODE } from './records';
+import { cleanBranch, type Facts, MODE } from './records';
 
 /** One run of the hook in a session. */
 export interface FactsEvent {
@@ -11,6 +11,7 @@ export interface FactsEvent {
   conversation: string;
   /** Where Claude Code started the session. */
   folder: string;
+  /** As git has it. */
   branch: string | null;
   claudePid: number;
   /** The permission mode as the hook's input has it: on prompts only. */
@@ -28,7 +29,8 @@ export function nextFacts(old: Facts | null, event: FactsEvent, at: Date): Facts
     // From another process than the last one seen: the conversation was resumed there and goes on.
     return old?.claudePid === event.claudePid ? { ...old, endedAt: now } : null;
   }
-  const { agent, project, conversation, folder, branch, claudePid } = event;
+  const { agent, project, conversation, folder, claudePid } = event;
+  const branch = cleanBranch(event.branch);
   // A start says nothing of the mode. Only after a compaction is it still the last one seen: one
   // process can leave a conversation, change its mode in another and come back.
   const same = event.source === 'compact' ? old : null;

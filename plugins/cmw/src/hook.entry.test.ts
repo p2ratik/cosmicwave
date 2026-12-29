@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -11,18 +10,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { PLUGIN_CHANNEL, windowFiles } from '@cosmicwave/common/window';
 import { ReportedEvent } from '@cosmicwave/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NOT_MESH, WINDOW_LABEL } from './hook/prompt';
+import { runHook } from './hook.fixture';
 import { replyNote } from './relay/local-session';
 import { HINT_RENAMED, HINT_SETUP, HINT_START } from './window/session-start';
-
-// The prompt hook as Claude Code runs it: a process with the event on stdin. tsx stands in for the
-// bundle; home and plugin data are temp folders, never the real ones.
-const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-const ARGS = ['--import', 'tsx', 'plugins/cmw/src/hook.ts'];
 
 let base: string;
 beforeEach(() => {
@@ -30,38 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
-/** Runs the hook with `stdin`; the hook may stop reading a long one, so a broken pipe is fine. */
-async function hook(stdin: string, env: Record<string, string>) {
-  const clean = { ...process.env };
-  for (const k of [
-    'COSMICWAVE_MESH_WINDOW',
-    'COSMICWAVE_MESH_WINDOW_HINT',
-    'CLAUDE_PLUGIN_DATA',
-    'CLAUDE_PID',
-  ])
-    delete clean[k];
-  // Task 10b: options inherited from a Claude Code session running these tests are stubbed empty.
-  for (const k of Object.keys(clean)) if (k.startsWith('CLAUDE_PLUGIN_OPTION_')) clean[k] = '';
-  const home = join(base, 'home');
-  const child = spawn(process.execPath, ARGS, {
-    cwd: ROOT,
-    env: {
-      ...clean,
-      HOME: home,
-      USERPROFILE: home,
-      CLAUDE_PLUGIN_DATA: join(base, 'data'),
-      ...env,
-    },
-  });
-  let stdout = '';
-  child.stdout.on('data', (c) => {
-    stdout += c;
-  });
-  child.stdin.on('error', () => undefined);
-  child.stdin.end(stdin);
-  const status = await new Promise<number | null>((r) => child.on('close', (code) => r(code)));
-  return { status, stdout };
-}
+const hook = (stdin: string, env: Record<string, string>) => runHook(base, stdin, env);
 
 const turn = (body: string) =>
   JSON.stringify({

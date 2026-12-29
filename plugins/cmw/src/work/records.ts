@@ -99,7 +99,8 @@ const isTime = (v: unknown): v is string =>
   typeof v === 'string' && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v;
 const orNull = <T>(is: (v: unknown) => v is T, v: unknown): v is T | null => v === null || is(v);
 const isText = (v: unknown): v is string => typeof v === 'string';
-const cleanBranch = (branch: string | null) => branch && cleanLine(branch, BRANCH_MAX);
+/** A branch as facts and notes have it, so that the two compare. */
+export const cleanBranch = (branch: string | null) => branch && cleanLine(branch, BRANCH_MAX);
 
 /** Whether the three parts of a file's name are what they should be, checked before any path is
  * built from them. */

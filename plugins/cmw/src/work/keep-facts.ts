@@ -2,10 +2,12 @@
 // imports this.
 import { hookAgentId } from '../agent-id';
 import { tagged } from '../hook/prompt';
+import { windowStartState } from '../window/start-state';
 import { branchOf } from './branch';
 import { type FactsEvent, nextFacts } from './facts';
 import { projectAt, projectKey } from './project';
-import { pruneWork, readFactsOf, workPlace, writeFacts } from './store';
+import { askForNote } from './remind';
+import { pruneWork, readFactsOf, readNote, workPlace, writeFacts } from './store';
 
 /** The fields read from the hook's input; of `prompt`, only how it starts. */
 interface Input {
@@ -23,26 +25,29 @@ const KINDS = new Map<unknown, FactsEvent['kind']>([
   ['SessionEnd', 'end'],
 ]);
 
-function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): void {
+function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string | null {
   const kind = KINDS.get(input?.hook_event_name);
   const conversation = input?.session_id;
   // The same folder as the MCP server's, or the two would file one session under two projects.
   const folder = env.CLAUDE_PROJECT_DIR ?? input?.cwd;
   const pid = /^[1-9]\d{0,9}$/.exec(env.CLAUDE_PID ?? '')?.[0];
-  if (!kind || !pid || env.COSMICWAVE_MESH_WINDOW) return;
+  const marked = !!env.COSMICWAVE_MESH_WINDOW;
+  if (!kind || !pid || marked) return null;
   // The store refuses a conversation that is no id.
-  if (typeof folder !== 'string' || typeof conversation !== 'string') return;
+  if (typeof folder !== 'string' || typeof conversation !== 'string') return null;
   const place = workPlace(home, hookAgentId(env, home));
-  if (!place) return;
-  const o = { platform: process.platform, home };
+  if (!place) return null;
+  const { platform } = process;
+  const o = { platform, home };
   const at = projectAt(folder, o);
-  if (!at) return;
+  if (!at) return null;
 
   const now = new Date();
   // Before the old facts are read: a conversation resumed after they expired begins anew, and what
   // is written now is not deleted.
   if (kind === 'start') pruneWork(place, now.getTime());
   const project = projectKey(at.root);
+  const fromSession = tagged(input?.prompt);
   const facts = nextFacts(
     readFactsOf(place, project, conversation),
     {
@@ -50,20 +55,34 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): void {
       branch: at.checkout && branchOf(at.checkout, o),
       claudePid: Number(pid),
       mode: input?.permission_mode,
-      fromSession: tagged(input?.prompt),
+      fromSession,
       source: input?.source,
     },
     now,
   );
-  if (facts) writeFacts(place, facts);
+  if (!facts) return null;
+  const line =
+    kind === 'prompt' && !fromSession
+      ? askForNote({
+          facts,
+          note: readNote(place, project, conversation),
+          windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
+          marked,
+          nowMs: now.getTime(),
+        })
+      : null;
+  // Asked only if that is written down too, or the line would come on every prompt.
+  const wrote = writeFacts(place, line ? { ...facts, askedAt: facts.prompts } : facts);
+  return wrote ? line : null;
 }
 
-/** Records what this run of the hook says about its session. Never throws: a full disk or a locked
- * folder must not cost a prompt anything. */
-export function keepFacts(input: unknown, env: NodeJS.ProcessEnv, home: string): void {
+/** Records what this run of the hook says about its session, and returns the line that asks for its
+ * work note when that is due. Never throws: a full disk or a locked folder must not cost a prompt
+ * anything. */
+export function keepFacts(input: unknown, env: NodeJS.ProcessEnv, home: string): string | null {
   try {
-    keep(input as Input | null, env, home);
+    return keep(input as Input | null, env, home);
   } catch {
-    // The next prompt tries again.
+    return null; // The next prompt tries again.
   }
 }

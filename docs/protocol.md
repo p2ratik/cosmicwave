@@ -461,7 +461,7 @@ Reported with `telemetry.report`:
 | `delivery` | plugin | `message`, `thread`, `stage` (`received`, `pushed`, `push_failed`, `deduped`, `held`), `sinceReceivedMs` |
 | `relay` | plugin, guard | `message`, `thread`, `stage`: `pushed` (the window pushed the pointer), `claimed` (the guard passed its `SendMessage`), `expired` (its record expired unclaimed). `denied` is in the schema but not recorded: a refused `SendMessage` is a `guard` event. `reason` is reserved: nothing sets it yet |
 | `guard` | guard | `tool`, `decision` (`deny`, `ask`), `reason`, and `key` for `send.unknown_key` |
-| `hook` | hook | `note` (`note_shown`, `pull_shown`, `pointer_labelled`, `window_labelled`, `not_mesh_labelled`, `error`) and an optional `unread` count |
+| `hook` | hook | `note` (`note_shown`, `pull_shown`, `pointer_labelled`, `window_labelled`, `not_mesh_labelled`, `work_note_asked`, `error`) and an optional `unread` count |
 | `dropped` | plugin | `count`: events the plugin lost (a gap marker) |
 
 The hub's own:
@@ -564,6 +564,9 @@ Other hook events carry the session the hook ran in.
 - **Result:** `{ events, text, truncated }`. `events` are the newest `limit` matches, oldest
   first, each with `agent` and `receivedAt`. `text` is the timeline below. `truncated` says more
   matched than are shown.
+- **A reader older than the hub:** the caller checks the whole result against its own schemas, so
+  one event with a kind, note or code it doesn't know makes the call fail. Update that plugin or CLI,
+  or ask for a time range without the event.
 - **Reply size:** the reply carries both `events` and `text`, and NATS refuses a payload over its
   1 MB `max_payload`. So the hub keeps a reply under about 700 KB (`MAX_REPLY_BYTES`): past that it
   leaves out the oldest events and sets `truncated`.

@@ -887,7 +887,8 @@ function nextFacts(old, event, at) {
   if (event.kind === "end") {
     return old?.claudePid === event.claudePid ? { ...old, endedAt: now } : null;
   }
-  const { agent, project, conversation, folder, branch, claudePid } = event;
+  const { agent, project, conversation, folder, claudePid } = event;
+  const branch = cleanBranch(event.branch);
   const same = event.source === "compact" ? old : null;
   const next = {
     ...{ version: 1, agent, project, conversation, folder, branch, claudePid },
@@ -908,6 +909,26 @@ function nextFacts(old, event, at) {
     mode,
     modePid: mode === null ? null : claudePid
   };
+}
+
+// src/work/remind.ts
+var FIRST_AT = 3;
+var REPEAT_AFTER = 10;
+var OLD_PROMPTS = 20;
+var OLD_MS = 2 * 36e5;
+function noteState(facts, note, nowMs) {
+  if (!note) return "missing";
+  if (facts.branch && note.branch && facts.branch !== note.branch) return "old";
+  const aged = facts.prompts - note.prompts >= OLD_PROMPTS && nowMs - Date.parse(note.at) >= OLD_MS;
+  return aged ? "old" : "fine";
+}
+function askForNote({ facts, note, windowSetUp, marked, nowMs }) {
+  const { prompts, askedAt } = facts;
+  if (marked || prompts < FIRST_AT) return null;
+  if (askedAt !== null && prompts - askedAt < REPEAT_AFTER) return null;
+  const state = noteState(facts, note, nowMs);
+  if (state === "fine" || !windowSetUp()) return null;
+  return `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; only your own mesh window on this laptop reads it.`;
 }
 
 // src/work/store.ts
@@ -1028,16 +1049,19 @@ function keep(input, env, home) {
   const conversation = input?.session_id;
   const folder = env.CLAUDE_PROJECT_DIR ?? input?.cwd;
   const pid = /^[1-9]\d{0,9}$/.exec(env.CLAUDE_PID ?? "")?.[0];
-  if (!kind || !pid || env.COSMICWAVE_MESH_WINDOW) return;
-  if (typeof folder !== "string" || typeof conversation !== "string") return;
+  const marked = !!env.COSMICWAVE_MESH_WINDOW;
+  if (!kind || !pid || marked) return null;
+  if (typeof folder !== "string" || typeof conversation !== "string") return null;
   const place = workPlace(home, hookAgentId(env, home));
-  if (!place) return;
-  const o = { platform: process.platform, home };
+  if (!place) return null;
+  const { platform } = process;
+  const o = { platform, home };
   const at = projectAt(folder, o);
-  if (!at) return;
+  if (!at) return null;
   const now = /* @__PURE__ */ new Date();
   if (kind === "start") pruneWork(place, now.getTime());
   const project = projectKey(at.root);
+  const fromSession = tagged(input?.prompt);
   const facts = nextFacts(
     readFactsOf(place, project, conversation),
     {
@@ -1045,17 +1069,27 @@ function keep(input, env, home) {
       branch: at.checkout && branchOf(at.checkout, o),
       claudePid: Number(pid),
       mode: input?.permission_mode,
-      fromSession: tagged(input?.prompt),
+      fromSession,
       source: input?.source
     },
     now
   );
-  if (facts) writeFacts(place, facts);
+  if (!facts) return null;
+  const line = kind === "prompt" && !fromSession ? askForNote({
+    facts,
+    note: readNote(place, project, conversation),
+    windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
+    marked,
+    nowMs: now.getTime()
+  }) : null;
+  const wrote = writeFacts(place, line ? { ...facts, askedAt: facts.prompts } : facts);
+  return wrote ? line : null;
 }
 function keepFacts(input, env, home) {
   try {
-    keep(input, env, home);
+    return keep(input, env, home);
   } catch {
+    return null;
   }
 }
 
@@ -1150,8 +1184,12 @@ function pullLine(states, dirs) {
   leaveEvent("hook", session, () => ({ kind: "hook", note: "pull_shown", unread }));
   return line;
 }
-function prompted(event, pull, line) {
-  const context = [pull, line?.line.text].filter(Boolean).join("\n");
+function askLine(text, dirs) {
+  return text ? added({ text, note: "work_note_asked" }, ownSession(dirs, Date.now())) : null;
+}
+function prompted(event, pull, all) {
+  const lines = all.filter((a) => a !== null);
+  const context = [pull, ...lines.map((a) => a.line.text)].filter(Boolean).join("\n");
   if (context) {
     process.stdout.write(
       JSON.stringify({
@@ -1159,9 +1197,10 @@ function prompted(event, pull, line) {
       })
     );
   }
-  if (!line) return;
-  const { note, unread } = line.line;
-  leaveEvent("hook", line.session, () => ({ kind: "hook", note, unread }));
+  for (const { line, session } of lines) {
+    const { note, unread } = line;
+    leaveEvent("hook", session, () => ({ kind: "hook", note, unread }));
+  }
 }
 async function main() {
   const text = await readStdin();
@@ -1172,7 +1211,7 @@ async function main() {
   if (typeof event !== "string" || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (dir) recordConversation(event, dir, input);
-  keepFacts(input, process.env, homedir3());
+  const ask = keepFacts(input, process.env, homedir3());
   if (event === "SessionEnd") return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));
   const states = selectStates(
@@ -1183,7 +1222,7 @@ async function main() {
   );
   const pull = pullLine(states, dirs);
   if (event !== "SessionStart") {
-    prompted(event, pull, unread ?? promptLine(input?.prompt, dirs));
+    prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
     return;
   }
   const start = sessionStart(input?.source);

@@ -47558,6 +47558,7 @@ var HOOK_NOTES = [
   "pointer_labelled",
   "window_labelled",
   "not_mesh_labelled",
+  "work_note_asked",
   "error"
 ];
 var HUB_SESSION_PHASES = [

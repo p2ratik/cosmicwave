@@ -1267,7 +1267,8 @@ A teammate's plugin reports:
   another MCP server's), deny or ask, and a reason code, plus the key's name for
   `send.unknown_key`;
 - **the hook:** which fixed line it added to a prompt (a reply note, a pull-only session's line, a
-  pointer or cross-session label), with an unread count, and its own failures;
+  pointer or cross-session label, or the line that asks a private session for its work note, with
+  nothing of the note or of why it asked), with an unread count, and its own failures;
 - **gaps:** how many events were lost on the way ([below](#threats-and-mitigations), "No silent
   gaps").
 

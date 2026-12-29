@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import { HOME_DIR } from '@cosmicwave/common/mesh-home';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixture, mesh } from '../guard/paths.fixture';
+import { setUpWindow } from '../hook.fixture';
 import { keepFacts } from './keep-facts';
 import { projectKey } from './project';
 import type { Place } from './records';
-import { AGENT, CONVERSATION, DAY, facts, note } from './records.fixture';
+import { AGENT, CONVERSATION, DAY, facts, note, TOKEN } from './records.fixture';
 import { readFactsOf, readNote, writeFacts, writeNote } from './store';
 
 // The real file system, except that a test can fill the disk.
@@ -124,5 +125,77 @@ describe('keepFacts', () => {
     });
     expect(() => keepFacts(prompt(), env, home)).not.toThrow();
     expect(kept()).toEqual(before);
+  });
+});
+
+describe('asking for the work note', () => {
+  const MISSING = expect.stringContaining('your work note is missing');
+  const prompts = (n: number, change?: object) =>
+    Array.from({ length: n }, () => keepFacts(prompt(change), env, home));
+  const fullDisk = () =>
+    vi.mocked(fs.writeFileSync).mockImplementationOnce(() => {
+      throw new Error('ENOSPC');
+    });
+
+  it('asks at the third prompt and the thirteenth, and the facts say when', () => {
+    setUpWindow(home, AGENT);
+    expect(keepFacts(start(), env, home)).toBeNull();
+    expect(prompts(3)).toEqual([null, null, MISSING]);
+    expect(kept()).toMatchObject({ prompts: 3, askedAt: 3 });
+    expect(prompts(10)).toEqual([...Array(9).fill(null), MISSING]);
+    expect(kept()).toMatchObject({ prompts: 13, askedAt: 13 });
+  });
+
+  it('writes the facts once a prompt, the asking included', () => {
+    setUpWindow(home, AGENT);
+    prompts(2);
+    vi.mocked(fs.writeFileSync).mockClear();
+    expect(prompts(1)).toEqual([MISSING]);
+    expect(fs.writeFileSync).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a session whose note is fine alone', () => {
+    setUpWindow(home, AGENT);
+    prompts(2);
+    const at = new Date().toISOString();
+    writeNote(place, note({ project: projectKey(repo), branch: 'main', prompts: 2, at }));
+    expect(prompts(12)).toEqual(Array(12).fill(null));
+    expect(kept()?.askedAt).toBeNull();
+  });
+
+  it('never on a pointer from the window, nor any message from another session', () => {
+    setUpWindow(home, AGENT);
+    writeFacts(place, facts({ project: projectKey(repo), prompts: 5 }));
+    const text = '<cross-session-message from="uds:x">\nhi\n</cross-session-message>';
+    expect(prompts(1, { prompt: text })).toEqual([null]);
+    expect(prompts(1)).toEqual([MISSING]);
+  });
+
+  it("asks nothing where the window is another agent's, or there is none", () => {
+    expect(prompts(4)).toEqual(Array(4).fill(null));
+    setUpWindow(home, 'alice-agent');
+    expect(prompts(1)).toEqual([null]);
+    expect(kept()?.askedAt).toBeNull();
+  });
+
+  it('does not ask while the facts cannot be written, or every prompt would', () => {
+    setUpWindow(home, AGENT);
+    prompts(2);
+    fullDisk();
+    expect(prompts(2)).toEqual([null, MISSING]);
+  });
+
+  it("a branch whose name the note's file has cleaned is still the same branch", () => {
+    setUpWindow(home, AGENT);
+    const folder = mesh(repo, 'mesh-a', `fix/${TOKEN}`);
+    env = { ...env, CLAUDE_PROJECT_DIR: folder };
+    prompts(2);
+    const branch = kept()?.branch ?? null;
+    expect(branch).toBe('fix/[REDACTED]');
+    const at = new Date().toISOString();
+    writeNote(place, note({ project: projectKey(repo), branch, prompts: 2, at }));
+    expect(prompts(1)).toEqual([null]);
+    mesh(repo, 'mesh-a', 'fix/other');
+    expect(prompts(1)).toEqual([expect.stringContaining('your work note is old')]);
   });
 });

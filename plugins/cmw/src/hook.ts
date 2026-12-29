@@ -31,9 +31,10 @@ import { keepFacts } from './work/keep-facts';
  * on a cross-session turn a label saying whether it is a verified pointer from its
  * mesh window. Session start and each prompt record the conversation id for the MCP server and
  * session end deletes it. Each run also keeps a few facts about a private session in a file on the
- * laptop (work/keep-facts.ts), never the prompt's text. It prints nothing otherwise, never fails
- * the prompt and always exits 0. Each note or label it adds leaves a timeline event (the note
- * and a count, never the prompt). Node built-ins only: it runs on every prompt.
+ * laptop (work/keep-facts.ts), never the prompt's text, and now and then a prompt there gets a line
+ * that asks for the session's work note. It prints nothing otherwise, never fails the prompt and
+ * always exits 0. Each line it adds leaves a timeline event (which line and a count, never the
+ * prompt). Node built-ins only: it runs on every prompt.
  */
 
 const EVENTS = new Set(['UserPromptSubmit', 'SessionStart', 'SessionEnd']);
@@ -169,9 +170,15 @@ function pullLine(states: readonly PullState[], dirs: readonly string[]): string
   return line;
 }
 
-/** UserPromptSubmit's output, then the line's timeline event (its note and count only). */
-function prompted(event: string, pull: string | null, line: Added | null): void {
-  const context = [pull, line?.line.text].filter(Boolean).join('\n');
+/** The line that asks a private session for its work note. */
+function askLine(text: string | null, dirs: readonly string[]): Added | null {
+  return text ? added({ text, note: 'work_note_asked' }, ownSession(dirs, Date.now())) : null;
+}
+
+/** UserPromptSubmit's output, then each line's timeline event (its note and count only). */
+function prompted(event: string, pull: string | null, all: readonly (Added | null)[]): void {
+  const lines = all.filter((a) => a !== null);
+  const context = [pull, ...lines.map((a) => a.line.text)].filter(Boolean).join('\n');
   if (context) {
     process.stdout.write(
       JSON.stringify({
@@ -179,9 +186,10 @@ function prompted(event: string, pull: string | null, line: Added | null): void 
       }),
     );
   }
-  if (!line) return;
-  const { note, unread } = line.line;
-  leaveEvent('hook', line.session, () => ({ kind: 'hook', note, unread }));
+  for (const { line, session } of lines) {
+    const { note, unread } = line;
+    leaveEvent('hook', session, () => ({ kind: 'hook', note, unread }));
+  }
 }
 
 async function main(): Promise<void> {
@@ -193,7 +201,7 @@ async function main(): Promise<void> {
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (dir) recordConversation(event, dir, input);
-  keepFacts(input, process.env, homedir());
+  const ask = keepFacts(input, process.env, homedir());
   if (event === 'SessionEnd') return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));
   const states = selectStates(
@@ -204,7 +212,7 @@ async function main(): Promise<void> {
   );
   const pull = pullLine(states, dirs);
   if (event !== 'SessionStart') {
-    prompted(event, pull, unread ?? promptLine(input?.prompt, dirs));
+    prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
     return;
   }
   const start = sessionStart(input?.source);
