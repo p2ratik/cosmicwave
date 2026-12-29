@@ -89,6 +89,35 @@ describe('cleanLine', () => {
     expect(cleanLine(`${ESC}[32mok${ESC}[0m ${name}hunter2`, 200)).not.toContain('hunter2');
   });
 
+  it.each([
+    ['a cursor move before a value', `password: ${ESC}[12;40Hhunter2`],
+    ['a cursor move on both sides of the sign', `password${ESC}[1C=${ESC}[1Chunter2`],
+    ['a mode code before a value in quotes', `password=${ESC}[?25h"correct hunter2"`],
+    ['a mode code after Bearer', `Bearer ${ESC}[?25h${'abcdefghijklmnop'}hunter2`],
+    [
+      'a cursor move inside a token',
+      `${TOKEN.slice(0, 12)}${ESC}[2;1H${TOKEN.slice(12, -7)}hunter2`,
+    ],
+  ])('%s hides no secret', (_what, text) => {
+    expect(cleanLine(text, 200)).toMatch(/\[REDACTED\]"?$/);
+    expect(cleanLine(text, 200)).not.toContain('hunter2');
+  });
+
+  it.each([
+    'PASSWORD=',
+    'Password: ',
+    'TOKEN=',
+    'API_KEY=',
+    'SECRET=',
+    'password=',
+    'token=',
+    'api_key=',
+  ])('the value of %s is redacted after an unfinished code', (name) => {
+    for (const code of [`${ESC}[`, `${ESC}[31`]) {
+      expect(cleanLine(`${code}${name}hunter2`, 200)).not.toContain('hunter2');
+    }
+  });
+
   it('a password in quotes is redacted whole after a colour code', () => {
     const text = `password=${ESC}[31m"correct horse"${ESC}[0m`;
     expect(cleanLine(text, 200)).toBe('password="[REDACTED]"');

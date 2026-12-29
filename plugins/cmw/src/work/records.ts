@@ -57,10 +57,10 @@ const BRANCH_MAX = 255;
 const PROJECT_KEY = /^[0-9a-f]{16}$/;
 const MODE = /^[A-Za-z]{1,32}$/;
 
-// Only the codes that colour or erase: a letter that ends any other code may be the first of a token
-// after an unfinished one, so those lose their escape character and stay as text.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the escape that starts a terminal code
-const COLOUR_CODE = /(?:\u001b\[|\u009b)[0-?]*[mK]/g;
+// A letter that could start a token or a secret's name is left: the code before it may be unfinished.
+const TERMINAL_CODE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the escape that starts a terminal code
+  /(?:\u001b\[|\u009b)[0-?]*(?:[C-HJ-LXdfhlmnqru@~]|A(?![KS]IA|[Pp][Ii][_-]?[Kk])|B(?!earer)|P(?![Aa][Ss][Ss])|T(?![Oo][Kk][Ee][Nn])| q)/g;
 /** Format characters and others that show nothing, and control characters that are not spaces. */
 const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\s\u0085])\p{Cc}/gu;
 
@@ -73,7 +73,7 @@ const JOINED = /\0[!-~]/;
  * the cut, because half a token matches none.
  */
 export function cleanLine(text: string, max: number): string {
-  const marked = text.replace(COLOUR_CODE, '\0').replace(UNSEEN, '\0');
+  const marked = text.replace(TERMINAL_CODE, '\0').replace(UNSEEN, '\0');
   const plain = marked
     .replaceAll('\0', '')
     .replace(/[\s\u0085]+/g, ' ')
