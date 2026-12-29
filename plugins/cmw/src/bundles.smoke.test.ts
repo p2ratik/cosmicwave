@@ -152,6 +152,7 @@ describe('the built hook and guard bundles', () => {
       claudeSessionId: null,
       projectDir: base,
       relay: true,
+      used: true,
       threads: 2,
       from: ['alice-agent'],
       updatedAt: new Date().toISOString(),

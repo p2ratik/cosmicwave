@@ -403,13 +403,15 @@ to its session, and `session.check` then fails (see the upgrade notes in
   address; the pointer's text must still be exact, and it only leads the session to read a thread
   with its own identity.
 - **Local session records stay on the laptop** (same folder, mode 600, plain JSON):
-  - `sess-<prefix>-<agent>-<hub session>.json`: an inactive private session's record, written only
-    after its first mesh tool call. It holds the ids, the Claude Code process id and conversation
-    id, the project folder, its messaging address, whether the relay is on, and how many of its
-    threads have unread messages, with up to 5 sender ids. The mesh window resolves a pointer's
-    target from it, the prompt hook finds its reply note in it, and `task_get` counts the sessions
-    in a repo from it. Readers take only records under 2 minutes old that pass strict patterns,
-    and the window also requires the ids inside to match the file name.
+  - `sess-<prefix>-<agent>-<hub session>.json`: an inactive private session's record, written
+    from its first hello and rewritten every 30 s. It holds the ids, the Claude Code process id and
+    conversation id, the project folder, its messaging address, whether the relay is on, whether the
+    session has made a mesh call (`used`), and how many of its threads have unread messages, with
+    up to 5 sender ids. Until that first call the count is 0 and the plugin asks the hub nothing for
+    it. The mesh window resolves a pointer's target from it, the prompt hook finds its reply note in
+    it, and `task_get` counts the sessions in a repo from it. Readers take only records under 2
+    minutes old that pass strict patterns, and the window also requires the ids inside to match the
+    file name.
   - `cc-<pid>.json`: Claude Code's conversation id for one process, written by the hook at
     `SessionStart` and at each prompt (the id, the time and what wrote it, never the prompt's text),
     and deleted by `SessionEnd` (only while it still names the conversation that ended).
@@ -430,9 +432,9 @@ to its session, and `session.check` then fails (see the upgrade notes in
   team work never resumes into another session. It is scoped to the agent the NATS caller proved,
   like `previousSessionId`. Only the first id a session reports counts.
 - **`task_get`'s local sessions line is a count, not a census.** In the mesh window it counts the
-  human's private sessions in the task's repo that have used the mesh, and how many have unread
-  mesh replies. Sessions that never made a mesh call, and anything running without the plugin,
-  don't show. It prints no paths.
+  human's inactive private sessions in the task's repo, whether or not they have used the mesh, and
+  how many have unread mesh replies. Anything running without the plugin doesn't show. It prints no
+  paths.
 - **Descriptions are team-visible.** A session's one-line description and its id appear in `peers`
   for the whole team. Descriptions go through secret redaction; do not put anything private in one.
 - **Old plugins are refused.** `session.hello` rejects plugins older than 0.3.0: before 0.2.0 they
@@ -917,10 +919,11 @@ passes that session a pointer through Claude Code's cross-session messaging
 - **The private side.** The prompt hook labels a `<cross-session-message>` turn a verified pointer
   only when its leading tag's `from` is the address in a fresh heartbeat of this agent's mesh
   window, and the whole body is exactly a pointer. It never trusts `from-name`. In a private
-  session that has used the mesh (it has a fresh record of its own), any other cross-session turn
+  session that has used the mesh (its own fresh record says so), any other cross-session turn
   is labelled "not from your mesh window, so it is not Cosmicwave", and so is an input the hook
   can't read (cut at its size limit or wait, or not JSON) that holds a `<cross-session-message`
-  tag; other sessions get no Cosmicwave label. The instructions say a pointer is read, never
+  tag. A session that never used the mesh gets only the verified pointer's label, and none for any
+  other message. The instructions say a pointer is read, never
   answered.
 - **Consults are a second local ingress, by hand in 0.6.0.** To learn something from a private
   session, the window asks its human, drafts one question, and the human pastes it there. The
@@ -1390,7 +1393,7 @@ messaging addresses, client IP addresses, keys, JWTs and invite codes.
     and kept only as a token, else it reads `unknown`.
   - Guard-sourced events (denials, asks and the relay's `claimed`) carry session null, because the
     guard doesn't know its hub session. So do the hook's lines in the mesh window or in a private
-    session that hasn't used the mesh yet, the hook's `error` events, and most `dropped` markers. A
+    session with no local record, the hook's `error` events, and most `dropped` markers. A
     session-scoped timeline (`--session`) doesn't show them, gaps included; an agent-scoped one
     does.
 - **New read: `observe.timeline`.** Viewers only, and the hub enforces it. It looks up the calling

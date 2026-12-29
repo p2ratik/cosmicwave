@@ -162,7 +162,8 @@ var HUB_SESSION = /^s-[a-z0-9]{12}$/;
 var valid = (re, v) => typeof v === "string" && re.test(v);
 var isLocalSessionFile = (name) => name.startsWith("sess-") && name.endsWith(".json");
 function localSessionRecord(base, peek, updatedAt) {
-  const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId, projectDir, relay } = base;
+  const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId } = base;
+  const { projectDir, relay, used } = base;
   const { threads, from } = peek;
   return {
     agentId,
@@ -173,6 +174,7 @@ function localSessionRecord(base, peek, updatedAt) {
     claudeSessionId,
     projectDir,
     relay,
+    used,
     threads,
     from: [...from],
     updatedAt
@@ -181,11 +183,12 @@ function localSessionRecord(base, peek, updatedAt) {
 function parseLocalSession(value) {
   if (typeof value !== "object" || value === null) return null;
   const v = value;
-  const ok = valid(PARTICIPANT_ID, v.agentId) && valid(PREFIX, v.prefix) && valid(HUB_SESSION, v.hubSessionId) && (v.uds === null || typeof v.uds === "string") && Number.isInteger(v.claudePid) && v.claudePid > 0 && (v.claudeSessionId === null || typeof v.claudeSessionId === "string") && typeof v.projectDir === "string" && typeof v.relay === "boolean" && Number.isInteger(v.threads) && v.threads >= 0 && Array.isArray(v.from) && typeof v.updatedAt === "string";
+  const ok = valid(PARTICIPANT_ID, v.agentId) && valid(PREFIX, v.prefix) && valid(HUB_SESSION, v.hubSessionId) && (v.uds === null || typeof v.uds === "string") && Number.isInteger(v.claudePid) && v.claudePid > 0 && (v.claudeSessionId === null || typeof v.claudeSessionId === "string") && typeof v.projectDir === "string" && typeof v.relay === "boolean" && (v.used === void 0 || typeof v.used === "boolean") && Number.isInteger(v.threads) && v.threads >= 0 && Array.isArray(v.from) && typeof v.updatedAt === "string";
   if (!ok) return null;
   const s = v;
   const from = v.from.filter((f) => valid(PARTICIPANT_ID, f));
-  return localSessionRecord(s, { threads: s.threads, from }, s.updatedAt);
+  const base = { ...s, used: s.used ?? true };
+  return localSessionRecord(base, { threads: s.threads, from }, s.updatedAt);
 }
 function freshLocalSessions(values, now) {
   return values.map(parseLocalSession).filter((s) => s !== null && isFresh(s.updatedAt, now));
@@ -252,9 +255,10 @@ function promptContext({
   if (marked) return tagged(prompt) ? WINDOW : null;
   if (!own) return null;
   const turn = crossSessionTurn(prompt);
-  if (!turn) return tagged(prompt) ? NOT : noteFor(own);
-  const pointer = windowAddresses2.includes(turn.from) ? parsePointer(turn.body) : null;
-  return pointer ? { text: VERIFIED(pointer.threadId), note: "pointer_labelled" } : NOT;
+  const pointer = turn && windowAddresses2.includes(turn.from) ? parsePointer(turn.body) : null;
+  if (pointer) return { text: VERIFIED(pointer.threadId), note: "pointer_labelled" };
+  if (!own.used) return null;
+  return tagged(prompt) ? NOT : noteFor(own);
 }
 
 // src/resume/claude-session.ts
@@ -1151,7 +1155,7 @@ var added = (line, own) => line && { line, session: own?.hubSessionId ?? null };
 function unreadLine(text, dirs) {
   const marked = !!process.env.COSMICWAVE_MESH_WINDOW;
   const own = marked ? null : ownSession(dirs, Date.now());
-  return added(unreadInput(text, marked, own !== null), own);
+  return added(unreadInput(text, marked, own?.used === true), own);
 }
 function promptLine(prompt, dirs) {
   const marked = !!process.env.COSMICWAVE_MESH_WINDOW;

@@ -65,7 +65,7 @@ describe.skipIf(!NATS || !existsSync(PLUGIN))('the relay end to end', () => {
   const spawn = async (agentId: string, home: string, extraEnv: Record<string, string> = {}) => {
     const agent = await spawnAgent({ agentId, natsUrl: NATS, prefix: PREFIX, home, extraEnv });
     agents.push(agent);
-    // A mesh call: from now on a private session keeps its local record.
+    // A mesh call: from now on a private session's record has its unread counts.
     await untilConnected(() => agent.call('describe_session', { description: 'e2e' }));
     return agent;
   };

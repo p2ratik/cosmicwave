@@ -57,21 +57,26 @@ describe('dist/hook.js (from source)', () => {
       ...{ claudePid: 4242, claudeSessionId: null, projectDir: base, relay: true, threads: 0 },
       ...{ from: [], updatedAt: new Date().toISOString() },
     };
-    writeFileSync(join(data, 'sess-mesh-bob-agent-s-aaaaaaaaaaaa.json'), JSON.stringify(record));
+    const file = join(data, 'sess-mesh-bob-agent-s-aaaaaaaaaaaa.json');
+    writeFileSync(file, JSON.stringify(record));
     const big = turn('a'.repeat(1_100_000));
     const r = await hook(big, { CLAUDE_PID: '4242' });
     expect(JSON.parse(r.stdout)).toEqual({
       hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: NOT_MESH },
     });
     expect(await hook(big, { CLAUDE_PID: '4243' })).toEqual({ status: 0, stdout: '' });
-  }, 30_000);
+    // Its record is there from the start, but a session that never used the mesh gets no label.
+    writeFileSync(file, JSON.stringify({ ...record, used: false }));
+    expect(await hook(big, { CLAUDE_PID: '4242' })).toEqual({ status: 0, stdout: '' });
+  }, 60_000);
 
   it('records note_shown with the unread count for the reply note, and never the prompt', async () => {
     const data = join(base, 'data');
     mkdirSync(data, { recursive: true });
     const record = {
       ...{ agentId: 'bob-agent', prefix: 'mesh', hubSessionId: 's-aaaaaaaaaaaa', uds: null },
-      ...{ claudePid: 4242, claudeSessionId: null, projectDir: base, relay: true, threads: 3 },
+      ...{ claudePid: 4242, claudeSessionId: null, projectDir: base, relay: true, used: true },
+      threads: 3,
       ...{ from: ['alice-agent'], updatedAt: new Date().toISOString() },
     };
     writeFileSync(join(data, 'sess-mesh-bob-agent-s-aaaaaaaaaaaa.json'), JSON.stringify(record));

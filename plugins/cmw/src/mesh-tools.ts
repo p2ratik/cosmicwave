@@ -12,7 +12,7 @@ import { workPlace } from './work/store';
 
 /**
  * The mesh tools; after each call the counts may have changed (read, answered), and a private
- * session that used the mesh starts keeping its local record. A work note does neither: it
+ * session starts asking the hub for its record's unread counts. A work note does neither: it
  * calls no hub method, and every private session that writes one would poll the hub from then on.
  */
 export function meshTools(session: Session, agentId: string): ToolHandler {

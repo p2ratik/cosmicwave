@@ -27,14 +27,14 @@ import { keepFacts } from './work/keep-facts';
 /**
  * The plugin's UserPromptSubmit / SessionStart / SessionEnd hook (dist/hook.js, ADR 0008):
  * when a pull-only session in this project has unread mesh work, it adds one line
- * of context saying so. A private session that used the mesh gets its reply note, or
- * on a cross-session turn a label saying whether it is a verified pointer from its
- * mesh window. Session start and each prompt record the conversation id for the MCP server and
- * session end deletes it. Each run also keeps a few facts about a private session in a file on the
- * laptop (work/keep-facts.ts), never the prompt's text, and now and then a prompt there gets a line
- * that asks for the session's work note. It prints nothing otherwise, never fails the prompt and
- * always exits 0. Each line it adds leaves a timeline event (which line and a count, never the
- * prompt). Node built-ins only: it runs on every prompt.
+ * of context saying so. A private session gets its reply note, or on a cross-session turn a label
+ * saying whether it is a verified pointer from its mesh window (one that never used the mesh gets
+ * only the label of a verified pointer). Session start and each prompt record the conversation id
+ * for the MCP server and session end deletes it. Each run also keeps a few facts about a private
+ * session in a file on the laptop (work/keep-facts.ts), never the prompt's text, and now and then a
+ * prompt there gets a line that asks for the session's work note. It prints nothing otherwise,
+ * never fails the prompt and always exits 0. Each line it adds leaves a timeline event (which line
+ * and a count, never the prompt). Node built-ins only: it runs on every prompt.
  */
 
 const EVENTS = new Set(['UserPromptSubmit', 'SessionStart', 'SessionEnd']);
@@ -95,7 +95,7 @@ function sessionStart(source: unknown): {
   });
 }
 
-/** This private session's own fresh record (matched by `CLAUDE_PID`), if it used the mesh. */
+/** This private session's own fresh record (matched by `CLAUDE_PID`), if it has one. */
 function ownSession(dirs: readonly string[], now: number): LocalSession | null {
   const sessions = dirs.flatMap((d) => readLocalSessions(d, now));
   return ownLocalSession(sessions, Number(process.env.CLAUDE_PID), now);
@@ -114,7 +114,7 @@ const added = (line: PromptLine | null, own: LocalSession | null): Added | null 
 function unreadLine(text: string, dirs: readonly string[]): Added | null {
   const marked = !!process.env.COSMICWAVE_MESH_WINDOW;
   const own = marked ? null : ownSession(dirs, Date.now());
-  return added(unreadInput(text, marked, own !== null), own);
+  return added(unreadInput(text, marked, own?.used === true), own);
 }
 
 /** UserPromptSubmit: a private session's reply note, or the label of a cross-session turn. */

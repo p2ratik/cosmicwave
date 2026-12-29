@@ -74,7 +74,7 @@ export function afterHello(
 
 /**
  * After a hello that gave threads back: Claude reads where after its next tool result, and the
- * session counts as one that used the mesh (it keeps its private record).
+ * session counts as one that used the mesh (its record has its unread counts).
  */
 export function noteReclaimed(
   session: Pick<Session, 'notices' | 'pull'>,

@@ -315,8 +315,9 @@ modes, so there your user profile's permissions protect them.
 - `pull-…json` for a pull session ([Run](#run));
 - a `push-…json` heartbeat from each active push session (the session-start line checks it; the
   mesh window's also holds its messaging address);
-- `sess-…json`, a private session's record once it has made a mesh call: its address, its unread
-  reply counts and project folder, refreshed every 30 s, for the note and the relay;
+- `sess-…json`, a private session's record from its start: its address, its project folder,
+  whether it has made a mesh call and, once it has, its unread reply counts; refreshed every 30 s,
+  for the note and the relay;
 - `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume` and
   `work_note`: written at session start and at each prompt, deleted at session end;
 - `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed;

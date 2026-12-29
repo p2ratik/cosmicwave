@@ -49,7 +49,7 @@ nothing yourself. Your rules give the exact forms the guard passes: use them to 
    `escalate(question, to: <creator>, thread_id: <task thread>)`, your human for a task from the
    hub or a rule. No checkout named: ask your human for the path. Never clone.
 3. Check for overlap: `leases(repo)`, `task_list(assignee: "all")`, and task_get's
-   `local sessions:` line. That line counts only your human's sessions that have used the mesh
+   `local sessions:` line. That line counts only your human's sessions that run the mesh
    plugin, so it is never the whole picture. Tell your human about any overlap in one line, and
    never message their sessions.
 4. `task_act(accept)` when you start the task, not before: accept moves it to in progress. Tasks

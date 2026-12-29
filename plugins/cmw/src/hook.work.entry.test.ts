@@ -53,7 +53,7 @@ it('the line comes with the pull line and the unread line, not instead of them',
   writeFileSync(join(data, `pull-mesh-${AGENT}-s-bbbbbbbbbbbb.json`), JSON.stringify(pull));
   const own = {
     ...{ agentId: AGENT, prefix: 'mesh', hubSessionId: SESSION, uds: null, claudePid: 4242 },
-    ...{ claudeSessionId: null, projectDir: base, relay: true, threads: 3 },
+    ...{ claudeSessionId: null, projectDir: base, relay: true, used: true, threads: 3 },
     ...{ from: ['alice-agent'], updatedAt },
   };
   writeFileSync(join(data, `sess-mesh-${AGENT}-${SESSION}.json`), JSON.stringify(own));

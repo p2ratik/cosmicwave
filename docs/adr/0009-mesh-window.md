@@ -310,6 +310,9 @@ policy, which the instructions cut at 4096 characters.
   reclaims a thread someone else took since.
 - **`task_get`'s local sessions line says "with unread mesh replies", not "busy".** The records
   don't know busy from idle. It counts only private sessions that used the mesh.
+  (Amended after 0.9.0: every inactive private session keeps a record from its first hello, so that
+  the window can find it, and is counted; until its first mesh call its record says so and asks the
+  hub nothing.)
 
 Added during the build:
 

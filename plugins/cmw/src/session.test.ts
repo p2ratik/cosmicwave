@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { VERSION } from '@cosmicwave/common';
@@ -13,6 +13,19 @@ vi.mock('@cosmicwave/bus', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@cosmicwave/bus')>()),
   connectBus: vi.fn(),
 }));
+
+let data: string;
+// A started session writes its record, an active one its heartbeat or state: never in the real
+// ~/.cosmicwave/run. Not a mesh window either, even when the tests run in one.
+beforeEach(() => {
+  data = mkdtempSync(join(tmpdir(), 'am-session-'));
+  vi.stubEnv('CLAUDE_PLUGIN_DATA', data);
+  vi.stubEnv('COSMICWAVE_MESH_WINDOW', '');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(data, { recursive: true, force: true });
+});
 
 describe('session listening', () => {
   // The hub marks a session away when a delivery finds nobody listening, until its next
@@ -74,17 +87,9 @@ describe('session listening', () => {
 
 describe("the session's conversation", () => {
   const id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
-  let data: string;
-  // Never the real ~/.cosmicwave/run: the record and anything the watcher writes go to a temp folder.
   beforeEach(() => {
-    data = mkdtempSync(join(tmpdir(), 'am-session-'));
-    vi.stubEnv('CLAUDE_PLUGIN_DATA', data);
     vi.stubEnv('CLAUDE_CODE_MESSAGING_SOCKET', '');
     vi.stubEnv('COSMICWAVE_RELAY', '');
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    rmSync(data, { recursive: true, force: true });
   });
 
   it('hello carries claudeSessionId when the record exists', async () => {
@@ -95,6 +100,24 @@ describe("the session's conversation", () => {
     const session = await openSession(config, logger);
     expect(session.claudeSessionId).toBe(id);
     expect(hellos[1]).toMatchObject({ claudeSessionId: id });
+  });
+
+  // The watcher's beat is 30 s away: a window could not find the session until then.
+  it('its record follows each hello at once, and costs the hub no call', async () => {
+    const { wire } = fakeHub(['s-aaaaaaaaaaaa', 's-bbbbbbbbbbbb']);
+    const records = () => readdirSync(data).filter((n) => /^sess-.*\.json$/.test(n));
+    const session = await openSession(config, logger);
+    const stop = startSession(fakeServer().server, session, logger, 0);
+    await vi.waitFor(() =>
+      expect(records()).toEqual(['sess-mesh-alice-agent-s-aaaaaaaaaaaa.json']),
+    );
+    await session.sayHello();
+    await vi.waitFor(() =>
+      expect(records()).toEqual(['sess-mesh-alice-agent-s-bbbbbbbbbbbb.json']),
+    );
+    expect(wire.filter((line) => line.includes('inbox.peek'))).toEqual([]);
+    await stop();
+    expect(records()).toEqual([]);
   });
 
   it('a hello that reclaims threads leaves a notice and counts the session as used', async () => {
@@ -110,19 +133,6 @@ describe("the session's conversation", () => {
 });
 
 describe('session renewal', () => {
-  let data: string;
-  // An active session writes its heartbeat (and a pull one its state): never in the real home.
-  // Not a mesh window either, even when the tests run in one.
-  beforeEach(() => {
-    data = mkdtempSync(join(tmpdir(), 'am-session-'));
-    vi.stubEnv('CLAUDE_PLUGIN_DATA', data);
-    vi.stubEnv('COSMICWAVE_MESH_WINDOW', '');
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    rmSync(data, { recursive: true, force: true });
-  });
-
   it('re-activates itself when an active session comes back as a new one', async () => {
     const { hellos, wire, sent } = fakeHub([
       's-aaaaaaaaaaaa',
@@ -174,16 +184,6 @@ describe('session renewal', () => {
 });
 
 describe("a closed asker's notice", () => {
-  let data: string;
-  beforeEach(() => {
-    data = mkdtempSync(join(tmpdir(), 'am-session-'));
-    vi.stubEnv('CLAUDE_PLUGIN_DATA', data);
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    rmSync(data, { recursive: true, force: true });
-  });
-
   it("uses the hub's minutes from a hello that landed after the startup wait", async () => {
     const { listeners, policy } = fakeHub(['s-aaaaaaaaaaaa', 's-aaaaaaaaaaaa']);
     const session = await openSession(config, logger);
@@ -205,17 +205,6 @@ describe("a closed asker's notice", () => {
 });
 
 describe("the session's timeline events", () => {
-  let data: string;
-  beforeEach(() => {
-    data = mkdtempSync(join(tmpdir(), 'am-session-'));
-    vi.stubEnv('CLAUDE_PLUGIN_DATA', data);
-    vi.stubEnv('COSMICWAVE_MESH_WINDOW', '');
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    rmSync(data, { recursive: true, force: true });
-  });
-
   it('a hello records connected with the Claude Code version', async () => {
     const { hello } = fakeHub(['s-aaaaaaaaaaaa', 's-bbbbbbbbbbbb']);
     hello.observability = { enabled: true, maxBufferedEvents: 500 };

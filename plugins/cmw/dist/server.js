@@ -48627,7 +48627,8 @@ function localSessionFile(prefix, agentId, hubSessionId) {
 }
 var isLocalSessionFile = (name) => name.startsWith("sess-") && name.endsWith(".json");
 function localSessionRecord(base, peek, updatedAt) {
-  const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId, projectDir, relay } = base;
+  const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId } = base;
+  const { projectDir, relay, used } = base;
   const { threads, from } = peek;
   return {
     agentId,
@@ -48638,6 +48639,7 @@ function localSessionRecord(base, peek, updatedAt) {
     claudeSessionId,
     projectDir,
     relay,
+    used,
     threads,
     from: [...from],
     updatedAt
@@ -48646,11 +48648,12 @@ function localSessionRecord(base, peek, updatedAt) {
 function parseLocalSession(value) {
   if (typeof value !== "object" || value === null) return null;
   const v = value;
-  const ok = valid(PARTICIPANT_ID, v.agentId) && valid(PREFIX, v.prefix) && valid(HUB_SESSION, v.hubSessionId) && (v.uds === null || typeof v.uds === "string") && Number.isInteger(v.claudePid) && v.claudePid > 0 && (v.claudeSessionId === null || typeof v.claudeSessionId === "string") && typeof v.projectDir === "string" && typeof v.relay === "boolean" && Number.isInteger(v.threads) && v.threads >= 0 && Array.isArray(v.from) && typeof v.updatedAt === "string";
+  const ok = valid(PARTICIPANT_ID, v.agentId) && valid(PREFIX, v.prefix) && valid(HUB_SESSION, v.hubSessionId) && (v.uds === null || typeof v.uds === "string") && Number.isInteger(v.claudePid) && v.claudePid > 0 && (v.claudeSessionId === null || typeof v.claudeSessionId === "string") && typeof v.projectDir === "string" && typeof v.relay === "boolean" && (v.used === void 0 || typeof v.used === "boolean") && Number.isInteger(v.threads) && v.threads >= 0 && Array.isArray(v.from) && typeof v.updatedAt === "string";
   if (!ok) return null;
   const s = v;
   const from = v.from.filter((f) => valid(PARTICIPANT_ID, f));
-  return localSessionRecord(s, { threads: s.threads, from }, s.updatedAt);
+  const base = { ...s, used: s.used ?? true };
+  return localSessionRecord(base, { threads: s.threads, from }, s.updatedAt);
 }
 function freshLocalSessions(values, now) {
   return values.map(parseLocalSession).filter((s) => s !== null && isFresh(s.updatedAt, now));
@@ -48691,7 +48694,7 @@ var PullWatcher = class {
     this.#timer = setInterval(() => void this.refresh(), POLL_MS);
     this.#timer.unref();
   }
-  /** A mesh tool ran: from now on, while inactive, this session keeps its private record. */
+  /** A mesh tool ran: from now on, while inactive, this session's record has its unread counts. */
   markUsed() {
     this.#used = true;
   }
@@ -48740,15 +48743,17 @@ var PullWatcher = class {
     };
     await this.#writeFile(join7(dir, heartbeatFile(prefix, agentId, sessionId)), beat);
   }
-  /** An inactive private session's record, with the threads it holds that have unread messages. */
+  /** An inactive private session's record; once it used the mesh, with its unread threads. */
   async #record(hubSessionId) {
     const { hub: hub2, activation, agentId, prefix, dir } = this.#deps;
     const name = localSessionFile(prefix, agentId, hubSessionId);
     if (!name) return this.clear();
-    const peek = await hub2.call("inbox.peek", {});
+    const used = this.#used;
+    const peek = used ? await hub2.call("inbox.peek", {}) : { threads: 0, from: [] };
     if (activation.lastDescription !== null || activation.pull) return;
     if (hub2.sessionId !== hubSessionId) return;
-    const base = { ...this.#deps, hubSessionId, claudeSessionId: this.#deps.claudeSessionId() };
+    const claudeSessionId = this.#deps.claudeSessionId();
+    const base = { ...this.#deps, hubSessionId, claudeSessionId, used };
     const record2 = localSessionRecord(base, peek, (/* @__PURE__ */ new Date()).toISOString());
     await this.#writeFile(join7(dir, name), record2);
   }
@@ -48762,7 +48767,7 @@ var PullWatcher = class {
     const sessionId = hub2.sessionId;
     if (!sessionId) return this.clear();
     const inactive = activation.lastDescription === null && !activation.pull;
-    if (inactive && !meshWindow && !marked && this.#used) {
+    if (inactive && !meshWindow && !marked) {
       return this.#record(sessionId).catch(
         (err) => logger.warn({ err }, "could not refresh the local session record")
       );
@@ -53987,6 +53992,7 @@ function startSession(server, session, logger, pushDelayMs) {
     if (session.hello?.observability.enabled) recorder.on();
     else recorder.pause();
     recorder.record(connectedEvent(session, server));
+    if (session.activation.lastDescription === null) void session.pull.refresh();
   };
   session.onHello = (renewed) => {
     landed();

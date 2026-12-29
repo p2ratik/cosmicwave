@@ -42,8 +42,9 @@ export interface PullWatcherDeps {
  * writes the counts (ADR 0008): nothing is pushed in pull mode, so this is how the user's next
  * prompt learns about new work. An active push session (not renewing) keeps a heartbeat, with no
  * hub call, so the SessionStart hook can tell a window is listening; the mesh window's carries
- * its address. An inactive private session that has used the mesh keeps its record (the peek
- * counts and its address) for the reply note and the window's relay. Otherwise no file.
+ * its address. An inactive private session keeps its record (its address and the peek counts) for
+ * the window's relay and the hook; until it uses the mesh the counts are 0 and nothing asks the
+ * hub, so idle sessions add no load there. Otherwise no file.
  */
 export class PullWatcher {
   readonly #deps: PullWatcherDeps;
@@ -62,7 +63,7 @@ export class PullWatcher {
     this.#timer.unref();
   }
 
-  /** A mesh tool ran: from now on, while inactive, this session keeps its private record. */
+  /** A mesh tool ran: from now on, while inactive, this session's record has its unread counts. */
   markUsed(): void {
     this.#used = true;
   }
@@ -117,16 +118,18 @@ export class PullWatcher {
     await this.#writeFile(join(dir, heartbeatFile(prefix, agentId, sessionId)), beat);
   }
 
-  /** An inactive private session's record, with the threads it holds that have unread messages. */
+  /** An inactive private session's record; once it used the mesh, with its unread threads. */
   async #record(hubSessionId: string): Promise<void> {
     const { hub, activation, agentId, prefix, dir } = this.#deps;
     const name = localSessionFile(prefix, agentId, hubSessionId);
     if (!name) return this.clear();
-    const peek = await hub.call('inbox.peek', {});
+    const used = this.#used;
+    const peek = used ? await hub.call('inbox.peek', {}) : { threads: 0, from: [] };
     // Activated, or a new hub session, while the call was out: the next refresh handles it.
     if (activation.lastDescription !== null || activation.pull) return;
     if (hub.sessionId !== hubSessionId) return;
-    const base = { ...this.#deps, hubSessionId, claudeSessionId: this.#deps.claudeSessionId() };
+    const claudeSessionId = this.#deps.claudeSessionId();
+    const base = { ...this.#deps, hubSessionId, claudeSessionId, used };
     const record = localSessionRecord(base, peek, new Date().toISOString());
     await this.#writeFile(join(dir, name), record);
   }
@@ -142,7 +145,7 @@ export class PullWatcher {
     const sessionId = hub.sessionId;
     if (!sessionId) return this.clear();
     const inactive = activation.lastDescription === null && !activation.pull;
-    if (inactive && !meshWindow && !marked && this.#used) {
+    if (inactive && !meshWindow && !marked) {
       return this.#record(sessionId).catch((err) =>
         logger.warn({ err }, 'could not refresh the local session record'),
       );

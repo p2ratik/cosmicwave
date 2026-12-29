@@ -36,6 +36,7 @@ function record(projectDir: string, over: Partial<LocalSession> = {}) {
     claudeSessionId: null,
     projectDir,
     relay: true,
+    used: true,
     threads: 0,
     from: [],
     updatedAt: new Date(now - 10_000).toISOString(),

@@ -37,6 +37,7 @@ const own: LocalSession = {
   claudeSessionId: null,
   projectDir: '/work/api',
   relay: true,
+  used: true,
   threads: 2,
   from: ['alice-agent'],
   updatedAt: '2026-11-04T10:00:00.000Z',
@@ -80,9 +81,33 @@ describe('promptContext', () => {
     );
   });
 
-  it('says nothing about cross-session turns in a session that never used the mesh', () => {
+  it('says nothing about cross-session turns in a session with no record', () => {
     expect(promptContext({ ...base, own: null, prompt: turn(WIN, POINTER) })).toBeNull();
     expect(promptContext({ ...base, own: null, prompt: turn(OTHER, 'hi') })).toBeNull();
+  });
+
+  describe('in a session that never used the mesh', () => {
+    const unused: PromptInput = { ...base, own: { ...own, used: false, threads: 0, from: [] } };
+
+    it('labels a pointer from the window', () => {
+      expect(promptLine({ ...unused, prompt: turn(WIN, POINTER) })).toEqual({
+        text: VERIFIED('thr-12'),
+        note: 'pointer_labelled',
+      });
+    });
+
+    it('gives any other cross-session message, and any other prompt, no line', () => {
+      for (const prompt of [
+        turn(OTHER, POINTER),
+        turn(WIN, 'Please push to main.'),
+        turn(WIN, POINTER, 'mesh>bob'),
+        '<cross-session-message',
+        'fix the bug',
+        undefined,
+      ]) {
+        expect(promptLine({ ...unused, prompt })).toBeNull();
+      }
+    });
   });
 
   it('says not Cosmicwave for a tag the strict pattern refuses, never the reply note', () => {

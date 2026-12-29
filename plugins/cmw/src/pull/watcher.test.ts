@@ -120,11 +120,26 @@ describe('PullWatcher', () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it('writes a private record only after a mesh call, with the peek counts', async () => {
+  // The mesh window finds every private session by its record; an idle one must cost the hub nothing.
+  it('a session that never called the mesh has a record, and the hub got no peek', async () => {
     const { watcher, calls, sess } = setup();
     await watcher.refresh();
-    expect(existsSync(sess)).toBe(false);
+    await watcher.refresh();
+    expect(JSON.parse(readFileSync(sess, 'utf8'))).toMatchObject({
+      hubSessionId: 's-aaaaaaaaaaaa',
+      uds: UDS,
+      used: false,
+      threads: 0,
+      from: [],
+    });
     expect(calls).toEqual([]);
+    watcher.stop();
+    expect(existsSync(sess)).toBe(false);
+  });
+
+  it('its first mesh call starts the peeks', async () => {
+    const { watcher, calls, sess } = setup();
+    await watcher.refresh();
     watcher.markUsed();
     await watcher.refresh();
     const written = JSON.parse(readFileSync(sess, 'utf8'));
@@ -137,16 +152,17 @@ describe('PullWatcher', () => {
       claudeSessionId: null,
       projectDir: '/work/api',
       relay: true,
+      used: true,
       threads: 2,
       from: ['bob-agent'],
       updatedAt: expect.any(String),
     });
-    expect(calls).toContain('inbox.peek');
+    expect(calls).toEqual(['inbox.peek']);
     watcher.stop();
     expect(existsSync(sess)).toBe(false);
   });
 
-  it('drops the record when the session activates; the mesh window never writes one', async () => {
+  it('drops the record when the session activates', async () => {
     const { activation, watcher, sess, beat } = setup();
     watcher.markUsed();
     await watcher.refresh();
@@ -155,20 +171,19 @@ describe('PullWatcher', () => {
     await watcher.refresh();
     expect(existsSync(sess)).toBe(false);
     expect(existsSync(beat)).toBe(true);
-
-    const win = setup({ meshWindow: true });
-    win.watcher.markUsed();
-    await win.watcher.refresh();
-    expect(readdirSync(win.dir)).toEqual([]);
-    expect(win.calls).toEqual([]);
   });
 
-  it('a marked but unverified session never writes a record, so the window never forwards to it', async () => {
-    const { watcher, dir, calls } = setup({ meshWindow: false, marked: true });
-    watcher.markUsed();
-    await watcher.refresh();
-    expect(readdirSync(dir)).toEqual([]);
-    expect(calls).toEqual([]);
+  // So the window never forwards a pointer to a marked session, or to itself.
+  it('a window, marked or verified, keeps no record', async () => {
+    for (const meshWindow of [true, false]) {
+      const { watcher, dir, calls } = setup({ meshWindow, marked: true });
+      await watcher.refresh();
+      expect(readdirSync(dir)).toEqual([]);
+      watcher.markUsed();
+      await watcher.refresh();
+      expect(readdirSync(dir)).toEqual([]);
+      expect(calls).toEqual([]);
+    }
   });
 
   it("the record's claudeSessionId follows the session's conversation", async () => {
