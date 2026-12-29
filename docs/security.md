@@ -410,8 +410,9 @@ to its session, and `session.check` then fails (see the upgrade notes in
     target from it, the prompt hook finds its reply note in it, and `task_get` counts the sessions
     in a repo from it. Readers take only records under 2 minutes old that pass strict patterns,
     and the window also requires the ids inside to match the file name.
-  - `cc-<pid>.json`: Claude Code's conversation id for one process, written by the `SessionStart`
-    hook and deleted by `SessionEnd` (only while it still names the conversation that ended).
+  - `cc-<pid>.json`: Claude Code's conversation id for one process, written by the hook at
+    `SessionStart` and at each prompt (the id, the time and what wrote it, never the prompt's text),
+    and deleted by `SessionEnd` (only while it still names the conversation that ended).
     Records older than a day are deleted at the next session start. The MCP server reads its own by
     its parent process id and ignores one written more than 60 s before it started, because
     Windows reuses process ids.

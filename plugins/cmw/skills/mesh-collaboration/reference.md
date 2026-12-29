@@ -35,7 +35,7 @@ then any status items riding along (`FYI (n):`).
 | `deactivate` | — | Only when your human chooses it |
 | `take` | `task_id` or `thread_id` | Only when your human chooses it, such as continue or drop for an answer whose asker closed |
 | `describe_session` | `description` ≤200 | The line teammates see for this session; update it when its focus changes |
-| `work_note` | `now` ≤200, `can_answer` ≤300 | What this session does now, and what it finished and can answer about, for your human's own mesh window on this laptop: never sent to the hub or a teammate. A new note replaces the last. Refused in the mesh window |
+| `work_note` | `now` ≤200, `can_answer` ≤300 | What this session does now, and what it finished and can answer about, for your human's own mesh window. It stays on this laptop: the plugin never sends it to the hub, a log or a teammate. A new note replaces the last. Refused in the mesh window |
 | `timeline` | `agent`, `session`, `thread_id`, `since`, `until` (`30m`, `2h`, `1d` or an ISO time), `limit` ≤1000 | Operators only (`observability.viewers`); the hub refuses everyone else. The mesh's event timeline: ids, codes and timings, never message text |
 
 ## Reply statuses

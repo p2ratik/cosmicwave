@@ -255,17 +255,17 @@ The hub tracks each session as:
   that waits, before its next hello reclaims its threads (which settles the timer). Closed
   sessions are deleted after 30 days.
 
-**Resume.** Claude Code's `SessionStart` hook writes the conversation id, and the plugin sends it
-in `session.hello` as `claudeSessionId`; a heartbeat never carries it. The hub keeps the first id
-a session reports. When it learns it, the agent's latest private asker with the same id (other
-than the caller) gives back the threads it released that nobody owned since, and their closed-asker
-timers stop. A private asker is a session that closed private, or one that is away while inactive
-and not a mesh window; an away match is closed first, since a conversation runs in one process. A
-mesh window's or an activated session's conversation never resumes: its team work stays put.
-`reclaimed` in the hello result lists them, and the plugin tells Claude at the end of its next tool
-result. A `/clear` (a new id) in an inactive session ends its hub session with `session.bye` and
-says hello as a new one, so a pointer never wakes a conversation that didn't ask. An active session
-keeps its hub session.
+**Resume.** The plugin's hook writes the conversation id at `SessionStart` and at each prompt, and
+the plugin sends it in `session.hello` as `claudeSessionId`; a heartbeat never carries it. The hub
+keeps the first id a session reports. When it learns it, the agent's latest private asker with the
+same id (other than the caller) gives back the threads it released that nobody owned since, and
+their closed-asker timers stop. A private asker is a session that closed private, or one that is
+away while inactive and not a mesh window; an away match is closed first, since a conversation runs
+in one process. A mesh window's or an activated session's conversation never resumes: its team work
+stays put. `reclaimed` in the hello result lists them, and the plugin tells Claude at the end of its
+next tool result. A `/clear` (a new id) in an inactive session ends its hub session with
+`session.bye` and says hello as a new one, so a pointer never wakes a conversation that didn't ask.
+An active session keeps its hub session.
 
 **Online.** An agent counts as online only while it heartbeats *and* has a live, active session,
 push or pull, because only then does work reach it. A session that was never activated heartbeats

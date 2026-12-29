@@ -11,8 +11,8 @@ import { workPlace } from './work/store';
 
 /**
  * The mesh tools; after each call the counts may have changed (read, answered), and a private
- * session that used the mesh starts keeping its local record. A work note does neither: it never
- * leaves the laptop, and every private session that writes one would poll the hub from then on.
+ * session that used the mesh starts keeping its local record. A work note does neither: it
+ * calls no hub method, and every private session that writes one would poll the hub from then on.
  */
 export function meshTools(session: Session, agentId: string): ToolHandler {
   const tools = meshToolHandler(toolDeps(session, agentId));

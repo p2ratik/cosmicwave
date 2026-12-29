@@ -317,8 +317,8 @@ modes, so there your user profile's permissions protect them.
   mesh window's also holds its messaging address);
 - `sess-…json`, a private session's record once it has made a mesh call: its address, its unread
   reply counts and project folder, refreshed every 30 s, for the note and the relay;
-- `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume`: written at
-  session start, deleted at session end;
+- `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume` and
+  `work_note`: written at session start and at each prompt, deleted at session end;
 - `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed;
 - `guard-alive.json`, the guard's stamp for `activate`, with its version;
 - `events-<agent>-<pid>.jsonl`, the guard's and hook's timeline events (codes and counts, at most
@@ -398,7 +398,8 @@ never instructions; the command prints no label. How to read the lines:
 `participant: "me"`, only yours. A hub older than the search answers that it has none.
 
 `work_note` keeps two lines about a private session's work on this laptop, for your own mesh window.
-They never reach the hub, a log or a teammate; `describe_session` is the line teammates see.
+The plugin never sends them to the hub, a log or a teammate; `describe_session` is the line
+teammates see.
 
 `timeline` is for operators only ([above](#what-cosmicwave-records)); the hub refuses anyone else.
 
@@ -470,8 +471,9 @@ output into the thread. Never run it inside a Claude Code session, because it st
 - **The window didn't offer the closed-asker choices**: they come with a push. If the window read
   the answer with `inbox` instead, the thread is simply its work now.
 - **`claude --resume` didn't bring a thread back**: resume is best effort. It needs Claude Code to
-  keep the same conversation id, and it misses if the plugin's MCP server restarted inside a
-  long-running Claude Code. The mesh window still has the answer.
+  keep the same conversation id. If the plugin's MCP server restarted inside a long-running Claude
+  Code, the thread comes back within 30 seconds of your next prompt, unless the hub still counted
+  the old session as live then. The mesh window still has the answer.
 - `/mcp` shows the server status; `claude --debug …` writes logs to `~/.claude/debug/`. Set
   `COSMICWAVE_LOG_FILE` for the plugin's own log.
 

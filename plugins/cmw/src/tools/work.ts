@@ -8,7 +8,7 @@ export const WORK_NOTE = 'work_note';
 const NO_CONVERSATION =
   "No note was kept: this session does not know its conversation yet. Call it again after your human's next message.";
 const NO_PLACE =
-  'No note was kept: no agent is set up on this laptop, or its mesh folder still has its old name (restarting Claude Code renames it).';
+  "No note was kept: this laptop's mesh folder still has its old name. Restarting Claude Code renames it, unless both folders exist; the plugin's log then says what to do.";
 const NO_PROJECT =
   "No note was kept: this session's folder is no project (your home folder, a drive's root and a network folder are none).";
 const NOT_KEPT = 'The note could not be kept on this laptop, so nothing was saved.';
@@ -20,12 +20,12 @@ function line(name: string, text: string, max: number): string {
   return clean;
 }
 
-/** What a session says of its own work. It never leaves the laptop, so no tool here calls the hub. */
+/** What a session says of its own work. It stays on the laptop, so no tool here calls the hub. */
 export const workTools = [
   defineTool({
     name: WORK_NOTE,
     description:
-      "Write down what this session works on, for your human's own mesh window on this laptop: now (what it does now) and can_answer (what it finished and can answer about), one line each. Call it when the work has a shape and again when it changes; a new note replaces the last. Never secrets, only what a teammate could be told. Teammates don't see it: describe_session is the line they see.",
+      "Write down what this session works on, for your human's own mesh window; the note stays on this laptop. Pass now (what it does now) and can_answer (what it finished and can answer about), one line each. Call it when the work has a shape and again when it changes; a new note replaces the last. Never secrets, only what a teammate could be told. The line teammates see is describe_session.",
     input: z.object({
       now: z.string().min(1).max(NOW_MAX),
       can_answer: z.string().min(1).max(CAN_ANSWER_MAX),
@@ -50,7 +50,7 @@ export const workTools = [
         at: new Date().toISOString(),
       });
       if (!wrote) throw new ToolRefusal(NOT_KEPT);
-      return "Saved your work note on this laptop; only this laptop's own mesh window reads it. Call work_note again when the work changes.";
+      return "Saved. The note stays on this laptop, for your human's own mesh window. Call work_note again when the work changes.";
     },
   }),
 ];

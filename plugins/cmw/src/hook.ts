@@ -29,8 +29,8 @@ import { keepFacts } from './work/keep-facts';
  * when a pull-only session in this project has unread mesh work, it adds one line
  * of context saying so. A private session that used the mesh gets its reply note, or
  * on a cross-session turn a label saying whether it is a verified pointer from its
- * mesh window. Session start records the conversation id for the MCP server and session
- * end deletes it. Each run also keeps a few facts about a private session in a file on the
+ * mesh window. Session start and each prompt record the conversation id for the MCP server and
+ * session end deletes it. Each run also keeps a few facts about a private session in a file on the
  * laptop (work/keep-facts.ts), never the prompt's text. It prints nothing otherwise, never fails
  * the prompt and always exits 0. Each note or label it adds leaves a timeline event (the note
  * and a count, never the prompt). Node built-ins only: it runs on every prompt.
@@ -126,7 +126,11 @@ function promptLine(prompt: unknown, dirs: readonly string[]): Added | null {
   return added(promptContext({ prompt, marked, own, windowAddresses: addresses }), own);
 }
 
-/** The conversation id by `CLAUDE_PID`, for this process's MCP server (resume); best effort. */
+/**
+ * The conversation id by `CLAUDE_PID`, for this process's MCP server; best effort. Written at each
+ * prompt too: a server that started late (a join, a restart) takes the start's record for a dead
+ * process's, and the hook can't tell when that server started.
+ */
 function recordConversation(event: string, dir: string, input: Input | null): void {
   const pid = process.env.CLAUDE_PID;
   try {
@@ -134,15 +138,12 @@ function recordConversation(event: string, dir: string, input: Input | null): vo
       deleteClaudeSession(dir, pid, input?.session_id);
       return;
     }
-    pruneClaudeSessions(dir, Date.now());
-    writeClaudeSession(
-      dir,
-      pid,
-      { session_id: input?.session_id, source: input?.source },
-      new Date(),
-    );
+    const prompt = event === 'UserPromptSubmit';
+    if (!prompt) pruneClaudeSessions(dir, Date.now());
+    const source = prompt ? 'prompt' : input?.source;
+    writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, new Date());
   } catch {
-    // A full disk or a locked folder must not cost the session its start-up context.
+    // A full disk or a locked folder must not cost the session its context.
   }
 }
 
@@ -191,7 +192,7 @@ async function main(): Promise<void> {
   const event = unread ? 'UserPromptSubmit' : input?.hook_event_name;
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
   const [dir] = dirs;
-  if (event !== 'UserPromptSubmit' && dir) recordConversation(event, dir, input);
+  if (dir) recordConversation(event, dir, input);
   keepFacts(input, process.env, homedir());
   if (event === 'SessionEnd') return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));

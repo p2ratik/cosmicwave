@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { makeStateDir } from '../pull/state';
 
 /**
- * Claude Code's conversation id, by process: the SessionStart hook writes `cc-{CLAUDE_PID}.json`
- * ({ session_id, source, at }) in the plugin data folder, SessionEnd deletes it, and the MCP
- * server (a child of that process) reads it by its `process.ppid` to follow its conversation.
+ * Claude Code's conversation id, by process: the hook writes `cc-{CLAUDE_PID}.json` ({ session_id,
+ * source, at }) in the plugin data folder at SessionStart and at each prompt (`source` is then
+ * `prompt`, else what the start follows), SessionEnd deletes it, and the MCP server (a child of that
+ * process) reads it by its `process.ppid` to follow its conversation.
  */
 
 /** ClaudeSessionId from @cosmicwave/protocol, copied so the hook bundle stays tiny. */
@@ -14,7 +15,7 @@ export const CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 /**
  * The hook and the MCP server start together, so a record written up to this long before the
- * server started is still its own; an older one is a dead process's whose PID Windows reused.
+ * server started is still its own; an older one may be a dead process's whose PID Windows reused.
  */
 export const CLAUDE_SESSION_SLACK_MS = 60_000;
 

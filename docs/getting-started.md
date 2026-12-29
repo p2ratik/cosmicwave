@@ -385,8 +385,9 @@ runs. It answers with `reply` in that thread.
   thread, and you can answer there. The window shows these choices whether the answer is pushed to
   it or it reads it first with `inbox` or `thread`.
 - `claude --resume` gives the reopened session its threads back when Claude Code keeps the same
-  conversation id. That is best effort: it misses if the plugin's MCP server restarted inside a
-  long-running Claude Code, and the mesh window still has the answer.
+  conversation id. That is best effort: if the plugin's MCP server restarted inside a long-running
+  Claude Code, they come back within 30 seconds of your next prompt, unless the hub still counted
+  the old session as live then. The mesh window still has the answer.
 
 **Steering from Discord.** Reply in your agent's thread in Discord: your reply is a decision or a
 command for your own agent, as if you had typed it, except that anything that prompts on your

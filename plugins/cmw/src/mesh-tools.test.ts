@@ -1,5 +1,7 @@
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
 import type { Logger } from '@cosmicwave/common';
 import { HOME_DIR, LEGACY_HOME_DIR } from '@cosmicwave/common/mesh-home';
@@ -26,6 +28,7 @@ vi.mock('node:os', async (importOriginal) => ({
 
 const SAID = 'purple walrus tariff';
 const args = { now: `Now: ${SAID}.`, can_answer: `Finished: ${SAID}.` };
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const NEXT = '7d1e0c44-52ab-4f0e-8a63-9b1c2d3e4f50';
 
 let base: string;
@@ -55,8 +58,30 @@ afterEach(() => {
 });
 
 /** What the hook records when Claude Code starts a conversation in this process. */
-const inConversation = (session_id: string) =>
-  writeClaudeSession(data, process.ppid, { session_id, source: 'startup' }, new Date());
+const inConversation = (session_id: string, at = new Date()) =>
+  writeClaudeSession(data, process.ppid, { session_id, source: 'startup' }, at);
+
+/** Runs the hook as this process's Claude Code would, from source. */
+function hook(input: object, change: NodeJS.ProcessEnv = {}) {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOME: os.home,
+    USERPROFILE: os.home,
+    ...change,
+  };
+  // Options inherited from a Claude Code session that runs these tests.
+  for (const k of Object.keys(env)) if (k.startsWith('CLAUDE_PLUGIN_OPTION_')) env[k] = '';
+  Object.assign(env, {
+    CLAUDE_PLUGIN_OPTION_AGENT_ID: config.agentId,
+    CLAUDE_PID: String(process.ppid),
+  });
+  const { status, stdout } = spawnSync(
+    process.execPath,
+    ['--import', 'tsx', 'plugins/cmw/src/hook.ts'],
+    { cwd: ROOT, env, input: JSON.stringify(input), encoding: 'utf8' },
+  );
+  return { status, stdout };
+}
 
 async function open() {
   const hub = fakeHub(['s-aaaaaaaaaaaa']);
@@ -134,4 +159,54 @@ describe('work_note in a session', () => {
     const left = inspect([hellos, sent, wire, events, logged, refused], { depth: null });
     expect(left).not.toContain(SAID);
   });
+});
+
+// After /cmw:join, or when the plugin's server restarted: the start's record is too old for it.
+describe('a session whose server started long after its conversation', () => {
+  const PROMPT = 'my private prompt words';
+  const prompt = {
+    hook_event_name: 'UserPromptSubmit',
+    session_id: CONVERSATION,
+    prompt: PROMPT,
+    source: PROMPT,
+  };
+  const quiet = { status: 0, stdout: '' };
+  const file = () => join(data, `cc-${process.ppid}.json`);
+  beforeEach(() => inConversation(CONVERSATION, new Date(Date.now() - 10 * 60_000)));
+
+  it('learns its conversation at the next prompt, and then keeps its note', async () => {
+    const { tools } = await open();
+    const early = await tools.call('work_note', args);
+    expect(inspect(early)).toContain("Call it again after your human's next message.");
+
+    expect(hook(prompt)).toEqual(quiet);
+    expect((await tools.call('work_note', args)).isError).toBeUndefined();
+    expect(noteOf(CONVERSATION)).toMatchObject({ now: args.now, branch: 'main', prompts: 1 });
+  }, 30_000);
+
+  it('the record says a prompt wrote it, never what the prompt said', () => {
+    expect(hook(prompt)).toEqual(quiet);
+    const text = readFileSync(file(), 'utf8');
+    expect(JSON.parse(text)).toEqual({
+      ...{ session_id: CONVERSATION, source: 'prompt', at: expect.any(String) },
+    });
+    expect(text).not.toContain(PROMPT);
+  }, 30_000);
+
+  it('a late end of the conversation before it deletes nothing, and its own end does', () => {
+    hook({ ...prompt, session_id: NEXT });
+    hook({ hook_event_name: 'SessionEnd', reason: 'clear', session_id: CONVERSATION });
+    expect(JSON.parse(readFileSync(file(), 'utf8')).session_id).toBe(NEXT);
+    hook({ hook_event_name: 'SessionEnd', reason: 'exit', session_id: NEXT });
+    expect(readdirSync(data)).toEqual([]);
+  }, 30_000);
+
+  it('a prompt deletes no old records, and passes when the record cannot be written', () => {
+    const old = join(data, 'cc-1.json');
+    writeFileSync(old, '{}');
+    utimesSync(old, new Date(0), new Date(0));
+    expect(hook(prompt)).toEqual(quiet);
+    expect(readdirSync(data)).toContain('cc-1.json');
+    expect(hook(prompt, { CLAUDE_PLUGIN_DATA: old })).toEqual(quiet);
+  }, 30_000);
 });

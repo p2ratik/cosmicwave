@@ -274,7 +274,8 @@ policy, which the instructions cut at 4096 characters.
 - **The SessionStart record counts if it was written up to 60 s before the MCP server started.**
   The design said "after", but the hook and the server start together. The record names the
   process id, which Windows reuses; SessionEnd deletes it, and SessionStart deletes records older
-  than a day.
+  than a day. (Amended after 0.9.0: each prompt writes the record again, because a server that
+  started later, after a join or a restart, never learned its conversation from the start's.)
 - **The `released` marker carries the closed session's `claudeSessionId`,** so the window can print
   `claude --resume <uuid>` after that process is gone.
 - **A `/clear` ends the hub session only while the session is inactive.** An active session keeps

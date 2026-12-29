@@ -309,7 +309,7 @@ Run `pnpm check` before calling anything done.
     `orphan_decisions`): a thread a closed private session released goes to a 0.6.0 window
     unclaimed, marked `released`. The hub posts one notice and pings the owner in the thread after
     `relay.closedAskerEscalationMinutes` (15). `claude --resume` takes the threads back through
-    the conversation id the `SessionStart` hook records (`SessionEnd` deletes it).
+    the conversation id the hook records at `SessionStart` and at each prompt (`SessionEnd` deletes it).
   - Owner commands: the hub marks a human's message `refs.decidesFor` for the agents that human
     owns, and the plugin shows `DECIDES` and meta `decides="yes"`. Escalations ping their target
     inside the thread. `mesh validate` warns about other services that can act as humans.

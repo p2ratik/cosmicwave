@@ -1134,13 +1134,10 @@ function recordConversation(event, dir, input) {
       deleteClaudeSession(dir, pid, input?.session_id);
       return;
     }
-    pruneClaudeSessions(dir, Date.now());
-    writeClaudeSession(
-      dir,
-      pid,
-      { session_id: input?.session_id, source: input?.source },
-      /* @__PURE__ */ new Date()
-    );
+    const prompt = event === "UserPromptSubmit";
+    if (!prompt) pruneClaudeSessions(dir, Date.now());
+    const source = prompt ? "prompt" : input?.source;
+    writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, /* @__PURE__ */ new Date());
   } catch {
   }
 }
@@ -1174,7 +1171,7 @@ async function main() {
   const event = unread ? "UserPromptSubmit" : input?.hook_event_name;
   if (typeof event !== "string" || !EVENTS.has(event)) return;
   const [dir] = dirs;
-  if (event !== "UserPromptSubmit" && dir) recordConversation(event, dir, input);
+  if (dir) recordConversation(event, dir, input);
   keepFacts(input, process.env, homedir3());
   if (event === "SessionEnd") return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));

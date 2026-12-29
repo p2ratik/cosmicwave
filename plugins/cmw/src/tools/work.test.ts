@@ -65,9 +65,9 @@ describe('work_note', () => {
     expect(saved()).not.toBeNull();
   });
 
-  it('says who reads the note, and repeats nothing of it', async () => {
+  it('says where the note stays and whom it is for, and repeats nothing of it', async () => {
     const result = await callTool('work_note', args, deps);
-    expect(text(result)).toContain("only this laptop's own mesh window reads it");
+    expect(text(result)).toContain("stays on this laptop, for your human's own mesh window");
     expect(inspect(result)).not.toContain(SAID);
   });
 
@@ -89,7 +89,7 @@ describe('work_note', () => {
       () => {
         deps.work.place = () => null;
       },
-      'no agent is set up on this laptop',
+      'mesh folder still has its old name',
     ],
     [
       'outside a project',
