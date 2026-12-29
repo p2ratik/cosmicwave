@@ -128,6 +128,15 @@ describe('redactGlued', () => {
     }
   });
 
+  it.each([
+    'disk-encryption-production-cluster-password=',
+    'flask-session-signing-production-secret: ',
+    'task-runner-production-database-readonly-password=',
+    'desk-booking-service-staging-eu-api_key=',
+  ])('masks the value of %s, whose name has a token prefix inside', (name) => {
+    expect(redactGlued(`${name}hunter2`)).not.toContain('hunter2');
+  });
+
   it('masks what redactSecrets masks, and leaves ordinary text alone', () => {
     expect(redactGlued('DB_PASSWORD=hunter2-prod')).toBe(`DB_PASSWORD=${REDACTED}`);
     const text = 'Set retries=3; see task-42 and https://github.com/acme/api/pull/7';

@@ -57,9 +57,10 @@ const BRANCH_MAX = 255;
 const PROJECT_KEY = /^[0-9a-f]{16}$/;
 const MODE = /^[A-Za-z]{1,32}$/;
 
-// Not node:util's stripVTControlCharacters: a long run of unfinished codes takes it quadratic time.
+// Only the codes that colour or erase: a letter that ends any other code may be the first of a token
+// after an unfinished one, so those lose their escape character and stay as text.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the escape that starts a terminal code
-const TERMINAL_CODE = /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]/g;
+const COLOUR_CODE = /(?:\u001b\[|\u009b)[0-?]*[mK]/g;
 /** Format characters and others that show nothing, and control characters that are not spaces. */
 const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\s\u0085])\p{Cc}/gu;
 
@@ -72,12 +73,14 @@ const JOINED = /\0[!-~]/;
  * the cut, because half a token matches none.
  */
 export function cleanLine(text: string, max: number): string {
-  const marked = text.replace(TERMINAL_CODE, '\0').replace(UNSEEN, '\0');
+  const marked = text.replace(COLOUR_CODE, '\0').replace(UNSEEN, '\0');
   const plain = marked
     .replaceAll('\0', '')
     .replace(/[\s\u0085]+/g, ' ')
     .trim();
-  const redacted = JOINED.test(marked) ? redactGlued(plain) : redactSecrets(plain);
+  // What is left of a terminal code may touch a token too.
+  const joined = text.includes('\u001b') || JOINED.test(marked);
+  const redacted = joined ? redactGlued(plain) : redactSecrets(plain);
   return [...redacted].slice(0, max).join('').trimEnd();
 }
 

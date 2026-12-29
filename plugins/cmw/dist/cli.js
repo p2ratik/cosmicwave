@@ -25709,11 +25709,13 @@ function expandHome(path, home = homedir4()) {
 
 // ../../packages/common/src/redact.ts
 var REDACTED = "[REDACTED]";
+var AWS_KEY = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
 var JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
 var GLUED_JWT = /(?<![\w-])(?=[\w-]+\.[\w-]{8,}\.[\w-]{8,})[\w-]*?eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g;
 var TOKEN_PATTERNS = [
   // PEM private keys, including a block truncated before its END line.
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+  AWS_KEY,
   /\bgh[pousr]_[A-Za-z0-9]{36,255}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{22,255}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
@@ -25723,13 +25725,14 @@ var TOKEN_PATTERNS = [
   /\b[MNO][A-Za-z\d_-]{23,27}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,40}\b/g,
   JWT,
   // NATS nkey seeds (user, account, operator).
-  /\bS[UAO][A-Z2-7]{56}\b/g,
-  // After the seeds: unbounded (GLUED_PATTERNS), it would match inside one and leave the rest.
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g
+  /\bS[UAO][A-Z2-7]{56}\b/g
 ];
 var BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/-]{16,}=*/g;
 var unbounded = (pattern) => new RegExp(pattern.source.replaceAll("\\b", ""), pattern.flags);
-var GLUED_PATTERNS = TOKEN_PATTERNS.map((p) => p === JWT ? GLUED_JWT : unbounded(p));
+var GLUED_PATTERNS = [
+  ...TOKEN_PATTERNS.filter((p) => p !== AWS_KEY).map((p) => p === JWT ? GLUED_JWT : unbounded(p)),
+  unbounded(AWS_KEY)
+];
 var GLUED_BEARER = unbounded(BEARER);
 var ASSIGNMENT = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]{0,64}?(?:password|passwd|secret|token|api[_-]?key)[A-Za-z0-9_-]{0,64}["']?\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s,;'"&]+)/gi;
 var PLAIN_WORDS = /* @__PURE__ */ new Set([

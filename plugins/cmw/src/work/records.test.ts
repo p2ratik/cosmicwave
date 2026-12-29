@@ -40,6 +40,10 @@ describe('cleanLine', () => {
     ['a NATS seed', `SU${'A'.repeat(56)}`],
     ['an Anthropic key', `sk-ant-${'abcdefghijklmnopqrstuvwxyz'}`],
     ['a JWT', `eyJ${'hbGciOiJIUzI1NiJ9'}.eyJzdWIiOiIxMjM0In0.abcdefghijklmnop`],
+    [
+      'a private key',
+      `-----BEGIN PRIVATE ${'KEY'}----- MIIabcdefgh -----END PRIVATE ${'KEY'}-----`,
+    ],
     ['a bearer token', `Bearer ${'abcdefghijklmnop1234'}`],
   ] as const;
   const hiding = [
@@ -50,6 +54,11 @@ describe('cleanLine', () => {
     ['a character set and a colour code', `${ESC}(B${ESC}[m`],
     ['a character set', `${ESC}(B`],
     ['a cursor code', `${ESC}M`],
+    ['a code with a space in it', `${ESC} F`],
+    ['an unfinished code', `${ESC}[`],
+    ['an unfinished colour code', `${ESC}[31`],
+    ['an unfinished character set', `${ESC}(`],
+    ['an escape character and a space', `${ESC} `],
   ] as const;
   const rows = secrets.flatMap(([secret, token]) =>
     hiding.map(([what, hidden]) => ({ secret, what, token, hidden })),
@@ -68,6 +77,16 @@ describe('cleanLine', () => {
     const line = cleanLine(`see name${NUL}${pieces}${NUL}next there`, 300);
     expect(line).toContain('[REDACTED]');
     expect(line).not.toContain(token.slice(-12));
+  });
+
+  it.each([
+    'disk-encryption-production-cluster-password=',
+    'flask-session-signing-production-secret: ',
+    'task-runner-production-database-readonly-password=',
+    'desk-booking-service-staging-eu-api_key=',
+  ])('the value of %s is redacted after a colour code', (name) => {
+    expect(cleanLine(`${ESC}[32m${name}hunter2`, 200)).not.toContain('hunter2');
+    expect(cleanLine(`${ESC}[32mok${ESC}[0m ${name}hunter2`, 200)).not.toContain('hunter2');
   });
 
   it('a password in quotes is redacted whole after a colour code', () => {

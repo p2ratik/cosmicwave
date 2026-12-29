@@ -1,6 +1,7 @@
 /** What a masked secret is replaced with. */
 export const REDACTED = '[REDACTED]';
 
+const AWS_KEY = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
 // Anchored on the left: unanchored, a run like `eyJ-eyJ-…` backtracks quadratically.
 const JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
 /** A JWT with the word it touches: anchored too, at that word, once its three parts are seen. */
@@ -14,6 +15,7 @@ const GLUED_JWT =
 const TOKEN_PATTERNS: readonly RegExp[] = [
   // PEM private keys, including a block truncated before its END line.
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+  AWS_KEY,
   /\bgh[pousr]_[A-Za-z0-9]{36,255}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{22,255}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
@@ -24,15 +26,17 @@ const TOKEN_PATTERNS: readonly RegExp[] = [
   JWT,
   // NATS nkey seeds (user, account, operator).
   /\bS[UAO][A-Z2-7]{56}\b/g,
-  // After the seeds: unbounded (GLUED_PATTERNS), it would match inside one and leave the rest.
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
 ];
 
 const BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/-]{16,}=*/g;
 
 const unbounded = (pattern: RegExp) =>
   new RegExp(pattern.source.replaceAll('\\b', ''), pattern.flags);
-const GLUED_PATTERNS = TOKEN_PATTERNS.map((p) => (p === JWT ? GLUED_JWT : unbounded(p)));
+/** The AWS key last: without its boundaries it matches inside a NATS seed and leaves the rest. */
+const GLUED_PATTERNS = [
+  ...TOKEN_PATTERNS.filter((p) => p !== AWS_KEY).map((p) => (p === JWT ? GLUED_JWT : unbounded(p))),
+  unbounded(AWS_KEY),
+];
 const GLUED_BEARER = unbounded(BEARER);
 
 /**
@@ -115,5 +119,8 @@ export const redactSecrets = (text: string): string => mask(text, TOKEN_PATTERNS
 /**
  * For text that characters showing nothing were taken out of, which may have joined a token to the
  * words beside it: masks a token inside a word too, and so now and then a long name that is none.
+ * After redactSecrets, because such a name may be a secret's (`disk-…-password=`), and without it
+ * the value would not be recognized.
  */
-export const redactGlued = (text: string): string => mask(text, GLUED_PATTERNS, GLUED_BEARER);
+export const redactGlued = (text: string): string =>
+  mask(redactSecrets(text), GLUED_PATTERNS, GLUED_BEARER);
