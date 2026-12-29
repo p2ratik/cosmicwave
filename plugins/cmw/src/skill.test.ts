@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ALL_TOOLS } from './tools/registry';
 
 /** The mesh-collaboration skill, unwrapped (quote marks of its lines dropped). */
 const skill = readFileSync(
@@ -56,5 +57,26 @@ describe('the skill: asking in the right thread', () => {
     expect(skill).toContain(
       "| Never. Only answers to its own questions, and teammates' questions under threads it holds |",
     );
+  });
+});
+
+describe('the skill: tools', () => {
+  it('the reference lists 28 tools, and every tool in the registry', () => {
+    const reference = readFileSync(
+      join(import.meta.dirname, '../skills/mesh-collaboration/reference.md'),
+      'utf8',
+    );
+    const table = /^## The 28 tools$(.*?)^## /ms.exec(reference)?.[1] ?? '';
+    const listed = [...table.matchAll(/^\| `(\w+)` \|/gm)].map((row) => row[1]);
+    expect(listed).toHaveLength(28);
+    expect(listed.sort()).toEqual(ALL_TOOLS.map((t) => t.name).sort());
+  });
+
+  it('has a private session keep a note of its work, which is not what teammates see', () => {
+    const own = section('## A private session', '## An activated session');
+    expect(own).toContain('`work_note`');
+    expect(own).toContain('when the work has a shape, and again when it changes');
+    expect(own).toContain('only what a teammate could be told');
+    expect(own).toContain('It is not `describe_session`');
   });
 });

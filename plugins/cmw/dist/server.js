@@ -24,9 +24,9 @@ var __export = (target, all) => {
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
-    for (let key of __getOwnPropNames(from))
-      if (!__hasOwnProp.call(to, key) && key !== except)
-        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    for (let key2 of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key2) && key2 !== except)
+        __defProp(to, key2, { get: () => from[key2], enumerable: !(desc = __getOwnPropDesc(from, key2)) || desc.enumerable });
   }
   return to;
 };
@@ -168,15 +168,15 @@ var require_err = __commonJS({
       if (Array.isArray(err.errors)) {
         _err.aggregateErrors = err.errors.map((err2) => errSerializer(err2));
       }
-      for (const key in err) {
-        if (_err[key] === void 0) {
-          const val = err[key];
+      for (const key2 in err) {
+        if (_err[key2] === void 0) {
+          const val = err[key2];
           if (isErrorLike(val)) {
-            if (key !== "cause" && !Object.prototype.hasOwnProperty.call(val, seen)) {
-              _err[key] = errSerializer(val);
+            if (key2 !== "cause" && !Object.prototype.hasOwnProperty.call(val, seen)) {
+              _err[key2] = errSerializer(val);
             }
           } else {
-            _err[key] = val;
+            _err[key2] = val;
           }
         }
       }
@@ -211,15 +211,15 @@ var require_err_with_cause = __commonJS({
       if (isErrorLike(err.cause) && !Object.prototype.hasOwnProperty.call(err.cause, seen)) {
         _err.cause = errWithCauseSerializer(err.cause);
       }
-      for (const key in err) {
-        if (_err[key] === void 0) {
-          const val = err[key];
+      for (const key2 in err) {
+        if (_err[key2] === void 0) {
+          const val = err[key2];
           if (isErrorLike(val)) {
             if (!Object.prototype.hasOwnProperty.call(val, seen)) {
-              _err[key] = errWithCauseSerializer(val);
+              _err[key2] = errWithCauseSerializer(val);
             }
           } else {
-            _err[key] = val;
+            _err[key2] = val;
           }
         }
       }
@@ -302,8 +302,8 @@ var require_req = __commonJS({
       if (req.originalUrl) {
         _req.url = req.originalUrl;
       } else {
-        const path2 = req.path;
-        _req.url = typeof path2 === "string" ? path2 : req.url ? req.url.path || req.url : void 0;
+        const path4 = req.path;
+        _req.url = typeof path4 === "string" ? path4 : req.url ? req.url.path || req.url : void 0;
       }
       if (req.query) {
         _req.query = req.query;
@@ -464,23 +464,23 @@ var require_redact = __commonJS({
       }
       if (typeof obj === "object") {
         const cloned = Object.create(Object.getPrototypeOf(obj));
-        for (const key in obj) {
-          if (Object.prototype.hasOwnProperty.call(obj, key)) {
-            cloned[key] = deepClone(obj[key]);
+        for (const key2 in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, key2)) {
+            cloned[key2] = deepClone(obj[key2]);
           }
         }
         return cloned;
       }
       return obj;
     }
-    function parsePath(path2) {
+    function parsePath(path4) {
       const parts = [];
       let current = "";
       let inBrackets = false;
       let inQuotes = false;
       let quoteChar = "";
-      for (let i = 0; i < path2.length; i++) {
-        const char = path2[i];
+      for (let i = 0; i < path4.length; i++) {
+        const char = path4[i];
         if (!inBrackets && char === ".") {
           if (current) {
             parts.push(current);
@@ -519,14 +519,14 @@ var require_redact = __commonJS({
     function setValue(obj, parts, value) {
       let current = obj;
       for (let i = 0; i < parts.length - 1; i++) {
-        const key = parts[i];
-        if (typeof current !== "object" || current === null || !(key in current)) {
+        const key2 = parts[i];
+        if (typeof current !== "object" || current === null || !(key2 in current)) {
           return false;
         }
-        if (typeof current[key] !== "object" || current[key] === null) {
+        if (typeof current[key2] !== "object" || current[key2] === null) {
           return false;
         }
-        current = current[key];
+        current = current[key2];
       }
       const lastKey = parts[parts.length - 1];
       if (lastKey === "*") {
@@ -535,9 +535,9 @@ var require_redact = __commonJS({
             current[i] = value;
           }
         } else if (typeof current === "object" && current !== null) {
-          for (const key in current) {
-            if (Object.prototype.hasOwnProperty.call(current, key)) {
-              current[key] = value;
+          for (const key2 in current) {
+            if (Object.prototype.hasOwnProperty.call(current, key2)) {
+              current[key2] = value;
             }
           }
         }
@@ -551,14 +551,14 @@ var require_redact = __commonJS({
     function removeKey(obj, parts) {
       let current = obj;
       for (let i = 0; i < parts.length - 1; i++) {
-        const key = parts[i];
-        if (typeof current !== "object" || current === null || !(key in current)) {
+        const key2 = parts[i];
+        if (typeof current !== "object" || current === null || !(key2 in current)) {
           return false;
         }
-        if (typeof current[key] !== "object" || current[key] === null) {
+        if (typeof current[key2] !== "object" || current[key2] === null) {
           return false;
         }
-        current = current[key];
+        current = current[key2];
       }
       const lastKey = parts[parts.length - 1];
       if (lastKey === "*") {
@@ -567,9 +567,9 @@ var require_redact = __commonJS({
             current[i] = void 0;
           }
         } else if (typeof current === "object" && current !== null) {
-          for (const key in current) {
-            if (Object.prototype.hasOwnProperty.call(current, key)) {
-              delete current[key];
+          for (const key2 in current) {
+            if (Object.prototype.hasOwnProperty.call(current, key2)) {
+              delete current[key2];
             }
           }
         }
@@ -611,10 +611,10 @@ var require_redact = __commonJS({
       return current;
     }
     function redactPaths(obj, paths, censor, remove = false) {
-      for (const path2 of paths) {
-        const parts = parsePath(path2);
+      for (const path4 of paths) {
+        const parts = parsePath(path4);
         if (parts.includes("*")) {
-          redactWildcardPath(obj, parts, censor, path2, remove);
+          redactWildcardPath(obj, parts, censor, path4, remove);
         } else {
           if (remove) {
             removeKey(obj, parts);
@@ -654,19 +654,19 @@ var require_redact = __commonJS({
         } else if (typeof current === "object" && current !== null) {
           if (remove) {
             const keysToDelete = [];
-            for (const key in current) {
-              if (Object.prototype.hasOwnProperty.call(current, key)) {
-                keysToDelete.push(key);
+            for (const key2 in current) {
+              if (Object.prototype.hasOwnProperty.call(current, key2)) {
+                keysToDelete.push(key2);
               }
             }
-            for (const key of keysToDelete) {
-              delete current[key];
+            for (const key2 of keysToDelete) {
+              delete current[key2];
             }
           } else {
-            for (const key in current) {
-              const keyPath = [...parentParts, key];
-              const actualCensor = typeof censor === "function" ? censor(current[key], keyPath) : censor;
-              current[key] = actualCensor;
+            for (const key2 in current) {
+              const keyPath = [...parentParts, key2];
+              const actualCensor = typeof censor === "function" ? censor(current[key2], keyPath) : censor;
+              current[key2] = actualCensor;
             }
           }
         }
@@ -686,9 +686,9 @@ var require_redact = __commonJS({
               traverse(current[i], pathLength + 1);
             }
           } else if (typeof current === "object" && current !== null) {
-            for (const key in current) {
-              pathArray[pathLength] = key;
-              traverse(current[key], pathLength + 1);
+            for (const key2 in current) {
+              pathArray[pathLength] = key2;
+              traverse(current[key2], pathLength + 1);
             }
           }
         } else if (pathLength < beforeWildcard.length) {
@@ -699,8 +699,8 @@ var require_redact = __commonJS({
           }
         } else {
           if (afterWildcard.includes("*")) {
-            const wrappedCensor = typeof censor === "function" ? (value, path2) => {
-              const fullPath = [...pathArray.slice(0, pathLength), ...path2];
+            const wrappedCensor = typeof censor === "function" ? (value, path4) => {
+              const fullPath = [...pathArray.slice(0, pathLength), ...path4];
               return censor(value, fullPath);
             } : censor;
             redactWildcardPath(current, afterWildcard, wrappedCensor, originalPath, remove);
@@ -735,8 +735,8 @@ var require_redact = __commonJS({
         return null;
       }
       const pathStructure = /* @__PURE__ */ new Map();
-      for (const path2 of pathsToClone) {
-        const parts = parsePath(path2);
+      for (const path4 of pathsToClone) {
+        const parts = parsePath(path4);
         let current = pathStructure;
         for (let i = 0; i < parts.length; i++) {
           const part = parts[i];
@@ -775,12 +775,12 @@ var require_redact = __commonJS({
           return cloned2;
         }
         const cloned = Object.create(Object.getPrototypeOf(source));
-        for (const key in source) {
-          if (Object.prototype.hasOwnProperty.call(source, key)) {
-            if (pathMap.has(key) || pathMap.has("*")) {
-              cloned[key] = cloneSelectively(source[key], pathMap.get(key) || pathMap.get("*"));
+        for (const key2 in source) {
+          if (Object.prototype.hasOwnProperty.call(source, key2)) {
+            if (pathMap.has(key2) || pathMap.has("*")) {
+              cloned[key2] = cloneSelectively(source[key2], pathMap.get(key2) || pathMap.get("*"));
             } else {
-              cloned[key] = source[key];
+              cloned[key2] = source[key2];
             }
           }
         }
@@ -788,24 +788,24 @@ var require_redact = __commonJS({
       }
       return cloneSelectively(obj, pathStructure);
     }
-    function validatePath(path2) {
-      if (typeof path2 !== "string") {
+    function validatePath(path4) {
+      if (typeof path4 !== "string") {
         throw new Error("Paths must be (non-empty) strings");
       }
-      if (path2 === "") {
+      if (path4 === "") {
         throw new Error("Invalid redaction path ()");
       }
-      if (path2.includes("..")) {
-        throw new Error(`Invalid redaction path (${path2})`);
+      if (path4.includes("..")) {
+        throw new Error(`Invalid redaction path (${path4})`);
       }
-      if (path2.includes(",")) {
-        throw new Error(`Invalid redaction path (${path2})`);
+      if (path4.includes(",")) {
+        throw new Error(`Invalid redaction path (${path4})`);
       }
       let bracketCount = 0;
       let inQuotes = false;
       let quoteChar = "";
-      for (let i = 0; i < path2.length; i++) {
-        const char = path2[i];
+      for (let i = 0; i < path4.length; i++) {
+        const char = path4[i];
         if ((char === '"' || char === "'") && bracketCount > 0) {
           if (!inQuotes) {
             inQuotes = true;
@@ -819,20 +819,20 @@ var require_redact = __commonJS({
         } else if (char === "]" && !inQuotes) {
           bracketCount--;
           if (bracketCount < 0) {
-            throw new Error(`Invalid redaction path (${path2})`);
+            throw new Error(`Invalid redaction path (${path4})`);
           }
         }
       }
       if (bracketCount !== 0) {
-        throw new Error(`Invalid redaction path (${path2})`);
+        throw new Error(`Invalid redaction path (${path4})`);
       }
     }
     function validatePaths(paths) {
       if (!Array.isArray(paths)) {
         throw new TypeError("paths must be an array");
       }
-      for (const path2 of paths) {
-        validatePath(path2);
+      for (const path4 of paths) {
+        validatePath(path4);
       }
     }
     function slowRedact(options = {}) {
@@ -1002,8 +1002,8 @@ var require_redaction = __commonJS({
         if (shape[k] === null) {
           o[k] = (value) => topCensor(value, [k]);
         } else {
-          const wrappedCensor = typeof censor === "function" ? (value, path2) => {
-            return censor(value, [k, ...path2]);
+          const wrappedCensor = typeof censor === "function" ? (value, path4) => {
+            return censor(value, [k, ...path4]);
           } : censor;
           o[k] = Redact({
             paths: shape[k],
@@ -1224,7 +1224,7 @@ var require_sonic_boom = __commonJS({
     var fs = __require("fs");
     var EventEmitter = __require("events");
     var inherits = __require("util").inherits;
-    var path2 = __require("path");
+    var path4 = __require("path");
     var sleep3 = require_atomic_sleep();
     var assert2 = __require("assert");
     var BUSY_WRITE_TIMEOUT = 100;
@@ -1278,7 +1278,7 @@ var require_sonic_boom = __commonJS({
       const mode = sonic.mode;
       if (sonic.sync) {
         try {
-          if (sonic.mkdir) fs.mkdirSync(path2.dirname(file2), { recursive: true });
+          if (sonic.mkdir) fs.mkdirSync(path4.dirname(file2), { recursive: true });
           const fd = fs.openSync(file2, flags, mode);
           fileOpened(null, fd);
         } catch (err) {
@@ -1286,7 +1286,7 @@ var require_sonic_boom = __commonJS({
           throw err;
         }
       } else if (sonic.mkdir) {
-        fs.mkdir(path2.dirname(file2), { recursive: true }, (err) => {
+        fs.mkdir(path4.dirname(file2), { recursive: true }, (err) => {
           if (err) return fileOpened(err);
           fs.open(file2, flags, mode, fileOpened);
         });
@@ -1336,7 +1336,7 @@ var require_sonic_boom = __commonJS({
         fsWrite = () => fs.write(this.fd, this._writingBuf, this.release);
       } else if (contentMode === void 0 || contentMode === kContentModeUtf8) {
         this._writingBuf = "";
-        this.write = write;
+        this.write = write2;
         this.flush = flush;
         this.flushSync = flushSync;
         this._actualWrite = actualWrite;
@@ -1469,7 +1469,7 @@ var require_sonic_boom = __commonJS({
       }
       return Buffer.concat(bufs, len);
     }
-    function write(data) {
+    function write2(data) {
       if (this.destroyed) {
         throw new Error("SonicBoom destroyed");
       }
@@ -2035,7 +2035,7 @@ var require_thread_stream = __commonJS({
     var { version: version2 } = require_package();
     var { EventEmitter } = __require("events");
     var { Worker } = __require("worker_threads");
-    var { join: join15 } = __require("path");
+    var { join: join16 } = __require("path");
     var { pathToFileURL } = __require("url");
     var { wait } = require_wait();
     var {
@@ -2086,7 +2086,7 @@ var require_thread_stream = __commonJS({
     function createWorker(stream, opts) {
       const { filename, workerData } = opts;
       const bundlerOverrides = "__bundlerPathsOverrides" in globalThis ? globalThis.__bundlerPathsOverrides : {};
-      const toExecute = bundlerOverrides["thread-stream-worker"] || join15(__dirname, "lib", "worker.js");
+      const toExecute = bundlerOverrides["thread-stream-worker"] || join16(__dirname, "lib", "worker.js");
       const worker = new Worker(toExecute, {
         ...opts.workerOpts,
         name: opts.workerOpts?.name || "thread-stream",
@@ -2130,7 +2130,7 @@ var require_thread_stream = __commonJS({
             }
             return;
           }
-          write(stream, leftover, noop);
+          write2(stream, leftover, noop);
           continue;
         }
         if (leftover === 0) {
@@ -2434,7 +2434,7 @@ var require_thread_stream = __commonJS({
         });
       }
     }
-    function write(stream, maxBytes, cb) {
+    function write2(stream, maxBytes, cb) {
       const current = Atomics.load(stream[kImpl].state, WRITE_INDEX);
       let offset = current;
       let remaining = maxBytes;
@@ -2519,7 +2519,7 @@ var require_thread_stream = __commonJS({
         } else if (leftover < 0) {
           throw new Error("overwritten");
         }
-        write(stream, leftover, cb);
+        write2(stream, leftover, cb);
       }
     }
     function flushSync(stream) {
@@ -2554,7 +2554,7 @@ var require_transport = __commonJS({
     var { createRequire } = __require("module");
     var { existsSync: existsSync6 } = __require("node:fs");
     var getCallers = require_caller();
-    var { join: join15, isAbsolute, sep: sep2 } = __require("node:path");
+    var { join: join16, isAbsolute, sep: sep2 } = __require("node:path");
     var { fileURLToPath } = __require("node:url");
     var sleep3 = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
@@ -2619,15 +2619,15 @@ var require_transport = __commonJS({
       if (!unquoted) {
         return false;
       }
-      let path2 = unquoted;
-      if (path2.startsWith("file://")) {
+      let path4 = unquoted;
+      if (path4.startsWith("file://")) {
         try {
-          path2 = fileURLToPath(path2);
+          path4 = fileURLToPath(path4);
         } catch {
           return false;
         }
       }
-      return isAbsolute(path2) && !existsSync6(path2);
+      return isAbsolute(path4) && !existsSync6(path4);
     }
     function stripQuotes(value) {
       const first = value[0];
@@ -2709,7 +2709,7 @@ var require_transport = __commonJS({
         throw new Error("only one of target or targets can be specified");
       }
       if (targets) {
-        target = bundlerOverrides["pino-worker"] || join15(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join16(__dirname, "worker.js");
         options.targets = targets.filter((dest) => dest.target).map((dest) => {
           return {
             ...dest,
@@ -2730,7 +2730,7 @@ var require_transport = __commonJS({
         const pipelinesHaveLevel = options.pipelines.some((p) => p.some((t) => t.level != null));
         usesMultistream = options.targets.length + options.pipelines.length > 1 || targetsHaveLevel || pipelinesHaveLevel;
       } else if (pipeline) {
-        target = bundlerOverrides["pino-worker"] || join15(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join16(__dirname, "worker.js");
         options.pipelines = [pipeline.map((dest) => {
           return {
             ...dest,
@@ -2757,7 +2757,7 @@ var require_transport = __commonJS({
           return origin;
         }
         if (origin === "pino/file") {
-          return join15(__dirname, "..", "file.js");
+          return join16(__dirname, "..", "file.js");
         }
         let fixTarget2;
         for (const filePath of callers) {
@@ -2897,15 +2897,15 @@ var require_tools = __commonJS({
       }
       const wildcardStringifier = stringifiers[wildcardFirstSym];
       let propStr = "";
-      for (const key in obj) {
-        value = obj[key];
-        if (Object.prototype.hasOwnProperty.call(obj, key) && value !== void 0) {
-          if (serializers[key]) {
-            value = serializers[key](value);
-          } else if (key === errorKey && serializers.err) {
+      for (const key2 in obj) {
+        value = obj[key2];
+        if (Object.prototype.hasOwnProperty.call(obj, key2) && value !== void 0) {
+          if (serializers[key2]) {
+            value = serializers[key2](value);
+          } else if (key2 === errorKey && serializers.err) {
             value = serializers.err(value);
           }
-          const stringifier = stringifiers[key] || wildcardStringifier;
+          const stringifier = stringifiers[key2] || wildcardStringifier;
           switch (typeof value) {
             case "undefined":
             case "function":
@@ -2925,7 +2925,7 @@ var require_tools = __commonJS({
               value = (stringifier || stringify2)(value, stringifySafe);
           }
           if (value === void 0) continue;
-          const strKey = asString(key);
+          const strKey = asString(key2);
           propStr += "," + strKey + ":" + value;
         }
       }
@@ -2970,14 +2970,14 @@ var require_tools = __commonJS({
       const serializers = instance[serializersSym];
       const formatter = instance[formattersSym].bindings;
       bindings = formatter(bindings);
-      for (const key in bindings) {
-        value = bindings[key];
-        const valid4 = (key.length < 5 || key !== "level" && key !== "serializers" && key !== "formatters" && key !== "customLevels") && bindings.hasOwnProperty(key) && value !== void 0;
+      for (const key2 in bindings) {
+        value = bindings[key2];
+        const valid4 = (key2.length < 5 || key2 !== "level" && key2 !== "serializers" && key2 !== "formatters" && key2 !== "customLevels") && bindings.hasOwnProperty(key2) && value !== void 0;
         if (valid4 === true) {
-          value = serializers[key] ? serializers[key](value) : value;
-          value = (stringifiers[key] || wildcardStringifier || stringify2)(value, stringifySafe);
+          value = serializers[key2] ? serializers[key2](value) : value;
+          value = (stringifiers[key2] || wildcardStringifier || stringify2)(value, stringifySafe);
           if (value === void 0) continue;
-          data += "," + asString(key) + ":" + value;
+          data += "," + asString(key2) + ":" + value;
         }
       }
       return data;
@@ -3213,12 +3213,12 @@ var require_levels = __commonJS({
       const useOnlyCustomLevelsVal = this[useOnlyCustomLevelsSym];
       const levelComparison = this[levelCompSym];
       const hook = this[hooksSym].logMethod;
-      for (const key in values) {
-        if (levelComparison(values[key], levelVal) === false) {
-          this[key] = noop;
+      for (const key2 in values) {
+        if (levelComparison(values[key2], levelVal) === false) {
+          this[key2] = noop;
           continue;
         }
-        this[key] = isStandardLevel(key, useOnlyCustomLevelsVal) ? levelMethods[key](hook) : genLog(values[key], hook);
+        this[key2] = isStandardLevel(key2, useOnlyCustomLevelsVal) ? levelMethods[key2](hook) : genLog(values[key2], hook);
       }
       this.emit(
         "level-change",
@@ -3270,7 +3270,7 @@ var require_levels = __commonJS({
     function assertDefaultLevelFound(defaultLevel, customLevels, useOnlyCustomLevels) {
       if (typeof defaultLevel === "number") {
         const values = [].concat(
-          Object.keys(customLevels || {}).map((key) => customLevels[key]),
+          Object.keys(customLevels || {}).map((key2) => customLevels[key2]),
           useOnlyCustomLevels ? [] : Object.keys(nums).map((level) => +level),
           Infinity
         );
@@ -3412,7 +3412,7 @@ var require_proto = __commonJS({
         return "Pino";
       },
       [lsCacheSym]: initialLsCache,
-      [writeSym]: write,
+      [writeSym]: write2,
       [asJsonSym]: asJson,
       [getLevelSym]: getLevel,
       [setLevelSym]: setLevel
@@ -3515,7 +3515,7 @@ var require_proto = __commonJS({
     function defaultMixinMergeStrategy(mergeObject, mixinObject) {
       return Object.assign(mixinObject, mergeObject);
     }
-    function write(_obj, msg, num) {
+    function write2(_obj, msg, num) {
       const t = this[timeSym]();
       const mixin = this[mixinSym];
       const errorKey = this[errorKeySym];
@@ -3648,28 +3648,28 @@ var require_safe_stable_stringify = __commonJS({
       }
       return value === void 0 ? true : value;
     }
-    function getBooleanOption(options, key) {
+    function getBooleanOption(options, key2) {
       let value;
-      if (hasOwnProperty.call(options, key)) {
-        value = options[key];
+      if (hasOwnProperty.call(options, key2)) {
+        value = options[key2];
         if (typeof value !== "boolean") {
-          throw new TypeError(`The "${key}" argument must be of type boolean`);
+          throw new TypeError(`The "${key2}" argument must be of type boolean`);
         }
       }
       return value === void 0 ? true : value;
     }
-    function getPositiveIntegerOption(options, key) {
+    function getPositiveIntegerOption(options, key2) {
       let value;
-      if (hasOwnProperty.call(options, key)) {
-        value = options[key];
+      if (hasOwnProperty.call(options, key2)) {
+        value = options[key2];
         if (typeof value !== "number") {
-          throw new TypeError(`The "${key}" argument must be of type number`);
+          throw new TypeError(`The "${key2}" argument must be of type number`);
         }
         if (!Number.isInteger(value)) {
-          throw new TypeError(`The "${key}" argument must be an integer`);
+          throw new TypeError(`The "${key2}" argument must be an integer`);
         }
         if (value < 1) {
-          throw new RangeError(`The "${key}" argument must be >= 1`);
+          throw new RangeError(`The "${key2}" argument must be >= 1`);
         }
       }
       return value === void 0 ? Infinity : value;
@@ -3721,12 +3721,12 @@ var require_safe_stable_stringify = __commonJS({
       const comparator = typeof deterministic === "function" ? deterministic : void 0;
       const maximumDepth = getPositiveIntegerOption(options, "maximumDepth");
       const maximumBreadth = getPositiveIntegerOption(options, "maximumBreadth");
-      function stringifyFnReplacer(key, parent, stack, replacer, spacer, indentation) {
-        let value = parent[key];
+      function stringifyFnReplacer(key2, parent, stack, replacer, spacer, indentation) {
+        let value = parent[key2];
         if (typeof value === "object" && value !== null && typeof value.toJSON === "function") {
-          value = value.toJSON(key);
+          value = value.toJSON(key2);
         }
-        value = replacer.call(parent, key, value);
+        value = replacer.call(parent, key2, value);
         switch (typeof value) {
           case "string":
             return strEscape(value);
@@ -3738,7 +3738,7 @@ var require_safe_stable_stringify = __commonJS({
               return circularValue;
             }
             let res = "";
-            let join15 = ",";
+            let join16 = ",";
             const originalIndentation = indentation;
             if (Array.isArray(value)) {
               if (value.length === 0) {
@@ -3752,7 +3752,7 @@ var require_safe_stable_stringify = __commonJS({
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join15 = `,
+                join16 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -3760,13 +3760,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join15;
+                res += join16;
               }
               const tmp = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join15}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join16}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -3775,8 +3775,8 @@ ${originalIndentation}`;
               stack.pop();
               return `[${res}]`;
             }
-            let keys = Object.keys(value);
-            const keyLength = keys.length;
+            let keys2 = Object.keys(value);
+            const keyLength = keys2.length;
             if (keyLength === 0) {
               return "{}";
             }
@@ -3787,27 +3787,27 @@ ${originalIndentation}`;
             let separator = "";
             if (spacer !== "") {
               indentation += spacer;
-              join15 = `,
+              join16 = `,
 ${indentation}`;
               whitespace = " ";
             }
             const maximumPropertiesToStringify = Math.min(keyLength, maximumBreadth);
             if (deterministic && !isTypedArrayWithEntries(value)) {
-              keys = sort(keys, comparator);
+              keys2 = sort(keys2, comparator);
             }
             stack.push(value);
             for (let i = 0; i < maximumPropertiesToStringify; i++) {
-              const key2 = keys[i];
-              const tmp = stringifyFnReplacer(key2, value, stack, replacer, spacer, indentation);
+              const key3 = keys2[i];
+              const tmp = stringifyFnReplacer(key3, value, stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
-                res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
-                separator = join15;
+                res += `${separator}${strEscape(key3)}:${whitespace}${tmp}`;
+                separator = join16;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...":${whitespace}"${getItemCount(removedKeys)} not stringified"`;
-              separator = join15;
+              separator = join16;
             }
             if (spacer !== "" && separator.length > 1) {
               res = `
@@ -3832,9 +3832,9 @@ ${originalIndentation}`;
             return fail ? fail(value) : void 0;
         }
       }
-      function stringifyArrayReplacer(key, value, stack, replacer, spacer, indentation) {
+      function stringifyArrayReplacer(key2, value, stack, replacer, spacer, indentation) {
         if (typeof value === "object" && value !== null && typeof value.toJSON === "function") {
-          value = value.toJSON(key);
+          value = value.toJSON(key2);
         }
         switch (typeof value) {
           case "string":
@@ -3848,7 +3848,7 @@ ${originalIndentation}`;
             }
             const originalIndentation = indentation;
             let res = "";
-            let join15 = ",";
+            let join16 = ",";
             if (Array.isArray(value)) {
               if (value.length === 0) {
                 return "[]";
@@ -3861,7 +3861,7 @@ ${originalIndentation}`;
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join15 = `,
+                join16 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -3869,13 +3869,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join15;
+                res += join16;
               }
               const tmp = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join15}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join16}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -3888,16 +3888,16 @@ ${originalIndentation}`;
             let whitespace = "";
             if (spacer !== "") {
               indentation += spacer;
-              join15 = `,
+              join16 = `,
 ${indentation}`;
               whitespace = " ";
             }
             let separator = "";
-            for (const key2 of replacer) {
-              const tmp = stringifyArrayReplacer(key2, value[key2], stack, replacer, spacer, indentation);
+            for (const key3 of replacer) {
+              const tmp = stringifyArrayReplacer(key3, value[key3], stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
-                res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
-                separator = join15;
+                res += `${separator}${strEscape(key3)}:${whitespace}${tmp}`;
+                separator = join16;
               }
             }
             if (spacer !== "" && separator.length > 1) {
@@ -3923,7 +3923,7 @@ ${originalIndentation}`;
             return fail ? fail(value) : void 0;
         }
       }
-      function stringifyIndent(key, value, stack, spacer, indentation) {
+      function stringifyIndent(key2, value, stack, spacer, indentation) {
         switch (typeof value) {
           case "string":
             return strEscape(value);
@@ -3932,9 +3932,9 @@ ${originalIndentation}`;
               return "null";
             }
             if (typeof value.toJSON === "function") {
-              value = value.toJSON(key);
+              value = value.toJSON(key2);
               if (typeof value !== "object") {
-                return stringifyIndent(key, value, stack, spacer, indentation);
+                return stringifyIndent(key2, value, stack, spacer, indentation);
               }
               if (value === null) {
                 return "null";
@@ -3955,28 +3955,28 @@ ${originalIndentation}`;
               indentation += spacer;
               let res2 = `
 ${indentation}`;
-              const join16 = `,
+              const join17 = `,
 ${indentation}`;
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
               let i = 0;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyIndent(String(i), value[i], stack, spacer, indentation);
                 res2 += tmp2 !== void 0 ? tmp2 : "null";
-                res2 += join16;
+                res2 += join17;
               }
               const tmp = stringifyIndent(String(i), value[i], stack, spacer, indentation);
               res2 += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res2 += `${join16}"... ${getItemCount(removedKeys)} not stringified"`;
+                res2 += `${join17}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               res2 += `
 ${originalIndentation}`;
               stack.pop();
               return `[${res2}]`;
             }
-            let keys = Object.keys(value);
-            const keyLength = keys.length;
+            let keys2 = Object.keys(value);
+            const keyLength = keys2.length;
             if (keyLength === 0) {
               return "{}";
             }
@@ -3984,33 +3984,33 @@ ${originalIndentation}`;
               return '"[Object]"';
             }
             indentation += spacer;
-            const join15 = `,
+            const join16 = `,
 ${indentation}`;
             let res = "";
             let separator = "";
             let maximumPropertiesToStringify = Math.min(keyLength, maximumBreadth);
             if (isTypedArrayWithEntries(value)) {
-              res += stringifyTypedArray(value, join15, maximumBreadth);
-              keys = keys.slice(value.length);
+              res += stringifyTypedArray(value, join16, maximumBreadth);
+              keys2 = keys2.slice(value.length);
               maximumPropertiesToStringify -= value.length;
-              separator = join15;
+              separator = join16;
             }
             if (deterministic) {
-              keys = sort(keys, comparator);
+              keys2 = sort(keys2, comparator);
             }
             stack.push(value);
             for (let i = 0; i < maximumPropertiesToStringify; i++) {
-              const key2 = keys[i];
-              const tmp = stringifyIndent(key2, value[key2], stack, spacer, indentation);
+              const key3 = keys2[i];
+              const tmp = stringifyIndent(key3, value[key3], stack, spacer, indentation);
               if (tmp !== void 0) {
-                res += `${separator}${strEscape(key2)}: ${tmp}`;
-                separator = join15;
+                res += `${separator}${strEscape(key3)}: ${tmp}`;
+                separator = join16;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...": "${getItemCount(removedKeys)} not stringified"`;
-              separator = join15;
+              separator = join16;
             }
             if (separator !== "") {
               res = `
@@ -4035,7 +4035,7 @@ ${originalIndentation}`;
             return fail ? fail(value) : void 0;
         }
       }
-      function stringifySimple(key, value, stack) {
+      function stringifySimple(key2, value, stack) {
         switch (typeof value) {
           case "string":
             return strEscape(value);
@@ -4044,9 +4044,9 @@ ${originalIndentation}`;
               return "null";
             }
             if (typeof value.toJSON === "function") {
-              value = value.toJSON(key);
+              value = value.toJSON(key2);
               if (typeof value !== "object") {
-                return stringifySimple(key, value, stack);
+                return stringifySimple(key2, value, stack);
               }
               if (value === null) {
                 return "null";
@@ -4081,8 +4081,8 @@ ${originalIndentation}`;
               stack.pop();
               return `[${res}]`;
             }
-            let keys = Object.keys(value);
-            const keyLength = keys.length;
+            let keys2 = Object.keys(value);
+            const keyLength = keys2.length;
             if (keyLength === 0) {
               return "{}";
             }
@@ -4093,19 +4093,19 @@ ${originalIndentation}`;
             let maximumPropertiesToStringify = Math.min(keyLength, maximumBreadth);
             if (hasLength && isTypedArrayWithEntries(value)) {
               res += stringifyTypedArray(value, ",", maximumBreadth);
-              keys = keys.slice(value.length);
+              keys2 = keys2.slice(value.length);
               maximumPropertiesToStringify -= value.length;
               separator = ",";
             }
             if (deterministic) {
-              keys = sort(keys, comparator);
+              keys2 = sort(keys2, comparator);
             }
             stack.push(value);
             for (let i = 0; i < maximumPropertiesToStringify; i++) {
-              const key2 = keys[i];
-              const tmp = stringifySimple(key2, value[key2], stack);
+              const key3 = keys2[i];
+              const tmp = stringifySimple(key3, value[key3], stack);
               if (tmp !== void 0) {
-                res += `${separator}${strEscape(key2)}:${tmp}`;
+                res += `${separator}${strEscape(key3)}:${tmp}`;
                 separator = ",";
               }
             }
@@ -4176,7 +4176,7 @@ var require_multistream = __commonJS({
         });
       }
       const res = {
-        write,
+        write: write2,
         add,
         remove,
         emit,
@@ -4196,7 +4196,7 @@ var require_multistream = __commonJS({
       }
       streamsArray = null;
       return res;
-      function write(data) {
+      function write2(data) {
         let dest;
         const level = typeof this.lastLevel === "string" ? (this.streamLevels || streamLevels)[this.lastLevel] : this.lastLevel;
         const { streams } = this;
@@ -4298,7 +4298,7 @@ var require_multistream = __commonJS({
           };
         }
         return {
-          write,
+          write: write2,
           add,
           remove,
           emit,
@@ -5033,10 +5033,10 @@ var require_util = __commonJS({
         this.timers = /* @__PURE__ */ new Map();
         this.measures = /* @__PURE__ */ new Map();
       }
-      mark(key) {
-        this.timers.set(key, performance.now());
+      mark(key2) {
+        this.timers.set(key2, performance.now());
       }
-      measure(key, startKey, endKey) {
+      measure(key2, startKey, endKey) {
         const s = this.timers.get(startKey);
         if (s === void 0) {
           throw new Error(`${startKey} is not defined`);
@@ -5045,7 +5045,7 @@ var require_util = __commonJS({
         if (e === void 0) {
           throw new Error(`${endKey} is not defined`);
         }
-        this.measures.set(key, e - s);
+        this.measures.set(key2, e - s);
       }
       getEntries() {
         const values = [];
@@ -5102,8 +5102,8 @@ var require_util = __commonJS({
       }
       const max = policy.length - 1;
       return {
-        backoff(attempt) {
-          return jitter(attempt > max ? policy[max] : policy[attempt]);
+        backoff(attempt2) {
+          return jitter(attempt2 > max ? policy[max] : policy[attempt2]);
         }
       };
     }
@@ -7335,36 +7335,36 @@ ${k}: ${v[i]}`;
         return k.trim();
       }
       keys() {
-        const keys = [];
+        const keys2 = [];
         for (const sk of this.headers.keys()) {
-          keys.push(sk);
+          keys2.push(sk);
         }
-        return keys;
+        return keys2;
       }
       findKeys(k, match = core_1.Match.Exact) {
-        const keys = this.keys();
+        const keys2 = this.keys();
         switch (match) {
           case core_1.Match.Exact:
-            return keys.filter((v) => {
+            return keys2.filter((v) => {
               return v === k;
             });
           case core_1.Match.CanonicalMIME:
             k = canonicalMIMEHeaderKey(k);
-            return keys.filter((v) => {
+            return keys2.filter((v) => {
               return v === k;
             });
           default: {
             const lci = k.toLowerCase();
-            return keys.filter((v) => {
+            return keys2.filter((v) => {
               return lci === v.toLowerCase();
             });
           }
         }
       }
       get(k, match = core_1.Match.Exact) {
-        const keys = this.findKeys(k, match);
-        if (keys.length) {
-          const v = this.headers.get(keys[0]);
+        const keys2 = this.findKeys(k, match);
+        if (keys2.length) {
+          const v = this.headers.get(keys2[0]);
           if (v) {
             return Array.isArray(v) ? v[0] : v;
           }
@@ -7372,9 +7372,9 @@ ${k}: ${v[i]}`;
         return "";
       }
       last(k, match = core_1.Match.Exact) {
-        const keys = this.findKeys(k, match);
-        if (keys.length) {
-          const v = this.headers.get(keys[0]);
+        const keys2 = this.findKeys(k, match);
+        if (keys2.length) {
+          const v = this.headers.get(keys2[0]);
           if (v) {
             return Array.isArray(v) ? v[v.length - 1] : v;
           }
@@ -7393,8 +7393,8 @@ ${k}: ${v[i]}`;
         if (match === core_1.Match.CanonicalMIME) {
           k = ck;
         }
-        const keys = this.findKeys(k, match);
-        k = keys.length > 0 ? keys[0] : k;
+        const keys2 = this.findKeys(k, match);
+        k = keys2.length > 0 ? keys2[0] : k;
         const value = _MsgHdrsImpl.validHeaderValue(v);
         let a = this.headers.get(k);
         if (!a) {
@@ -7405,8 +7405,8 @@ ${k}: ${v[i]}`;
       }
       values(k, match = core_1.Match.Exact) {
         const buf = [];
-        const keys = this.findKeys(k, match);
-        keys.forEach((v) => {
+        const keys2 = this.findKeys(k, match);
+        keys2.forEach((v) => {
           const values = this.headers.get(v);
           if (values) {
             buf.push(...values);
@@ -7415,8 +7415,8 @@ ${k}: ${v[i]}`;
         return buf;
       }
       delete(k, match = core_1.Match.Exact) {
-        const keys = this.findKeys(k, match);
-        keys.forEach((v) => {
+        const keys2 = this.findKeys(k, match);
+        keys2.forEach((v) => {
           this.headers.delete(v);
         });
       }
@@ -7525,8 +7525,8 @@ var require_msg = __commonJS({
       requestInfo() {
         const v = this.headers?.get("Nats-Request-Info");
         if (v) {
-          return JSON.parse(v, function(key, value) {
-            if ((key === "start" || key === "stop") && value !== "") {
+          return JSON.parse(v, function(key2, value) {
+            if ((key2 === "start" || key2 === "stop") && value !== "") {
               return new Date(Date.parse(value));
             }
             return value;
@@ -8491,7 +8491,7 @@ var require_nacl_fast = __commonJS({
         for (var i = 0; i < 8; i++) sn[i] = n[i + 16];
         return crypto_stream_salsa20_xor(c, cpos, m, mpos, d, sn, s);
       }
-      var poly1305 = function(key) {
+      var poly1305 = function(key2) {
         this.buffer = new Uint8Array(16);
         this.r = new Uint16Array(10);
         this.h = new Uint16Array(10);
@@ -8499,32 +8499,32 @@ var require_nacl_fast = __commonJS({
         this.leftover = 0;
         this.fin = 0;
         var t0, t1, t2, t3, t4, t5, t6, t7;
-        t0 = key[0] & 255 | (key[1] & 255) << 8;
+        t0 = key2[0] & 255 | (key2[1] & 255) << 8;
         this.r[0] = t0 & 8191;
-        t1 = key[2] & 255 | (key[3] & 255) << 8;
+        t1 = key2[2] & 255 | (key2[3] & 255) << 8;
         this.r[1] = (t0 >>> 13 | t1 << 3) & 8191;
-        t2 = key[4] & 255 | (key[5] & 255) << 8;
+        t2 = key2[4] & 255 | (key2[5] & 255) << 8;
         this.r[2] = (t1 >>> 10 | t2 << 6) & 7939;
-        t3 = key[6] & 255 | (key[7] & 255) << 8;
+        t3 = key2[6] & 255 | (key2[7] & 255) << 8;
         this.r[3] = (t2 >>> 7 | t3 << 9) & 8191;
-        t4 = key[8] & 255 | (key[9] & 255) << 8;
+        t4 = key2[8] & 255 | (key2[9] & 255) << 8;
         this.r[4] = (t3 >>> 4 | t4 << 12) & 255;
         this.r[5] = t4 >>> 1 & 8190;
-        t5 = key[10] & 255 | (key[11] & 255) << 8;
+        t5 = key2[10] & 255 | (key2[11] & 255) << 8;
         this.r[6] = (t4 >>> 14 | t5 << 2) & 8191;
-        t6 = key[12] & 255 | (key[13] & 255) << 8;
+        t6 = key2[12] & 255 | (key2[13] & 255) << 8;
         this.r[7] = (t5 >>> 11 | t6 << 5) & 8065;
-        t7 = key[14] & 255 | (key[15] & 255) << 8;
+        t7 = key2[14] & 255 | (key2[15] & 255) << 8;
         this.r[8] = (t6 >>> 8 | t7 << 8) & 8191;
         this.r[9] = t7 >>> 5 & 127;
-        this.pad[0] = key[16] & 255 | (key[17] & 255) << 8;
-        this.pad[1] = key[18] & 255 | (key[19] & 255) << 8;
-        this.pad[2] = key[20] & 255 | (key[21] & 255) << 8;
-        this.pad[3] = key[22] & 255 | (key[23] & 255) << 8;
-        this.pad[4] = key[24] & 255 | (key[25] & 255) << 8;
-        this.pad[5] = key[26] & 255 | (key[27] & 255) << 8;
-        this.pad[6] = key[28] & 255 | (key[29] & 255) << 8;
-        this.pad[7] = key[30] & 255 | (key[31] & 255) << 8;
+        this.pad[0] = key2[16] & 255 | (key2[17] & 255) << 8;
+        this.pad[1] = key2[18] & 255 | (key2[19] & 255) << 8;
+        this.pad[2] = key2[20] & 255 | (key2[21] & 255) << 8;
+        this.pad[3] = key2[22] & 255 | (key2[23] & 255) << 8;
+        this.pad[4] = key2[24] & 255 | (key2[25] & 255) << 8;
+        this.pad[5] = key2[26] & 255 | (key2[27] & 255) << 8;
+        this.pad[6] = key2[28] & 255 | (key2[29] & 255) << 8;
+        this.pad[7] = key2[30] & 255 | (key2[31] & 255) << 8;
       };
       poly1305.prototype.blocks = function(m, mpos, bytes) {
         var hibit = this.fin ? 0 : 1 << 11;
@@ -8733,7 +8733,7 @@ var require_nacl_fast = __commonJS({
       };
       poly1305.prototype.finish = function(mac3, macpos) {
         var g = new Uint16Array(10);
-        var c, mask, f, i;
+        var c, mask2, f, i;
         if (this.leftover) {
           i = this.leftover;
           this.buffer[i++] = 1;
@@ -8764,10 +8764,10 @@ var require_nacl_fast = __commonJS({
           g[i] &= 8191;
         }
         g[9] -= 1 << 13;
-        mask = (c ^ 1) - 1;
-        for (i = 0; i < 10; i++) g[i] &= mask;
-        mask = ~mask;
-        for (i = 0; i < 10; i++) this.h[i] = this.h[i] & mask | g[i];
+        mask2 = (c ^ 1) - 1;
+        for (i = 0; i < 10; i++) g[i] &= mask2;
+        mask2 = ~mask2;
+        for (i = 0; i < 10; i++) this.h[i] = this.h[i] & mask2 | g[i];
         this.h[0] = (this.h[0] | this.h[1] << 13) & 65535;
         this.h[1] = (this.h[1] >>> 3 | this.h[2] << 10) & 65535;
         this.h[2] = (this.h[2] >>> 6 | this.h[3] << 7) & 65535;
@@ -10173,23 +10173,23 @@ var require_nacl_fast = __commonJS({
         randombytes(b, n);
         return b;
       };
-      nacl.secretbox = function(msg, nonce, key) {
-        checkArrayTypes(msg, nonce, key);
-        checkLengths(key, nonce);
+      nacl.secretbox = function(msg, nonce, key2) {
+        checkArrayTypes(msg, nonce, key2);
+        checkLengths(key2, nonce);
         var m = new Uint8Array(crypto_secretbox_ZEROBYTES + msg.length);
         var c = new Uint8Array(m.length);
         for (var i = 0; i < msg.length; i++) m[i + crypto_secretbox_ZEROBYTES] = msg[i];
-        crypto_secretbox(c, m, m.length, nonce, key);
+        crypto_secretbox(c, m, m.length, nonce, key2);
         return c.subarray(crypto_secretbox_BOXZEROBYTES);
       };
-      nacl.secretbox.open = function(box, nonce, key) {
-        checkArrayTypes(box, nonce, key);
-        checkLengths(key, nonce);
+      nacl.secretbox.open = function(box, nonce, key2) {
+        checkArrayTypes(box, nonce, key2);
+        checkLengths(key2, nonce);
         var c = new Uint8Array(crypto_secretbox_BOXZEROBYTES + box.length);
         var m = new Uint8Array(c.length);
         for (var i = 0; i < box.length; i++) c[i + crypto_secretbox_BOXZEROBYTES] = box[i];
         if (c.length < 32) return null;
-        if (crypto_secretbox_open(m, c, c.length, nonce, key) !== 0) return null;
+        if (crypto_secretbox_open(m, c, c.length, nonce, key2) !== 0) return null;
         return m.subarray(crypto_secretbox_ZEROBYTES);
       };
       nacl.secretbox.keyLength = crypto_secretbox_KEYBYTES;
@@ -12620,8 +12620,8 @@ ${stack}`;
       }
       async context() {
         const r = await this.request(`$SYS.REQ.USER.INFO`);
-        return r.json((key, value) => {
-          if (key === "time") {
+        return r.json((key2, value) => {
+          if (key2 === "time") {
             return new Date(Date.parse(value));
           }
           return value;
@@ -13431,7 +13431,7 @@ var require_ws_transport = __commonJS({
       let protocol;
       let port;
       const host = url2.hostname;
-      const path2 = url2.pathname;
+      const path4 = url2.pathname;
       const search = url2.search || "";
       switch (srcProto) {
         case "http:":
@@ -13451,7 +13451,7 @@ var require_ws_transport = __commonJS({
           protocol = encrypted === true ? "wss:" : "ws:";
           break;
       }
-      return `${protocol}//${host}:${port}${path2}${search}`;
+      return `${protocol}//${host}:${port}${path4}${search}`;
     }
     function wsconnect(opts = {}) {
       (0, transport_1.setTransportFactory)({
@@ -15353,7 +15353,7 @@ var require_consumer = __commonJS({
         let notFound = 0;
         let streamNotFound = 0;
         const bo = (0, internal_1.backoff)([this.opts.expires || 3e4]);
-        let attempt = 0;
+        let attempt2 = 0;
         while (true) {
           if (this.done) {
             return false;
@@ -15405,11 +15405,11 @@ var require_consumer = __commonJS({
               notFound = 0;
               streamNotFound = 0;
             }
-            const to = bo.backoff(attempt);
+            const to = bo.backoff(attempt2);
             const de = (0, internal_1.delay)(to);
             await Promise.race([de, this.consumer.api.nc.closed()]);
             de.cancel();
-            attempt++;
+            attempt2++;
           }
         }
       }
@@ -16704,8 +16704,8 @@ var require_jsm_direct = __commonJS({
         });
         const pre = this.opts.apiPrefix || "$JS.API";
         const subj = `${pre}.DIRECT.GET.${stream}`;
-        const payload = JSON.stringify(opts, (key, value) => {
-          if ((key === "up_to_time" || key === "start_time") && value instanceof Date) {
+        const payload = JSON.stringify(opts, (key2, value) => {
+          if ((key2 === "up_to_time" || key2 === "start_time") && value instanceof Date) {
             return value.toISOString();
           }
           return value;
@@ -17860,7 +17860,7 @@ var require_node_transport = __commonJS({
       }
       async loadClientCerts() {
         const tlsOpts = {};
-        const { certFile, cert, caFile, ca, keyFile, key } = this.options.tls;
+        const { certFile, cert, caFile, ca, keyFile, key: key2 } = this.options.tls;
         try {
           if (certFile) {
             const data = await this.loadFile(certFile);
@@ -17875,8 +17875,8 @@ var require_node_transport = __commonJS({
             if (data) {
               tlsOpts.key = data;
             }
-          } else if (key) {
-            tlsOpts.key = key;
+          } else if (key2) {
+            tlsOpts.key = key2;
           }
           if (caFile) {
             const data = await this.loadFile(caFile);
@@ -18329,15 +18329,15 @@ var require_code = __commonJS({
       return JSON.stringify(x).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
     }
     exports.safeStringify = safeStringify;
-    function getProperty(key) {
-      return typeof key == "string" && exports.IDENTIFIER.test(key) ? new _Code(`.${key}`) : _`[${key}]`;
+    function getProperty(key2) {
+      return typeof key2 == "string" && exports.IDENTIFIER.test(key2) ? new _Code(`.${key2}`) : _`[${key2}]`;
     }
     exports.getProperty = getProperty;
-    function getEsmExportName(key) {
-      if (typeof key == "string" && exports.IDENTIFIER.test(key)) {
-        return new _Code(`${key}`);
+    function getEsmExportName(key2) {
+      if (typeof key2 == "string" && exports.IDENTIFIER.test(key2)) {
+        return new _Code(`${key2}`);
       }
-      throw new Error(`CodeGen: invalid export name: ${key}, use explicit $id name mapping`);
+      throw new Error(`CodeGen: invalid export name: ${key2}, use explicit $id name mapping`);
     }
     exports.getEsmExportName = getEsmExportName;
     function regexpCode(rx) {
@@ -18406,13 +18406,13 @@ var require_scope = __commonJS({
       }
     };
     exports.ValueScopeName = ValueScopeName;
-    var line = (0, code_1._)`\n`;
+    var line2 = (0, code_1._)`\n`;
     var ValueScope = class extends Scope {
       constructor(opts) {
         super(opts);
         this._values = {};
         this._scope = opts.scope;
-        this.opts = { ...opts, _n: opts.lines ? line : code_1.nil };
+        this.opts = { ...opts, _n: opts.lines ? line2 : code_1.nil };
       }
       get() {
         return this._scope;
@@ -18964,11 +18964,11 @@ var require_codegen = __commonJS({
       // returns code for object literal for the passed argument list of key-value pairs
       object(...keyValues) {
         const code = ["{"];
-        for (const [key, value] of keyValues) {
+        for (const [key2, value] of keyValues) {
           if (code.length > 1)
             code.push(",");
-          code.push(key);
-          if (key !== value || this.opts.es5) {
+          code.push(key2);
+          if (key2 !== value || this.opts.es5) {
             code.push(":");
             (0, code_1.addCodeArg)(code, value);
           }
@@ -19243,17 +19243,17 @@ var require_util3 = __commonJS({
       if (typeof schema === "boolean")
         return;
       const rules = self2.RULES.keywords;
-      for (const key in schema) {
-        if (!rules[key])
-          checkStrictMode(it, `unknown keyword: "${key}"`);
+      for (const key2 in schema) {
+        if (!rules[key2])
+          checkStrictMode(it, `unknown keyword: "${key2}"`);
       }
     }
     exports.checkUnknownRules = checkUnknownRules;
     function schemaHasRules(schema, rules) {
       if (typeof schema == "boolean")
         return !schema;
-      for (const key in schema)
-        if (rules[key])
+      for (const key2 in schema)
+        if (rules[key2])
           return true;
       return false;
     }
@@ -19261,8 +19261,8 @@ var require_util3 = __commonJS({
     function schemaHasRulesButRef(schema, RULES) {
       if (typeof schema == "boolean")
         return !schema;
-      for (const key in schema)
-        if (key !== "$ref" && RULES.all[key])
+      for (const key2 in schema)
+        if (key2 !== "$ref" && RULES.all[key2])
           return true;
       return false;
     }
@@ -19840,8 +19840,8 @@ var require_defaults = __commonJS({
     function assignDefaults(it, ty) {
       const { properties, items } = it.schema;
       if (ty === "object" && properties) {
-        for (const key in properties) {
-          assignDefault(it, key, properties[key].default);
+        for (const key2 in properties) {
+          assignDefault(it, key2, properties[key2].default);
         }
       } else if (ty === "array" && Array.isArray(items)) {
         items.forEach((sch, i) => assignDefault(it, i, sch.default));
@@ -20208,7 +20208,7 @@ var require_fast_deep_equal = __commonJS({
       if (a === b) return true;
       if (a && b && typeof a == "object" && typeof b == "object") {
         if (a.constructor !== b.constructor) return false;
-        var length, i, keys;
+        var length, i, keys2;
         if (Array.isArray(a)) {
           length = a.length;
           if (length != b.length) return false;
@@ -20219,14 +20219,14 @@ var require_fast_deep_equal = __commonJS({
         if (a.constructor === RegExp) return a.source === b.source && a.flags === b.flags;
         if (a.valueOf !== Object.prototype.valueOf) return a.valueOf() === b.valueOf();
         if (a.toString !== Object.prototype.toString) return a.toString() === b.toString();
-        keys = Object.keys(a);
-        length = keys.length;
+        keys2 = Object.keys(a);
+        length = keys2.length;
         if (length !== Object.keys(b).length) return false;
         for (i = length; i-- !== 0; )
-          if (!Object.prototype.hasOwnProperty.call(b, keys[i])) return false;
+          if (!Object.prototype.hasOwnProperty.call(b, keys2[i])) return false;
         for (i = length; i-- !== 0; ) {
-          var key = keys[i];
-          if (!equal(a[key], b[key])) return false;
+          var key2 = keys2[i];
+          if (!equal(a[key2], b[key2])) return false;
         }
         return true;
       }
@@ -20298,20 +20298,20 @@ var require_json_schema_traverse = __commonJS({
     function _traverse(opts, pre, post, schema, jsonPtr, rootSchema, parentJsonPtr, parentKeyword, parentSchema, keyIndex) {
       if (schema && typeof schema == "object" && !Array.isArray(schema)) {
         pre(schema, jsonPtr, rootSchema, parentJsonPtr, parentKeyword, parentSchema, keyIndex);
-        for (var key in schema) {
-          var sch = schema[key];
+        for (var key2 in schema) {
+          var sch = schema[key2];
           if (Array.isArray(sch)) {
-            if (key in traverse.arrayKeywords) {
+            if (key2 in traverse.arrayKeywords) {
               for (var i = 0; i < sch.length; i++)
-                _traverse(opts, pre, post, sch[i], jsonPtr + "/" + key + "/" + i, rootSchema, jsonPtr, key, schema, i);
+                _traverse(opts, pre, post, sch[i], jsonPtr + "/" + key2 + "/" + i, rootSchema, jsonPtr, key2, schema, i);
             }
-          } else if (key in traverse.propsKeywords) {
+          } else if (key2 in traverse.propsKeywords) {
             if (sch && typeof sch == "object") {
               for (var prop in sch)
-                _traverse(opts, pre, post, sch[prop], jsonPtr + "/" + key + "/" + escapeJsonPtr(prop), rootSchema, jsonPtr, key, schema, prop);
+                _traverse(opts, pre, post, sch[prop], jsonPtr + "/" + key2 + "/" + escapeJsonPtr(prop), rootSchema, jsonPtr, key2, schema, prop);
             }
-          } else if (key in traverse.keywords || opts.allKeys && !(key in traverse.skipKeywords)) {
-            _traverse(opts, pre, post, sch, jsonPtr + "/" + key, rootSchema, jsonPtr, key, schema);
+          } else if (key2 in traverse.keywords || opts.allKeys && !(key2 in traverse.skipKeywords)) {
+            _traverse(opts, pre, post, sch, jsonPtr + "/" + key2, rootSchema, jsonPtr, key2, schema);
           }
         }
         post(schema, jsonPtr, rootSchema, parentJsonPtr, parentKeyword, parentSchema, keyIndex);
@@ -20368,10 +20368,10 @@ var require_resolve = __commonJS({
       "$dynamicAnchor"
     ]);
     function hasRef(schema) {
-      for (const key in schema) {
-        if (REF_KEYWORDS.has(key))
+      for (const key2 in schema) {
+        if (REF_KEYWORDS.has(key2))
           return true;
-        const sch = schema[key];
+        const sch = schema[key2];
         if (Array.isArray(sch) && sch.some(hasRef))
           return true;
         if (typeof sch == "object" && hasRef(sch))
@@ -20381,14 +20381,14 @@ var require_resolve = __commonJS({
     }
     function countKeys(schema) {
       let count = 0;
-      for (const key in schema) {
-        if (key === "$ref")
+      for (const key2 in schema) {
+        if (key2 === "$ref")
           return Infinity;
         count++;
-        if (SIMPLE_INLINED.has(key))
+        if (SIMPLE_INLINED.has(key2))
           continue;
-        if (typeof schema[key] == "object") {
-          (0, util_1.eachItem)(schema[key], (sch) => count += countKeys(sch));
+        if (typeof schema[key2] == "object") {
+          (0, util_1.eachItem)(schema[key2], (sch) => count += countKeys(sch));
         }
         if (count === Infinity)
           return Infinity;
@@ -20577,8 +20577,8 @@ var require_validate = __commonJS({
     function schemaCxtHasRules({ schema, self: self2 }) {
       if (typeof schema == "boolean")
         return !schema;
-      for (const key in schema)
-        if (self2.RULES.all[key])
+      for (const key2 in schema)
+        if (self2.RULES.all[key2])
           return true;
       return false;
     }
@@ -20954,11 +20954,11 @@ var require_validate = __commonJS({
         jsonPointer = $data;
         data = names_1.default.rootData;
       } else {
-        const matches = RELATIVE_JSON_POINTER.exec($data);
-        if (!matches)
+        const matches2 = RELATIVE_JSON_POINTER.exec($data);
+        if (!matches2)
           throw new Error(`Invalid JSON-pointer: ${$data}`);
-        const up = +matches[1];
-        jsonPointer = matches[2];
+        const up = +matches2[1];
+        jsonPointer = matches2[2];
         if (jsonPointer === "#") {
           if (up >= dataLevel)
             throw new Error(errorMsg("property/index", up));
@@ -21422,8 +21422,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path2) {
-      let input2 = path2;
+    function removeDotSegments(path4) {
+      let input2 = path4;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -21497,11 +21497,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path2) {
-      if (path2 === "" || path2[0] === "/") {
-        return removeDotSegments(path2);
+    function removeDotSegmentsRelative(path4) {
+      if (path4 === "" || path4[0] === "/") {
+        return removeDotSegments(path4);
       }
-      const segments = path2.split("/");
+      const segments = path4.split("/");
       const last = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -21864,8 +21864,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path2 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path2 && path2 !== "/" ? path2 : void 0;
+        const path4 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path4 && path4 !== "/" ? path4 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -21877,11 +21877,11 @@ var require_schemes = __commonJS({
         urnComponent.error = "URN can not be parsed";
         return urnComponent;
       }
-      const matches = urnComponent.path.match(URN_REG);
-      if (matches && matches[0] === urnComponent.path) {
+      const matches2 = urnComponent.path.match(URN_REG);
+      if (matches2 && matches2[0] === urnComponent.path) {
         const scheme = options.scheme || urnComponent.scheme || "urn";
-        urnComponent.nid = matches[1].toLowerCase();
-        urnComponent.nss = matches[2];
+        urnComponent.nid = matches2[1].toLowerCase();
+        urnComponent.nss = matches2[2];
         const urnScheme = `${scheme}:${options.nid || urnComponent.nid}`;
         const schemeHandler = getSchemeHandler(urnScheme);
         urnComponent.path = void 0;
@@ -22202,8 +22202,8 @@ var require_fast_uri = __commonJS({
     var URI_PARSE = /^(?:([^#/:?]+):)?(?:\/\/((?:([^#/?@]*)@)?(\[[^#/?\]]+\]|[^#/:?]*)(?::(\d*))?))?([^#?]*)(?:\?([^#]*))?(?:#((?:.|[\n\r])*))?/u;
     var AUTHORITY_PREFIX = /^(?:[^#/:?]+:)?\/\/([^/?#]*)/;
     var AUTHORITY_INTRODUCER_REGION = /^(?:[^#/:?]+:)?([/\\\t\n\r]*)/;
-    function getParseError(parsed, matches) {
-      if (matches[2] !== void 0 && parsed.path && parsed.path[0] !== "/") {
+    function getParseError(parsed, matches2) {
+      if (matches2[2] !== void 0 && parsed.path && parsed.path[0] !== "/") {
         return 'URI path must start with "/" when authority is present.';
       }
       if (typeof parsed.port === "number" && (parsed.port < 0 || parsed.port > 65535)) {
@@ -22225,9 +22225,9 @@ var require_fast_uri = __commonJS({
     function isIPLiteral(host) {
       return host[0] === "[" && host[host.length - 1] === "]";
     }
-    function hasMalformedComponentPercentEncoding(matches) {
-      const host = matches[4];
-      return hasMalformedPercentEncoding(matches[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches[6]) || hasMalformedPercentEncoding(matches[7]) || hasMalformedPercentEncoding(matches[8]);
+    function hasMalformedComponentPercentEncoding(matches2) {
+      const host = matches2[4];
+      return hasMalformedPercentEncoding(matches2[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches2[6]) || hasMalformedPercentEncoding(matches2[7]) || hasMalformedPercentEncoding(matches2[8]);
     }
     function canonicalizeHost(parsed, options, schemeHandler, isIP) {
       if (hasForbiddenDomainHost(parsed, options, schemeHandler, isIP)) {
@@ -22302,15 +22302,15 @@ var require_fast_uri = __commonJS({
           }
         }
       }
-      const matches = uri.match(URI_PARSE);
-      if (matches) {
-        parsed.scheme = matches[1];
-        parsed.userinfo = matches[3];
-        parsed.host = matches[4];
-        parsed.port = parseInt(matches[5], 10);
-        parsed.path = matches[6] || "";
-        parsed.query = matches[7];
-        parsed.fragment = matches[8];
+      const matches2 = uri.match(URI_PARSE);
+      if (matches2) {
+        parsed.scheme = matches2[1];
+        parsed.userinfo = matches2[3];
+        parsed.host = matches2[4];
+        parsed.port = parseInt(matches2[5], 10);
+        parsed.path = matches2[6] || "";
+        parsed.query = matches2[7];
+        parsed.fragment = matches2[8];
         if (parsed.scheme !== void 0) {
           if (VALID_SCHEME.test(parsed.scheme)) {
             parsed.scheme = parsed.scheme.toLowerCase();
@@ -22319,14 +22319,14 @@ var require_fast_uri = __commonJS({
             malformedScheme = true;
           }
         }
-        malformedPercentEncoding = hasMalformedComponentPercentEncoding(matches);
+        malformedPercentEncoding = hasMalformedComponentPercentEncoding(matches2);
         if (malformedPercentEncoding) {
           parsed.error = parsed.error || "URI contains malformed percent-encoding.";
         }
         if (isNaN(parsed.port)) {
-          parsed.port = matches[5];
+          parsed.port = matches2[5];
         }
-        const parseError = getParseError(parsed, matches);
+        const parseError = getParseError(parsed, matches2);
         if (parseError !== void 0) {
           parsed.error = parsed.error || parseError;
           malformedAuthorityOrPort = true;
@@ -22673,7 +22673,7 @@ var require_core2 = __commonJS({
         }
       }
       // Adds schema to the instance
-      addSchema(schema, key, _meta, _validateSchema = this.opts.validateSchema) {
+      addSchema(schema, key2, _meta, _validateSchema = this.opts.validateSchema) {
         if (Array.isArray(schema)) {
           for (const sch of schema)
             this.addSchema(sch, void 0, _meta, _validateSchema);
@@ -22687,15 +22687,15 @@ var require_core2 = __commonJS({
             throw new Error(`schema ${schemaId} must be string`);
           }
         }
-        key = (0, resolve_1.normalizeId)(key || id);
-        this._checkUnique(key);
-        this.schemas[key] = this._addSchema(schema, _meta, key, _validateSchema, true);
+        key2 = (0, resolve_1.normalizeId)(key2 || id);
+        this._checkUnique(key2);
+        this.schemas[key2] = this._addSchema(schema, _meta, key2, _validateSchema, true);
         return this;
       }
       // Add schema that will be used to validate other schemas
       // options in META_IGNORE_OPTIONS are alway set to false
-      addMetaSchema(schema, key, _validateSchema = this.opts.validateSchema) {
-        this.addSchema(schema, key, true, _validateSchema);
+      addMetaSchema(schema, key2, _validateSchema = this.opts.validateSchema) {
+        this.addSchema(schema, key2, true, _validateSchema);
         return this;
       }
       //  Validate schema against its meta-schema
@@ -22851,14 +22851,14 @@ var require_core2 = __commonJS({
           let keywords = metaSchema;
           for (const seg of segments)
             keywords = keywords[seg];
-          for (const key in rules) {
-            const rule = rules[key];
+          for (const key2 in rules) {
+            const rule = rules[key2];
             if (typeof rule != "object")
               continue;
             const { $data } = rule.definition;
-            const schema = keywords[key];
+            const schema = keywords[key2];
             if ($data && schema)
-              keywords[key] = schemaOrData(schema);
+              keywords[key2] = schemaOrData(schema);
           }
         }
         return metaSchema;
@@ -22931,10 +22931,10 @@ var require_core2 = __commonJS({
     Ajv2.MissingRefError = ref_error_1.default;
     exports.default = Ajv2;
     function checkOptions(checkOpts, options, msg, log = "error") {
-      for (const key in checkOpts) {
-        const opt = key;
+      for (const key2 in checkOpts) {
+        const opt = key2;
         if (opt in options)
-          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt]}`);
+          this.logger[log](`${msg}: option ${key2}. ${checkOpts[opt]}`);
       }
     }
     function getSchEnv(keyRef) {
@@ -22948,8 +22948,8 @@ var require_core2 = __commonJS({
       if (Array.isArray(optsSchemas))
         this.addSchema(optsSchemas);
       else
-        for (const key in optsSchemas)
-          this.addSchema(optsSchemas[key], key);
+        for (const key2 in optsSchemas)
+          this.addSchema(optsSchemas[key2], key2);
     }
     function addInitialFormats() {
       for (const name in this.opts.formats) {
@@ -23997,11 +23997,11 @@ var require_dependencies = __commonJS({
     function splitDependencies({ schema }) {
       const propertyDeps = {};
       const schemaDeps = {};
-      for (const key in schema) {
-        if (key === "__proto__")
+      for (const key2 in schema) {
+        if (key2 === "__proto__")
           continue;
-        const deps = Array.isArray(schema[key]) ? propertyDeps : schemaDeps;
-        deps[key] = schema[key];
+        const deps = Array.isArray(schema[key2]) ? propertyDeps : schemaDeps;
+        deps[key2] = schema[key2];
       }
       return [propertyDeps, schemaDeps];
     }
@@ -24078,13 +24078,13 @@ var require_propertyNames = __commonJS({
         if ((0, util_1.alwaysValidSchema)(it, schema))
           return;
         const valid4 = gen.name("valid");
-        gen.forIn("key", data, (key) => {
-          cxt.setParams({ propertyName: key });
+        gen.forIn("key", data, (key2) => {
+          cxt.setParams({ propertyName: key2 });
           cxt.subschema({
             keyword: "propertyNames",
-            data: key,
+            data: key2,
             dataTypes: ["string"],
-            propertyName: key,
+            propertyName: key2,
             compositeRule: true
           }, valid4);
           gen.if((0, codegen_1.not)(valid4), () => {
@@ -24133,38 +24133,38 @@ var require_additionalProperties = __commonJS({
         checkAdditionalProperties();
         cxt.ok((0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
         function checkAdditionalProperties() {
-          gen.forIn("key", data, (key) => {
+          gen.forIn("key", data, (key2) => {
             if (!props.length && !patProps.length)
-              additionalPropertyCode(key);
+              additionalPropertyCode(key2);
             else
-              gen.if(isAdditional(key), () => additionalPropertyCode(key));
+              gen.if(isAdditional(key2), () => additionalPropertyCode(key2));
           });
         }
-        function isAdditional(key) {
+        function isAdditional(key2) {
           let definedProp;
           if (props.length > 8) {
             const propsSchema = (0, util_1.schemaRefOrVal)(it, parentSchema.properties, "properties");
-            definedProp = (0, code_1.isOwnProperty)(gen, propsSchema, key);
+            definedProp = (0, code_1.isOwnProperty)(gen, propsSchema, key2);
           } else if (props.length) {
-            definedProp = (0, codegen_1.or)(...props.map((p) => (0, codegen_1._)`${key} === ${p}`));
+            definedProp = (0, codegen_1.or)(...props.map((p) => (0, codegen_1._)`${key2} === ${p}`));
           } else {
             definedProp = codegen_1.nil;
           }
           if (patProps.length) {
-            definedProp = (0, codegen_1.or)(definedProp, ...patProps.map((p) => (0, codegen_1._)`${(0, code_1.usePattern)(cxt, p)}.test(${key})`));
+            definedProp = (0, codegen_1.or)(definedProp, ...patProps.map((p) => (0, codegen_1._)`${(0, code_1.usePattern)(cxt, p)}.test(${key2})`));
           }
           return (0, codegen_1.not)(definedProp);
         }
-        function deleteAdditional(key) {
-          gen.code((0, codegen_1._)`delete ${data}[${key}]`);
+        function deleteAdditional(key2) {
+          gen.code((0, codegen_1._)`delete ${data}[${key2}]`);
         }
-        function additionalPropertyCode(key) {
+        function additionalPropertyCode(key2) {
           if (opts.removeAdditional === "all" || opts.removeAdditional && schema === false) {
-            deleteAdditional(key);
+            deleteAdditional(key2);
             return;
           }
           if (schema === false) {
-            cxt.setParams({ additionalProperty: key });
+            cxt.setParams({ additionalProperty: key2 });
             cxt.error();
             if (!allErrors)
               gen.break();
@@ -24173,22 +24173,22 @@ var require_additionalProperties = __commonJS({
           if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
             const valid4 = gen.name("valid");
             if (opts.removeAdditional === "failing") {
-              applyAdditionalSchema(key, valid4, false);
+              applyAdditionalSchema(key2, valid4, false);
               gen.if((0, codegen_1.not)(valid4), () => {
                 cxt.reset();
-                deleteAdditional(key);
+                deleteAdditional(key2);
               });
             } else {
-              applyAdditionalSchema(key, valid4);
+              applyAdditionalSchema(key2, valid4);
               if (!allErrors)
                 gen.if((0, codegen_1.not)(valid4), () => gen.break());
             }
           }
         }
-        function applyAdditionalSchema(key, valid4, errors) {
+        function applyAdditionalSchema(key2, valid4, errors) {
           const subschema = {
             keyword: "additionalProperties",
-            dataProp: key,
+            dataProp: key2,
             dataPropType: util_1.Type.Str
           };
           if (errors === false) {
@@ -24313,19 +24313,19 @@ var require_patternProperties = __commonJS({
           }
         }
         function validateProperties(pat) {
-          gen.forIn("key", data, (key) => {
-            gen.if((0, codegen_1._)`${(0, code_1.usePattern)(cxt, pat)}.test(${key})`, () => {
+          gen.forIn("key", data, (key2) => {
+            gen.if((0, codegen_1._)`${(0, code_1.usePattern)(cxt, pat)}.test(${key2})`, () => {
               const alwaysValid = alwaysValidPatterns.includes(pat);
               if (!alwaysValid) {
                 cxt.subschema({
                   keyword: "patternProperties",
                   schemaProp: pat,
-                  dataProp: key,
+                  dataProp: key2,
                   dataPropType: util_2.Type.Str
                 }, valid4);
               }
               if (it.opts.unevaluated && props !== true) {
-                gen.assign((0, codegen_1._)`${props}[${key}]`, true);
+                gen.assign((0, codegen_1._)`${props}[${key2}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
                 gen.if((0, codegen_1.not)(valid4), () => gen.break());
               }
@@ -25176,12 +25176,12 @@ var require_formats = __commonJS({
     var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
     var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     function date5(str) {
-      const matches = DATE.exec(str);
-      if (!matches)
+      const matches2 = DATE.exec(str);
+      if (!matches2)
         return false;
-      const year = +matches[1];
-      const month = +matches[2];
-      const day = +matches[3];
+      const year = +matches2[1];
+      const month = +matches2[2];
+      const day = +matches2[3];
       return month >= 1 && month <= 12 && day >= 1 && day <= (month === 2 && isLeapYear(year) ? 29 : DAYS[month]);
     }
     function compareDate(d1, d2) {
@@ -25196,16 +25196,16 @@ var require_formats = __commonJS({
     var TIME = /^(\d\d):(\d\d):(\d\d(?:\.\d+)?)(z|([+-])(\d\d)(?::?(\d\d))?)?$/i;
     function getTime(strictTimeZone) {
       return function time3(str) {
-        const matches = TIME.exec(str);
-        if (!matches)
+        const matches2 = TIME.exec(str);
+        if (!matches2)
           return false;
-        const hr = +matches[1];
-        const min = +matches[2];
-        const sec = +matches[3];
-        const tz = matches[4];
-        const tzSign = matches[5] === "-" ? -1 : 1;
-        const tzH = +(matches[6] || 0);
-        const tzM = +(matches[7] || 0);
+        const hr = +matches2[1];
+        const min = +matches2[2];
+        const sec = +matches2[3];
+        const tz = matches2[4];
+        const tzSign = matches2[5] === "-" ? -1 : 1;
+        const tzH = +(matches2[6] || 0);
+        const tzM = +(matches2[7] || 0);
         if (tzH > 23 || tzM > 59 || strictTimeZone && !tz)
           return false;
         if (hr <= 23 && min <= 59 && sec < 60)
@@ -25432,8 +25432,8 @@ var nodeFs = {
   renameSync,
   readFileSync,
   // agent.json is the user's alone, like every file join writes there.
-  writeFileSync: (path2, text3) => writeFileSync(path2, text3, { mode: 384 }),
-  rmSync: (path2) => rmSync(path2, { force: true })
+  writeFileSync: (path4, text3) => writeFileSync(path4, text3, { mode: 384 }),
+  rmSync: (path4) => rmSync(path4, { force: true })
 };
 function bothFoldersAdvice(home = homedir(), exists = existsSync) {
   if (exists(join(home, HOME_DIR, AGENT_FILE))) {
@@ -25500,9 +25500,9 @@ function mapLegacyPath(file2, home, exists = existsSync, platform2 = process.pla
     if (!base) return file2;
     const rest = file2.slice(base.length).replaceAll("\\", "/").split("/");
     if (rest.includes("..")) return file2;
-    const lib = platform2 === "win32" ? win32 : posix;
-    if (exists(lib.join(home, LEGACY_HOME_DIR, ...rest))) return file2;
-    return lib.join(home, HOME_DIR, ...rest);
+    const lib2 = platform2 === "win32" ? win32 : posix;
+    if (exists(lib2.join(home, LEGACY_HOME_DIR, ...rest))) return file2;
+    return lib2.join(home, HOME_DIR, ...rest);
   } catch {
     return file2;
   }
@@ -25582,12 +25582,13 @@ function createLogger(name, options = {}) {
 // ../../packages/common/src/paths.ts
 import { homedir as homedir3 } from "node:os";
 import { join as join3 } from "node:path";
-function expandHome(path2, home = homedir3()) {
-  if (path2 === "~") return home;
-  return /^~[\\/]/.test(path2) ? join3(home, path2.slice(2)) : path2;
+function expandHome(path4, home = homedir3()) {
+  if (path4 === "~") return home;
+  return /^~[\\/]/.test(path4) ? join3(home, path4.slice(2)) : path4;
 }
 
 // ../../packages/common/src/redact.ts
+var REDACTED = "[REDACTED]";
 var AWS_KEY = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
 var JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
 var GLUED_JWT = /(?<![\w-])(?=[\w-]+\.[\w-]{8,}\.[\w-]{8,})[\w-]*?eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g;
@@ -25613,6 +25614,55 @@ var GLUED_PATTERNS = [
   unbounded(AWS_KEY)
 ];
 var GLUED_BEARER = unbounded(BEARER);
+var ASSIGNMENT = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]{0,64}?(?:password|passwd|secret|token|api[_-]?key)[A-Za-z0-9_-]{0,64}["']?\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s,;'"&]+)/gi;
+var PLAIN_WORDS = /* @__PURE__ */ new Set([
+  "string",
+  "number",
+  "boolean",
+  "null",
+  "undefined",
+  "true",
+  "false",
+  "unknown",
+  "any",
+  "none",
+  "on",
+  "off",
+  "yes",
+  "no",
+  "enabled",
+  "disabled",
+  "required",
+  "optional",
+  "bearer",
+  "basic"
+]);
+var PLAIN_NUMBER = /^[+-]?\d[\d_.]{0,9}[kmb]?[)\]}]*$/i;
+var NUMERIC_SECRET_KEY = /pass(?:word|wd)|otp|mfa/i;
+function isNonSecretValue(value, key2 = "") {
+  const bare = value.replace(/^["']|["']$/g, "");
+  if (bare === "" || bare === REDACTED) return true;
+  if (/^\$\{?[A-Za-z_]/.test(bare) || bare.startsWith("<")) return true;
+  if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(bare)) return true;
+  if (bare.startsWith("arn:") || /^secretsmanager:/i.test(key2)) return true;
+  if (PLAIN_NUMBER.test(bare)) return !NUMERIC_SECRET_KEY.test(key2);
+  return PLAIN_WORDS.has(bare.toLowerCase());
+}
+function maskValue(value) {
+  const quote = value[0] === '"' || value[0] === "'" ? value[0] : "";
+  return `${quote}${REDACTED}${quote}`;
+}
+function mask(text3, patterns, bearer) {
+  let out = text3;
+  for (const pattern of patterns) out = out.replace(pattern, REDACTED);
+  out = out.replace(bearer, `$1${REDACTED}`);
+  return out.replace(
+    ASSIGNMENT,
+    (match, key2, value) => isNonSecretValue(value, key2) ? match : `${key2}${maskValue(value)}`
+  );
+}
+var redactSecrets = (text3) => mask(text3, TOKEN_PATTERNS, BEARER);
+var redactGlued = (text3) => mask(redactSecrets(text3), GLUED_PATTERNS, GLUED_BEARER);
 
 // ../../packages/common/src/version.ts
 var VERSION = "0.9.0";
@@ -25628,6 +25678,9 @@ function isAtLeast(version2, min) {
   }
   return true;
 }
+
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.1_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+import process2 from "node:process";
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -26352,9 +26405,9 @@ function floatSafeRemainder(val, step) {
   return ratio - roundedRatio;
 }
 var EVALUATING = /* @__PURE__ */ Symbol("evaluating");
-function defineLazy(object3, key, getter) {
+function defineLazy(object3, key2, getter) {
   let value = void 0;
-  Object.defineProperty(object3, key, {
+  Object.defineProperty(object3, key2, {
     get() {
       if (value === EVALUATING) {
         return void 0;
@@ -26366,7 +26419,7 @@ function defineLazy(object3, key, getter) {
       return value;
     },
     set(v) {
-      Object.defineProperty(object3, key, {
+      Object.defineProperty(object3, key2, {
         value: v
         // configurable: true,
       });
@@ -26392,47 +26445,47 @@ function rawShape(def) {
 function sourceShape(schema) {
   return rawShape(schema._zod.def) ?? schema._zod.def.shape;
 }
-function deferProp(target, key, getter) {
-  Object.defineProperty(target, key, {
+function deferProp(target, key2, getter) {
+  Object.defineProperty(target, key2, {
     get() {
       const value = getter();
-      assignProp(this, key, value);
+      assignProp(this, key2, value);
       return value;
     },
     enumerable: true,
     configurable: true
   });
 }
-function putProp(target, key, value) {
-  if (key in target)
-    assignProp(target, key, value);
+function putProp(target, key2, value) {
+  if (key2 in target)
+    assignProp(target, key2, value);
   else
-    target[key] = value;
+    target[key2] = value;
 }
-function mirrorShape(target, source, keys, wrap) {
+function mirrorShape(target, source, keys2, wrap) {
   const raw = sourceShape(source);
-  for (const key of keys) {
-    const desc = Object.getOwnPropertyDescriptor(raw, key);
+  for (const key2 of keys2) {
+    const desc = Object.getOwnPropertyDescriptor(raw, key2);
     if (!desc.enumerable)
       continue;
     if (desc.get) {
-      deferProp(target, key, () => {
-        const value = source._zod.def.shape[key];
-        return wrap ? wrap(value, key) : value;
+      deferProp(target, key2, () => {
+        const value = source._zod.def.shape[key2];
+        return wrap ? wrap(value, key2) : value;
       });
     } else
-      putProp(target, key, wrap ? wrap(desc.value, key) : desc.value);
+      putProp(target, key2, wrap ? wrap(desc.value, key2) : desc.value);
   }
 }
 function mirrorProps(target, source) {
-  for (const key of Reflect.ownKeys(source)) {
-    const desc = Object.getOwnPropertyDescriptor(source, key);
+  for (const key2 of Reflect.ownKeys(source)) {
+    const desc = Object.getOwnPropertyDescriptor(source, key2);
     if (!desc.enumerable)
       continue;
     if (desc.get)
-      deferProp(target, key, () => source[key]);
+      deferProp(target, key2, () => source[key2]);
     else
-      putProp(target, key, desc.value);
+      putProp(target, key2, desc.value);
   }
 }
 function mergeDefs(...defs) {
@@ -26446,18 +26499,18 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path2) {
-  if (!path2)
+function getElementAtPath(obj, path4) {
+  if (!path4)
     return obj;
-  return path2.reduce((acc, key) => acc?.[key], obj);
+  return path4.reduce((acc, key2) => acc?.[key2], obj);
 }
 function promiseAllObject(promisesObj) {
-  const keys = Object.keys(promisesObj);
-  const promises = keys.map((key) => promisesObj[key]);
+  const keys2 = Object.keys(promisesObj);
+  const promises = keys2.map((key2) => promisesObj[key2]);
   return Promise.all(promises).then((results) => {
     const resolvedObj = {};
-    for (let i = 0; i < keys.length; i++) {
-      resolvedObj[keys[i]] = results[i];
+    for (let i = 0; i < keys2.length; i++) {
+      resolvedObj[keys2[i]] = results[i];
     }
     return resolvedObj;
   });
@@ -26525,8 +26578,8 @@ function shallowClone(o) {
 }
 function numKeys(data) {
   let keyCount = 0;
-  for (const key in data) {
-    if (Object.prototype.hasOwnProperty.call(data, key)) {
+  for (const key2 in data) {
+    if (Object.prototype.hasOwnProperty.call(data, key2)) {
       keyCount++;
     }
   }
@@ -26666,7 +26719,7 @@ var BIGINT_FORMAT_RANGES = {
   int64: [/* @__PURE__ */ BigInt("-9223372036854775808"), /* @__PURE__ */ BigInt("9223372036854775807")],
   uint64: [/* @__PURE__ */ BigInt(0), /* @__PURE__ */ BigInt("18446744073709551615")]
 };
-function pick(schema, mask) {
+function pick(schema, mask2) {
   const currDef = schema._zod.def;
   const checks = currDef.checks;
   const hasChecks = checks && checks.length > 0;
@@ -26674,31 +26727,31 @@ function pick(schema, mask) {
     throw new Error(".pick() cannot be used on object schemas containing refinements");
   }
   const newShape = {};
-  mirrorShape(newShape, schema, maskedKeys(schema, mask));
+  mirrorShape(newShape, schema, maskedKeys(schema, mask2));
   return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
 }
-function maskedKeys(schema, mask) {
+function maskedKeys(schema, mask2) {
   const raw = sourceShape(schema);
-  const keys = [];
-  for (const key of Reflect.ownKeys(mask)) {
-    if (!Object.getOwnPropertyDescriptor(raw, key)?.enumerable) {
-      throw new Error(`Unrecognized key: "${String(key)}"`);
+  const keys2 = [];
+  for (const key2 of Reflect.ownKeys(mask2)) {
+    if (!Object.getOwnPropertyDescriptor(raw, key2)?.enumerable) {
+      throw new Error(`Unrecognized key: "${String(key2)}"`);
     }
-    if (mask[key])
-      keys.push(key);
+    if (mask2[key2])
+      keys2.push(key2);
   }
-  return keys;
+  return keys2;
 }
-function omit(schema, mask) {
+function omit(schema, mask2) {
   const currDef = schema._zod.def;
   const checks = currDef.checks;
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
     throw new Error(".omit() cannot be used on object schemas containing refinements");
   }
-  const omitted = new Set(maskedKeys(schema, mask));
+  const omitted = new Set(maskedKeys(schema, mask2));
   const newShape = {};
-  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key) => !omitted.has(key)));
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key2) => !omitted.has(key2)));
   return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
 }
 function extend(schema, shape) {
@@ -26709,8 +26762,8 @@ function extend(schema, shape) {
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
     const existingShape = sourceShape(schema);
-    for (const key of Reflect.ownKeys(shape)) {
-      if (Object.getOwnPropertyDescriptor(existingShape, key) !== void 0) {
+    for (const key2 of Reflect.ownKeys(shape)) {
+      if (Object.getOwnPropertyDescriptor(existingShape, key2) !== void 0) {
         throw new Error("Cannot overwrite keys on object schemas containing refinements. Use `.safeExtend()` instead.");
       }
     }
@@ -26748,24 +26801,24 @@ function merge(a, b) {
   });
   return clone(a, def);
 }
-function partial(Class2, schema, mask, name = "partial") {
+function partial(Class2, schema, mask2, name = "partial") {
   const currDef = schema._zod.def;
   const checks = currDef.checks;
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
     throw new Error(`.${name}() cannot be used on object schemas containing refinements`);
   }
-  const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
+  const selected = mask2 ? new Set(maskedKeys(schema, mask2)) : void 0;
   const newShape = {};
-  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), Class2 && ((value, key) => selected && !selected.has(key) ? value : new Class2({ type: "optional", innerType: value })));
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), Class2 && ((value, key2) => selected && !selected.has(key2) ? value : new Class2({ type: "optional", innerType: value })));
   return clone(schema, mergeDefs(schema._zod.def, { shape: newShape, checks: [] }));
 }
-function required(Class2, schema, mask) {
-  const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
+function required(Class2, schema, mask2) {
+  const selected = mask2 ? new Set(maskedKeys(schema, mask2)) : void 0;
   const newShape = {};
-  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), (value, key) => (
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), (value, key2) => (
     // overwrite with non-optional
-    selected && !selected.has(key) ? value : new Class2({ type: "nonoptional", innerType: value })
+    selected && !selected.has(key2) ? value : new Class2({ type: "nonoptional", innerType: value })
   ));
   return clone(schema, mergeDefs(schema._zod.def, { shape: newShape }));
 }
@@ -26789,11 +26842,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path2, issues) {
+function prefixIssues(path4, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path2);
+    iss.path.unshift(path4);
     return iss;
   });
 }
@@ -26952,46 +27005,46 @@ var Class = class {
   }
 };
 function members(proto, table) {
-  for (const key in table) {
-    const desc = Object.getOwnPropertyDescriptor(table, key);
+  for (const key2 in table) {
+    const desc = Object.getOwnPropertyDescriptor(table, key2);
     if (desc.get)
-      Object.defineProperty(proto, key, { ...desc, enumerable: false });
+      Object.defineProperty(proto, key2, { ...desc, enumerable: false });
     else
-      defineBound(proto, key, desc.value);
+      defineBound(proto, key2, desc.value);
   }
 }
-function own(inst, key, value, enumerable = true) {
-  Object.defineProperty(inst, key, { configurable: true, writable: true, enumerable, value });
+function own(inst, key2, value, enumerable = true) {
+  Object.defineProperty(inst, key2, { configurable: true, writable: true, enumerable, value });
   return value;
 }
-function hide(inst, key, value) {
-  return own(inst, key, value, false);
+function hide(inst, key2, value) {
+  return own(inst, key2, value, false);
 }
 // @__NO_SIDE_EFFECTS__
 function derived(computes, table) {
-  for (const key in computes) {
-    const compute = computes[key];
-    Object.defineProperty(table, key, {
+  for (const key2 in computes) {
+    const compute = computes[key2];
+    Object.defineProperty(table, key2, {
       configurable: true,
       enumerable: true,
       get() {
-        return own(this, key, compute(this));
+        return own(this, key2, compute(this));
       },
       set(value) {
-        own(this, key, value);
+        own(this, key2, value);
       }
     });
   }
   return table;
 }
-function defineBound(proto, key, fn) {
-  Object.defineProperty(proto, key, {
+function defineBound(proto, key2, fn) {
+  Object.defineProperty(proto, key2, {
     configurable: true,
     get() {
-      return this == null ? fn : own(this, key, fn.bind(this));
+      return this == null ? fn : own(this, key2, fn.bind(this));
     },
     set(value) {
-      own(this, key, value);
+      own(this, key2, value);
     }
   });
 }
@@ -27008,53 +27061,53 @@ var breaker = {
     return void 0;
   }
 };
-function defineLazyInternal(inst, key, compute) {
+function defineLazyInternal(inst, key2, compute) {
   const proto = Object.getPrototypeOf(inst._zod);
-  if (key in proto && installing !== inst._zod) {
+  if (key2 in proto && installing !== inst._zod) {
     installing = void 0;
     return;
   }
   installing = inst._zod;
-  Object.defineProperty(proto, key, {
+  Object.defineProperty(proto, key2, {
     configurable: true,
     get() {
-      Object.defineProperty(this, key, breaker);
+      Object.defineProperty(this, key2, breaker);
       const outer = broke;
       broke = false;
       try {
         const value = compute(this);
         if (broke)
-          delete this[key];
+          delete this[key2];
         else
-          Object.defineProperty(this, key, { configurable: true, writable: true, value });
+          Object.defineProperty(this, key2, { configurable: true, writable: true, value });
         broke = broke || outer;
         return value;
       } catch (err) {
-        delete this[key];
+        delete this[key2];
         broke = broke || outer;
         throw err;
       }
     },
     set(value) {
-      Object.defineProperty(this, key, { configurable: true, writable: true, value });
+      Object.defineProperty(this, key2, { configurable: true, writable: true, value });
     }
   });
 }
-function installLazyProp(inst, key, make, enumerable) {
-  const proto = claim(inst, key);
+function installLazyProp(inst, key2, make, enumerable) {
+  const proto = claim(inst, key2);
   if (!proto)
     return;
-  Object.defineProperty(proto, key, {
+  Object.defineProperty(proto, key2, {
     configurable: true,
     get() {
       const desc = { configurable: true, writable: true, enumerable, value: void 0 };
-      Object.defineProperty(this, key, desc);
+      Object.defineProperty(this, key2, desc);
       desc.value = make(this);
-      Object.defineProperty(this, key, desc);
+      Object.defineProperty(this, key2, desc);
       return desc.value;
     },
     set(value) {
-      Object.defineProperty(this, key, { configurable: true, writable: true, enumerable, value });
+      Object.defineProperty(this, key2, { configurable: true, writable: true, enumerable, value });
     }
   });
 }
@@ -27231,15 +27284,15 @@ var $ZodError = $constructor("$ZodError", initializer);
 var $ZodRealError = $constructor("$ZodError", initializer, void 0, {
   Parent: Error
 });
-function node(obj, key, make) {
-  if (!Object.prototype.hasOwnProperty.call(obj, key)) {
-    if (key === "__proto__") {
-      Object.defineProperty(obj, key, { value: make(), writable: true, enumerable: true, configurable: true });
+function node(obj, key2, make) {
+  if (!Object.prototype.hasOwnProperty.call(obj, key2)) {
+    if (key2 === "__proto__") {
+      Object.defineProperty(obj, key2, { value: make(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj[key] = make();
+      obj[key2] = make();
     }
   }
-  return obj[key];
+  return obj[key2];
 }
 function flattenError(error63, mapper = (issue2) => issue2.message) {
   const fieldErrors = {};
@@ -27255,16 +27308,16 @@ function flattenError(error63, mapper = (issue2) => issue2.message) {
 }
 function formatError(error63, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error64, path2 = []) => {
+  const processError = (error64, path4 = []) => {
     for (const issue2 of error64.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path4, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
       } else {
-        const fullpath = [...path2, ...issue2.path];
+        const fullpath = [...path4, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -27303,17 +27356,17 @@ function formatError(error63, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error63, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error64, path2 = []) => {
+  const processError = (error64, path4 = []) => {
     var _a3;
     for (const issue2 of error64.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path4, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
       } else {
-        const fullpath = [...path2, ...issue2.path];
+        const fullpath = [...path4, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -27352,8 +27405,8 @@ function treeifyError(error63, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path2 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path2) {
+  const path4 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path4) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -28148,16 +28201,16 @@ var $ZodCheckProperties = /* @__PURE__ */ $constructor("$ZodCheckProperties", (i
       payload.issues.push({ expected: "object", code: "invalid_type", input: payload.value, inst });
       return void 0;
     }
-    entries ?? (entries = Reflect.ownKeys(def.shape).map((key) => [key, def.shape[key]]));
+    entries ?? (entries = Reflect.ownKeys(def.shape).map((key2) => [key2, def.shape[key2]]));
     const input2 = payload.value;
     let proms;
-    for (const [key, schema] of entries) {
-      const result = schema._zod.run({ value: input2[key], issues: [] }, {});
+    for (const [key2, schema] of entries) {
+      const result = schema._zod.run({ value: input2[key2], issues: [] }, {});
       if (result instanceof Promise) {
         proms ?? (proms = []);
-        proms.push(result.then((result2) => handleCheckPropertyResult(result2, payload, key)));
+        proms.push(result.then((result2) => handleCheckPropertyResult(result2, payload, key2)));
       } else {
-        handleCheckPropertyResult(result, payload, key);
+        handleCheckPropertyResult(result, payload, key2);
       }
     }
     if (proms)
@@ -28214,8 +28267,8 @@ var Doc = class {
     const lines = content.split("\n").filter((x) => x);
     const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
     const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
-    for (const line of dedented) {
-      this.content.push(line);
+    for (const line2 of dedented) {
+      this.content.push(line2);
     }
   }
   compile() {
@@ -29058,8 +29111,8 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
   };
   capSize(inst, arraySize);
 });
-function handlePropertyResult(result, final, key, input2, optin, optout) {
-  const isPresent = key in input2;
+function handlePropertyResult(result, final, key2, input2, optin, optout) {
+  const isPresent = key2 in input2;
   const isOptionalOut = optout === "optional";
   if (!isPresent && isOptionalOut && optin === "optional") {
     return;
@@ -29068,7 +29121,7 @@ function handlePropertyResult(result, final, key, input2, optin, optout) {
     if (optin !== void 0 && isOptionalOut && !isPresent) {
       return;
     }
-    final.issues.push(...prefixIssues(key, result.issues));
+    final.issues.push(...prefixIssues(key2, result.issues));
   }
   if (!isPresent && optin === void 0) {
     if (!result.issues.length) {
@@ -29076,25 +29129,25 @@ function handlePropertyResult(result, final, key, input2, optin, optout) {
         code: "invalid_type",
         expected: "nonoptional",
         input: void 0,
-        path: [key]
+        path: [key2]
       });
     }
     return;
   }
   if (result.value === void 0) {
     if (isPresent || optin === "defaulted" && !isOptionalOut) {
-      final.value[key] = void 0;
+      final.value[key2] = void 0;
     }
   } else {
-    final.value[key] = result.value;
+    final.value[key2] = result.value;
   }
 }
 var NO_SYMBOL_KEYS = [];
 function normalizeDef(def) {
-  const keys = Object.keys(def.shape);
+  const keys2 = Object.keys(def.shape);
   const ownSymbols = Object.getOwnPropertySymbols(def.shape);
   const symbolKeys = ownSymbols.length ? ownSymbols : NO_SYMBOL_KEYS;
-  const allKeys = symbolKeys.length ? [...keys, ...symbolKeys] : keys;
+  const allKeys = symbolKeys.length ? [...keys2, ...symbolKeys] : keys2;
   for (const k of allKeys) {
     if (!def.shape?.[k]?._zod?.traits?.has("$ZodType")) {
       throw new Error(`Invalid element at key "${String(k)}": expected a Zod schema`);
@@ -29106,8 +29159,8 @@ function normalizeDef(def) {
     allKeys,
     symbolKeys,
     // string-only: handleCatchall matches it against `for...in`, which never yields a symbol
-    keySet: new Set(keys),
-    numKeys: keys.length,
+    keySet: new Set(keys2),
+    numKeys: keys2.length,
     optionalKeys: new Set(okeys)
   };
 }
@@ -29119,28 +29172,28 @@ function handleCatchall(proms, input2, payload, ctx, def, inst, abortEarly) {
   const optin = _catchall.optin;
   const optout = _catchall.optout;
   let seen = 0;
-  for (const key in input2) {
+  for (const key2 in input2) {
     if (abortEarly && payload.issues.length !== seen) {
       if (aborted(payload, seen))
         break;
       seen = payload.issues.length;
     }
-    if (keySet.has(key))
+    if (keySet.has(key2))
       continue;
-    if (key === "__proto__") {
+    if (key2 === "__proto__") {
       if (t === "never")
-        unrecognized.push(key);
+        unrecognized.push(key2);
       continue;
     }
     if (t === "never") {
-      unrecognized.push(key);
+      unrecognized.push(key2);
       continue;
     }
-    const r = _catchall.run({ value: input2[key], issues: [] }, ctx);
+    const r = _catchall.run({ value: input2[key2], issues: [] }, ctx);
     if (r instanceof Promise) {
-      proms.push(r.then((r2) => handlePropertyResult(r2, payload, key, input2, optin, optout)));
+      proms.push(r.then((r2) => handlePropertyResult(r2, payload, key2, input2, optin, optout)));
     } else {
-      handlePropertyResult(r, payload, key, input2, optin, optout);
+      handlePropertyResult(r, payload, key2, input2, optin, optout);
     }
   }
   if (unrecognized.length) {
@@ -29177,16 +29230,16 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   defineLazyInternal(inst, "propValues", (zod) => {
     const shape = zod.def.shape;
     const propValues = {};
-    for (const key in shape) {
-      const field = shape[key]._zod;
+    for (const key2 in shape) {
+      const field = shape[key2]._zod;
       if (field.values) {
-        if (!Object.prototype.hasOwnProperty.call(propValues, key)) {
-          assignProp(propValues, key, /* @__PURE__ */ new Set());
+        if (!Object.prototype.hasOwnProperty.call(propValues, key2)) {
+          assignProp(propValues, key2, /* @__PURE__ */ new Set());
         }
         for (const v of field.values)
-          propValues[key].add(v);
+          propValues[key2].add(v);
         if (field.optin !== void 0)
-          propValues[key].add(void 0);
+          propValues[key2].add(void 0);
       }
     }
     return propValues;
@@ -29213,22 +29266,22 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     const shape = value.shape;
     const abortEarly = ctx?.abortEarly;
     let seen = payload.issues.length;
-    for (const key of value.allKeys) {
+    for (const key2 of value.allKeys) {
       if (abortEarly && payload.issues.length !== seen) {
         if (aborted(payload, seen))
           break;
         seen = payload.issues.length;
       }
-      if (key === "__proto__")
+      if (key2 === "__proto__")
         continue;
-      const el = shape[key];
+      const el = shape[key2];
       const optin = el._zod.optin;
       const optout = el._zod.optout;
-      const r = el._zod.run({ value: input2[key], issues: [] }, ctx);
+      const r = el._zod.run({ value: input2[key2], issues: [] }, ctx);
       if (r instanceof Promise) {
-        proms.push(r.then((r2) => handlePropertyResult(r2, payload, key, input2, optin, optout)));
+        proms.push(r.then((r2) => handlePropertyResult(r2, payload, key2, input2, optin, optout)));
       } else {
-        handlePropertyResult(r, payload, key, input2, optin, optout);
+        handlePropertyResult(r, payload, key2, input2, optin, optout);
       }
     }
     if (!catchall) {
@@ -29262,17 +29315,17 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     doc.write(`const input = payload.value;`);
     const ids = /* @__PURE__ */ Object.create(null);
     let counter = 0;
-    for (const key of normalized.allKeys) {
-      ids[key] = `key_${counter++}`;
+    for (const key2 of normalized.allKeys) {
+      ids[key2] = `key_${counter++}`;
     }
     doc.write(memo2 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
-    for (const key of normalized.allKeys) {
-      if (key === "__proto__")
+    for (const key2 of normalized.allKeys) {
+      if (key2 === "__proto__")
         continue;
-      const id = ids[key];
-      const k = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc(key);
+      const id = ids[key2];
+      const k = typeof key2 === "symbol" ? `syms[${syms.indexOf(key2)}]` : esc(key2);
       const isPresent = `${k} in input`;
-      const schema = shape[key];
+      const schema = shape[key2];
       const optin = schema?._zod?.optin;
       const isOptionalIn = optin !== void 0;
       const isOptionalOut = schema?._zod?.optout === "optional";
@@ -29430,16 +29483,16 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
   };
 });
 function handleExclusiveUnionResults(results, final, inst, ctx) {
-  const matches = [];
+  const matches2 = [];
   for (let i = 0; i < results.length; i++) {
     if (results[i].issues.length === 0)
-      matches.push(i);
+      matches2.push(i);
   }
-  if (matches.length === 1) {
-    final.value = results[matches[0]].value;
+  if (matches2.length === 1) {
+    final.value = results[matches2[0]].value;
     return final;
   }
-  if (matches.length === 0) {
+  if (matches2.length === 0) {
     final.issues.push({
       code: "invalid_union",
       input: final.value,
@@ -29453,7 +29506,7 @@ function handleExclusiveUnionResults(results, final, inst, ctx) {
       inst,
       errors: [],
       inclusive: false,
-      matches
+      matches: matches2
     });
   }
   return final;
@@ -29606,21 +29659,21 @@ function mergeValues(a, b) {
   }
   if (isPlainObject(a) && isPlainObject(b)) {
     const bKeys = Object.keys(b);
-    const sharedKeys = Object.keys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const sharedKeys = Object.keys(a).filter((key2) => bKeys.indexOf(key2) !== -1);
     const newObj = { ...a, ...b };
     if (Object.prototype.hasOwnProperty.call(newObj, "__proto__"))
       delete newObj.__proto__;
-    for (const key of sharedKeys) {
-      if (key === "__proto__")
+    for (const key2 of sharedKeys) {
+      if (key2 === "__proto__")
         continue;
-      const sharedValue = mergeValues(a[key], b[key]);
+      const sharedValue = mergeValues(a[key2], b[key2]);
       if (!sharedValue.valid) {
         return {
           valid: false,
-          mergeErrorPath: [key, ...sharedValue.mergeErrorPath]
+          mergeErrorPath: [key2, ...sharedValue.mergeErrorPath]
         };
       }
-      newObj[key] = sharedValue.data;
+      newObj[key2] = sharedValue.data;
     }
     return { valid: true, data: newObj };
   }
@@ -29650,19 +29703,19 @@ function handleIntersectionResults(result, left, right) {
   let unrecIssue;
   const keyIssues = /* @__PURE__ */ new Map();
   const collect = (iss, side) => {
-    let keys;
+    let keys2;
     if (iss.code === "unrecognized_keys" && !iss.path?.length) {
       unrecIssue ?? (unrecIssue = iss);
-      keys = iss.keys;
+      keys2 = iss.keys;
     } else if (iss.code === "invalid_key" && iss.origin === "record" && iss.path?.length === 1) {
       const k = String(iss.path[0]);
       if (!keyIssues.has(k))
         keyIssues.set(k, iss);
-      keys = [k];
+      keys2 = [k];
     } else {
       return false;
     }
-    for (const k of keys) {
+    for (const k of keys2) {
       if (!unrecKeys.has(k))
         unrecKeys.set(k, {});
       unrecKeys.get(k)[side] = true;
@@ -29779,9 +29832,9 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
     return handleTupleResults(itemResults, payload, items, input2, optoutStart);
   };
 });
-function getTupleOptStart(items, key) {
+function getTupleOptStart(items, key2) {
   for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+    const omittable = key2 === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
     if (!omittable)
       return i + 1;
   }
@@ -29839,12 +29892,12 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
     if (values && !def.partial) {
       payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
       const recordKeys = /* @__PURE__ */ new Set();
-      for (const key of values) {
-        if (typeof key === "string" || typeof key === "number" || typeof key === "symbol") {
-          recordKeys.add(typeof key === "number" ? key.toString() : key);
-          if (key === "__proto__")
+      for (const key2 of values) {
+        if (typeof key2 === "string" || typeof key2 === "number" || typeof key2 === "symbol") {
+          recordKeys.add(typeof key2 === "number" ? key2.toString() : key2);
+          if (key2 === "__proto__")
             continue;
-          const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+          const keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
           if (keyResult instanceof Promise) {
             throw new Error("Async schemas not supported in object keys currently");
           }
@@ -29853,8 +29906,8 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
               code: "invalid_key",
               origin: "record",
               issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
-              input: key,
-              path: [key],
+              input: key2,
+              path: [key2],
               inst
             });
             continue;
@@ -29862,32 +29915,32 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
           const outKey = keyResult.value;
           if (outKey === "__proto__")
             continue;
-          const result = def.valueType._zod.run({ value: input2[key], issues: [] }, ctx);
+          const result = def.valueType._zod.run({ value: input2[key2], issues: [] }, ctx);
           if (result instanceof Promise) {
             proms.push(result.then((result2) => {
               if (result2.issues.length) {
-                payload.issues.push(...prefixIssues(key, result2.issues));
+                payload.issues.push(...prefixIssues(key2, result2.issues));
               }
               payload.value[outKey] = result2.value;
             }));
           } else {
             if (result.issues.length) {
-              payload.issues.push(...prefixIssues(key, result.issues));
+              payload.issues.push(...prefixIssues(key2, result.issues));
             }
             payload.value[outKey] = result.value;
           }
         }
       }
       let unrecognized;
-      for (const key in input2) {
-        if (!recordKeys.has(key)) {
+      for (const key2 in input2) {
+        if (!recordKeys.has(key2)) {
           if (def.mode === "loose") {
-            if (key === "__proto__")
+            if (key2 === "__proto__")
               continue;
-            payload.value[key] = input2[key];
+            payload.value[key2] = input2[key2];
           } else {
             unrecognized = unrecognized ?? [];
-            unrecognized.push(key);
+            unrecognized.push(key2);
           }
         }
       }
@@ -29903,18 +29956,18 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
     } else {
       payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
       let unrecognized;
-      for (const key of Reflect.ownKeys(input2)) {
-        if (key === "__proto__")
+      for (const key2 of Reflect.ownKeys(input2)) {
+        if (key2 === "__proto__")
           continue;
-        if (!Object.prototype.propertyIsEnumerable.call(input2, key))
+        if (!Object.prototype.propertyIsEnumerable.call(input2, key2))
           continue;
-        let keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+        let keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
         if (keyResult instanceof Promise) {
           throw new Error("Async schemas not supported in object keys currently");
         }
-        const checkNumericKey = typeof key === "string" && number.test(key) && keyResult.issues.length;
+        const checkNumericKey = typeof key2 === "string" && number.test(key2) && keyResult.issues.length;
         if (checkNumericKey) {
-          const retryResult = def.keyType._zod.run({ value: Number(key), issues: [] }, ctx);
+          const retryResult = def.keyType._zod.run({ value: Number(key2), issues: [] }, ctx);
           if (retryResult instanceof Promise) {
             throw new Error("Async schemas not supported in object keys currently");
           }
@@ -29924,17 +29977,17 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
         }
         if (keyResult.issues.length) {
           if (def.mode === "loose") {
-            payload.value[key] = input2[key];
+            payload.value[key2] = input2[key2];
           } else if (values) {
             unrecognized = unrecognized ?? [];
-            unrecognized.push(key);
+            unrecognized.push(key2);
           } else {
             payload.issues.push({
               code: "invalid_key",
               origin: "record",
               issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
-              input: key,
-              path: [key],
+              input: key2,
+              path: [key2],
               inst
             });
           }
@@ -29943,17 +29996,17 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
         const outKey = keyResult.value;
         if (outKey === "__proto__")
           continue;
-        const result = def.valueType._zod.run({ value: input2[key], issues: [] }, ctx);
+        const result = def.valueType._zod.run({ value: input2[key2], issues: [] }, ctx);
         if (result instanceof Promise) {
           proms.push(result.then((result2) => {
             if (result2.issues.length) {
-              payload.issues.push(...prefixIssues(key, result2.issues));
+              payload.issues.push(...prefixIssues(key2, result2.issues));
             }
             payload.value[outKey] = result2.value;
           }));
         } else {
           if (result.issues.length) {
-            payload.issues.push(...prefixIssues(key, result.issues));
+            payload.issues.push(...prefixIssues(key2, result.issues));
           }
           payload.value[outKey] = result.value;
         }
@@ -29993,20 +30046,20 @@ var $ZodMap = /* @__PURE__ */ $constructor("$ZodMap", (inst, def) => {
     payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Map(), ctx) : /* @__PURE__ */ new Map();
     const abortEarly = ctx?.abortEarly;
     let seen = payload.issues.length;
-    for (const [key, value] of input2) {
+    for (const [key2, value] of input2) {
       if (abortEarly && payload.issues.length !== seen) {
         if (aborted(payload, seen))
           break;
         seen = payload.issues.length;
       }
-      const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+      const keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
       const valueResult = def.valueType._zod.run({ value, issues: [] }, ctx);
       if (keyResult instanceof Promise || valueResult instanceof Promise) {
         proms.push(Promise.all([keyResult, valueResult]).then(([keyResult2, valueResult2]) => {
-          handleMapResult(keyResult2, valueResult2, payload, key, input2, inst, ctx);
+          handleMapResult(keyResult2, valueResult2, payload, key2, input2, inst, ctx);
         }));
       } else {
-        handleMapResult(keyResult, valueResult, payload, key, input2, inst, ctx);
+        handleMapResult(keyResult, valueResult, payload, key2, input2, inst, ctx);
       }
     }
     if (proms.length)
@@ -30015,10 +30068,10 @@ var $ZodMap = /* @__PURE__ */ $constructor("$ZodMap", (inst, def) => {
   };
   capSize(inst, mapSize);
 });
-function handleMapResult(keyResult, valueResult, final, key, input2, inst, ctx) {
+function handleMapResult(keyResult, valueResult, final, key2, input2, inst, ctx) {
   if (keyResult.issues.length) {
-    if (propertyKeyTypes.has(typeof key)) {
-      final.issues.push(...prefixIssues(key, keyResult.issues));
+    if (propertyKeyTypes.has(typeof key2)) {
+      final.issues.push(...prefixIssues(key2, keyResult.issues));
     } else {
       final.issues.push({
         code: "invalid_key",
@@ -30030,15 +30083,15 @@ function handleMapResult(keyResult, valueResult, final, key, input2, inst, ctx) 
     }
   }
   if (valueResult.issues.length) {
-    if (propertyKeyTypes.has(typeof key)) {
-      final.issues.push(...prefixIssues(key, valueResult.issues));
+    if (propertyKeyTypes.has(typeof key2)) {
+      final.issues.push(...prefixIssues(key2, valueResult.issues));
     } else {
       final.issues.push({
         origin: "map",
         code: "invalid_element",
         input: input2,
         inst,
-        key,
+        key: key2,
         issues: valueResult.issues.map((iss) => finalizeIssue(iss, ctx, config()))
       });
     }
@@ -30713,8 +30766,8 @@ function isRecursive(inst, stack, resolve) {
   };
   const shape = (sh, spread) => {
     let answer = NONE;
-    for (const key of Reflect.ownKeys(sh)) {
-      const desc = Object.getOwnPropertyDescriptor(sh, key);
+    for (const key2 of Reflect.ownKeys(sh)) {
+      const desc = Object.getOwnPropertyDescriptor(sh, key2);
       if (spread && !desc.enumerable)
         continue;
       const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE;
@@ -30810,8 +30863,8 @@ function isRecursive(inst, stack, resolve) {
       break;
     default: {
       kind;
-      for (const key in def) {
-        const desc = Object.getOwnPropertyDescriptor(def, key);
+      for (const key2 in def) {
+        const desc = Object.getOwnPropertyDescriptor(def, key2);
         if (!desc || desc.get)
           continue;
         const value = desc.value;
@@ -38944,11 +38997,11 @@ function generatePropertiesChecks(doc, ctx, def, accessor) {
   }
   doc.write(`if (${accessor} == null) return INVALID;`);
   const shape = def.shape;
-  for (const key of Reflect.ownKeys(shape)) {
-    const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc(key);
+  for (const key2 of Reflect.ownKeys(shape)) {
+    const keyExpr = typeof key2 === "symbol" ? addConstant(ctx, key2) : esc(key2);
     const inputVar = newVar(ctx);
     doc.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
-    compileChild(doc, ctx, shape[key], inputVar, false);
+    compileChild(doc, ctx, shape[key2], inputVar, false);
   }
 }
 function generatePropertyCheck(doc, ctx, def, accessor) {
@@ -39331,19 +39384,19 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
   const def = schema._zod.def;
   doc.write(`if (typeof ${accessor} !== "object" || ${accessor} === null || Array.isArray(${accessor})) return INVALID;`);
   const shape = def.shape;
-  const keys = Object.keys(shape);
+  const keys2 = Object.keys(shape);
   const symbolKeys = Object.getOwnPropertySymbols(shape);
-  const allKeys = symbolKeys.length ? [...keys, ...symbolKeys] : keys;
+  const allKeys = symbolKeys.length ? [...keys2, ...symbolKeys] : keys2;
   const keyExpr = (k) => typeof k === "symbol" ? addConstant(ctx, k) : esc(k);
   const propKey = (k) => typeof k === "symbol" ? `[${keyExpr(k)}]` : esc(k);
   const propShape = shape;
-  if (keys.includes("__proto__")) {
+  if (keys2.includes("__proto__")) {
     throw new ZodCompileUnsupportedError('object shape key "__proto__"');
   }
   const propOutputs = /* @__PURE__ */ new Map();
-  for (const key of allKeys) {
-    const propSchema = propShape[key];
-    const kx = keyExpr(key);
+  for (const key2 of allKeys) {
+    const propSchema = propShape[key2];
+    const kx = keyExpr(key2);
     const inputVar = newVar(ctx);
     doc.write(`const ${inputVar} = ${accessor}[${kx}];`);
     if (propSchema._zod.optin !== void 0) {
@@ -39364,14 +39417,14 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
       } else {
         doc.write(`if (${outputVar2} === INVALID) return INVALID;`);
       }
-      propOutputs.set(key, outputVar2);
+      propOutputs.set(key2, outputVar2);
     } else {
       if (requiresPresenceCheck(propSchema)) {
         doc.write(`if (!(${kx} in ${accessor})) return INVALID;`);
       }
       const outputAccessor = compileChild(doc, ctx, propSchema, inputVar, buildsValue);
       if (outputAccessor !== null)
-        propOutputs.set(key, outputAccessor);
+        propOutputs.set(key2, outputAccessor);
     }
   }
   const catchall = def.catchall;
@@ -39379,7 +39432,7 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
   if (catchall) {
     const catchallType = catchall._zod.def.type;
     if (catchallType === "never") {
-      const condition = keys.map((k) => `k !== ${esc(k)}`).join(" && ") || "true";
+      const condition = keys2.map((k) => `k !== ${esc(k)}`).join(" && ") || "true";
       doc.write(`for (const k in ${accessor}) {`);
       doc.indented((d) => {
         d.write(`if (${condition}) return INVALID;`);
@@ -39395,7 +39448,7 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
   const hasConditionalKeys = allKeys.some((k) => mayOmitUndefined(propShape[k]) || dropsWhenAbsent(propShape[k]));
   if (!buildsValue) {
     if (unknownKeysMode === "schema") {
-      const knownSet = keys.length > 0 ? addConstant(ctx, new Set(keys)) : null;
+      const knownSet = keys2.length > 0 ? addConstant(ctx, new Set(keys2)) : null;
       doc.write(`for (const k in ${accessor}) {`);
       doc.indented((d) => {
         d.write(`if (k === "__proto__") continue;`);
@@ -39427,7 +39480,7 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
     }
   }
   if (unknownKeysMode !== "none") {
-    const knownSet = keys.length > 0 ? addConstant(ctx, new Set(keys)) : null;
+    const knownSet = keys2.length > 0 ? addConstant(ctx, new Set(keys2)) : null;
     doc.write(`for (const k in ${accessor}) {`);
     doc.indented((d) => {
       d.write(`if (k === "__proto__") continue;`);
@@ -39792,9 +39845,9 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
   }
   return outputVar;
 }
-function getTupleOptStart2(items, key) {
+function getTupleOptStart2(items, key2) {
   for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+    const omittable = key2 === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
     if (!omittable)
       return i + 1;
   }
@@ -39924,16 +39977,16 @@ function generateRecordCheck(doc, ctx, schema, accessor) {
   const keyValues = recordDef.partial ? void 0 : def.keyType._zod.values;
   if (keyValues) {
     const inputKeys = [];
-    for (const key of keyValues) {
-      if (!(typeof key === "string" || typeof key === "number" || typeof key === "symbol")) {
-        throw new ZodCompileUnsupportedError(`record key value ${String(key)}`);
+    for (const key2 of keyValues) {
+      if (!(typeof key2 === "string" || typeof key2 === "number" || typeof key2 === "symbol")) {
+        throw new ZodCompileUnsupportedError(`record key value ${String(key2)}`);
       }
-      const inputKey = typeof key === "number" ? key.toString() : key;
+      const inputKey = typeof key2 === "number" ? key2.toString() : key2;
       if (inputKey === "__proto__") {
         throw new ZodCompileUnsupportedError('record key "__proto__"');
       }
       inputKeys.push(inputKey);
-      const keyConst = addConstant(ctx, key);
+      const keyConst = addConstant(ctx, key2);
       const outKey = generateCheck(doc, ctx, def.keyType, keyConst);
       const valueVar = newVar(ctx);
       doc.write(`const ${valueVar} = ${accessor}[${literalPropertyKey(ctx, inputKey)}];`);
@@ -40011,10 +40064,10 @@ function emitOwnKeys(doc, ctx, accessor, kVar, body, onSymbol) {
   });
   doc.write(`}`);
 }
-function literalPropertyKey(ctx, key) {
-  if (typeof key === "string")
-    return esc(key);
-  return addConstant(ctx, key);
+function literalPropertyKey(ctx, key2) {
+  if (typeof key2 === "string")
+    return esc(key2);
+  return addConstant(ctx, key2);
 }
 function generateMapCheck(doc, ctx, schema, accessor) {
   const def = schema._zod.def;
@@ -41243,9 +41296,9 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target, ...sources) {
   for (const source of sources) {
-    for (const key of Reflect.ownKeys(source)) {
-      if (Object.prototype.propertyIsEnumerable.call(source, key)) {
-        assignProp(target, key, source[key]);
+    for (const key2 of Reflect.ownKeys(source)) {
+      if (Object.prototype.propertyIsEnumerable.call(source, key2)) {
+        assignProp(target, key2, source[key2]);
       }
     }
   }
@@ -41391,8 +41444,8 @@ function extractDefs(ctx, schema) {
     if (defId)
       seen.defId = defId;
     const schema2 = seen.schema;
-    for (const key in schema2) {
-      delete schema2[key];
+    for (const key2 in schema2) {
+      delete schema2[key2];
     }
     schema2.$ref = ref2;
   };
@@ -41446,8 +41499,8 @@ function compactTypeUnion(schema) {
     if (!option || typeof option !== "object")
       return;
     compactTypeUnion(option);
-    const keys = Object.keys(option);
-    if (keys.length !== 1 || keys[0] !== "type")
+    const keys2 = Object.keys(option);
+    if (keys2.length !== 1 || keys2[0] !== "type")
       return;
     const type = option.type;
     for (const member of Array.isArray(type) ? type : [type]) {
@@ -41473,8 +41526,8 @@ function foldObjects(members2) {
   for (const member of members2) {
     if (typeof member !== "object" || member.type !== "object")
       return null;
-    for (const key in member) {
-      if (!FOLDABLE_KEYS.has(key))
+    for (const key2 in member) {
+      if (!FOLDABLE_KEYS.has(key2))
         return null;
     }
     objects.push(member);
@@ -41482,22 +41535,22 @@ function foldObjects(members2) {
   const properties = {};
   const required2 = /* @__PURE__ */ new Set();
   for (const object3 of objects) {
-    for (const key in object3.properties) {
-      if (Object.prototype.hasOwnProperty.call(properties, key))
+    for (const key2 in object3.properties) {
+      if (Object.prototype.hasOwnProperty.call(properties, key2))
         continue;
       const parts = [];
       for (const other of objects) {
-        const part = other.properties?.[key] ?? undeclaredConstraint(other);
+        const part = other.properties?.[key2] ?? undeclaredConstraint(other);
         if (part === null || part === void 0)
           continue;
         if (!parts.some((seen) => JSON.stringify(seen) === JSON.stringify(part)))
           parts.push(part);
       }
       const merged = parts.length === 1 ? parts[0] : foldObjects(parts) ?? { allOf: parts };
-      assignProp(properties, key, merged);
+      assignProp(properties, key2, merged);
     }
-    for (const key of object3.required ?? [])
-      required2.add(key);
+    for (const key2 of object3.required ?? [])
+      required2.add(key2);
   }
   const folded = { type: "object", properties };
   if (required2.size)
@@ -41522,8 +41575,8 @@ function foldIntersection(json2) {
   const allOf = json2.allOf;
   if (!Array.isArray(allOf) || allOf.length < 2)
     return;
-  for (const key of FOLDABLE_KEYS)
-    if (key in json2)
+  for (const key2 of FOLDABLE_KEYS)
+    if (key2 in json2)
       return;
   const unions = allOf.filter((m) => UNION_KEYS.some((k) => Array.isArray(m[k])));
   let folded = null;
@@ -41570,20 +41623,20 @@ function finalize(ctx, schema) {
       assignProps(schema2, _cached);
       const isParentRef = zodSchema._zod.parent === ref2;
       if (isParentRef) {
-        for (const key in schema2) {
-          if (key === "$ref" || key === "allOf")
+        for (const key2 in schema2) {
+          if (key2 === "$ref" || key2 === "allOf")
             continue;
-          if (!(key in _cached)) {
-            delete schema2[key];
+          if (!(key2 in _cached)) {
+            delete schema2[key2];
           }
         }
       }
       if (refSchema.$ref && refSeen.def) {
-        for (const key in schema2) {
-          if (key === "$ref" || key === "allOf")
+        for (const key2 in schema2) {
+          if (key2 === "$ref" || key2 === "allOf")
             continue;
-          if (key in refSeen.def && JSON.stringify(schema2[key]) === JSON.stringify(refSeen.def[key])) {
-            delete schema2[key];
+          if (key2 in refSeen.def && JSON.stringify(schema2[key2]) === JSON.stringify(refSeen.def[key2])) {
+            delete schema2[key2];
           }
         }
       }
@@ -41595,11 +41648,11 @@ function finalize(ctx, schema) {
       if (parentSeen?.schema.$ref) {
         schema2.$ref = parentSeen.schema.$ref;
         if (parentSeen.def) {
-          for (const key in schema2) {
-            if (key === "$ref" || key === "allOf")
+          for (const key2 in schema2) {
+            if (key2 === "$ref" || key2 === "allOf")
               continue;
-            if (key in parentSeen.def && JSON.stringify(schema2[key]) === JSON.stringify(parentSeen.def[key])) {
-              delete schema2[key];
+            if (key2 in parentSeen.def && JSON.stringify(schema2[key2]) === JSON.stringify(parentSeen.def[key2])) {
+              delete schema2[key2];
             }
           }
         }
@@ -41732,8 +41785,8 @@ function isTransforming(_schema, _ctx) {
     return isTransforming(def.in, ctx) || isTransforming(def.out, ctx);
   }
   if (def.type === "object") {
-    for (const key in def.shape) {
-      if (isTransforming(def.shape[key], ctx))
+    for (const key2 in def.shape) {
+      if (isTransforming(def.shape[key2], ctx))
         return true;
     }
     return false;
@@ -41771,13 +41824,13 @@ var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) =
 };
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/json-schema-processors.js
-var narrowMin = (agg, key, value) => {
-  if (agg[key] === void 0 || value > agg[key])
-    agg[key] = value;
+var narrowMin = (agg, key2, value) => {
+  if (agg[key2] === void 0 || value > agg[key2])
+    agg[key2] = value;
 };
-var narrowMax = (agg, key, value) => {
-  if (agg[key] === void 0 || value < agg[key])
-    agg[key] = value;
+var narrowMax = (agg, key2, value) => {
+  if (agg[key2] === void 0 || value < agg[key2])
+    agg[key2] = value;
 };
 var narrowBoth = (agg, value) => {
   narrowMin(agg, "minimum", value);
@@ -42115,17 +42168,17 @@ var objectProcessor = (schema, ctx, _json, params) => {
   }
   json2.type = "object";
   json2.properties = {};
-  for (const key in shape) {
-    assignProp(json2.properties, key, processSchema(shape[key], ctx, {
+  for (const key2 in shape) {
+    assignProp(json2.properties, key2, processSchema(shape[key2], ctx, {
       ...params,
-      path: [...params.path, "properties", key]
+      path: [...params.path, "properties", key2]
     }));
   }
   const requiredKeys = [];
-  for (const key of Object.keys(shape)) {
-    const field = def.shape[key];
+  for (const key2 of Object.keys(shape)) {
+    const field = def.shape[key2];
     if (ctx.io === "input" ? inputOptin(field) === void 0 : field._zod.optout === void 0) {
-      requiredKeys.push(key);
+      requiredKeys.push(key2);
     }
   }
   if (requiredKeys.length > 0) {
@@ -42500,9 +42553,9 @@ function toJSONSchema(input2, params) {
     };
     ctx2.external = external;
     for (const entry of registry2._idmap.entries()) {
-      const [key, schema] = entry;
+      const [key2, schema] = entry;
       extractDefs(ctx2, schema);
-      assignProp(schemas, key, finalize(ctx2, schema));
+      assignProp(schemas, key2, finalize(ctx2, schema));
     }
     if (Object.keys(defs).length > 0) {
       const defsSegment = ctx2.target === "draft-2020-12" ? "$defs" : "definitions";
@@ -42817,17 +42870,17 @@ __export(checks_exports2, {
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
-function _lazyMethod(proto, key, make) {
-  Object.defineProperty(proto, key, {
+function _lazyMethod(proto, key2, make) {
+  Object.defineProperty(proto, key2, {
     configurable: true,
     enumerable: false,
     get() {
       const value = make(this);
-      Object.defineProperty(this, key, { value, configurable: true, writable: true });
+      Object.defineProperty(this, key2, { value, configurable: true, writable: true });
       return value;
     },
     set(value) {
-      Object.defineProperty(this, key, { value, configurable: true, writable: true });
+      Object.defineProperty(this, key2, { value, configurable: true, writable: true });
     }
   });
 }
@@ -43721,11 +43774,11 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
   merge(other) {
     return util_exports.merge(this, other);
   },
-  pick(mask) {
-    return util_exports.pick(this, mask);
+  pick(mask2) {
+    return util_exports.pick(this, mask2);
   },
-  omit(mask) {
-    return util_exports.omit(this, mask);
+  omit(mask2) {
+    return util_exports.omit(this, mask2);
   },
   partial(...args) {
     return util_exports.partial(ZodOptional, this, args[0]);
@@ -43930,11 +43983,11 @@ var ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
   inst._zod.processJSONSchema = (ctx, json2, params) => enumProcessor(inst, ctx, json2, params);
   inst.enum = def.entries;
   inst.options = [...inst._zod.values];
-  const keys = new Set(Object.keys(def.entries));
+  const keys2 = new Set(Object.keys(def.entries));
   inst.extract = (values, params) => {
     const newEntries = {};
     for (const value of values) {
-      if (keys.has(value)) {
+      if (keys2.has(value)) {
         newEntries[value] = def.entries[value];
       } else
         throw new Error(`Key ${value} not found in enum`);
@@ -43949,7 +44002,7 @@ var ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
   inst.exclude = (values, params) => {
     const newEntries = { ...def.entries };
     for (const value of values) {
-      if (keys.has(value)) {
+      if (keys2.has(value)) {
         delete newEntries[value];
       } else
         throw new Error(`Key ${value} not found in enum`);
@@ -44491,17 +44544,17 @@ function resolveRef(ref2, ctx) {
   if (!ref2.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path2 = ref2.slice(1).split("/").filter(Boolean);
-  if (path2.length === 0) {
+  const path4 = ref2.slice(1).split("/").filter(Boolean);
+  if (path4.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path2[0] === defsKey) {
-    const key = path2[1] === void 0 ? void 0 : decodeJSONPointerSegment(path2[1]);
-    if (!key || !ctx.defs[key]) {
+  if (path4[0] === defsKey) {
+    const key2 = path4[1] === void 0 ? void 0 : decodeJSONPointerSegment(path4[1]);
+    if (!key2 || !ctx.defs[key2]) {
       throw new Error(`Reference not found: ${ref2}`);
     }
-    return ctx.defs[key];
+    return ctx.defs[key2];
   }
   throw new Error(`Reference not found: ${ref2}`);
 }
@@ -44510,8 +44563,8 @@ function checkObjectGuards(objectSchema, guards) {
     const value = payload.value;
     if (typeof value !== "object" || value === null || Array.isArray(value))
       return;
-    const keys = Object.getOwnPropertyNames(value);
-    if (guards.minProperties !== void 0 && keys.length < guards.minProperties) {
+    const keys2 = Object.getOwnPropertyNames(value);
+    if (guards.minProperties !== void 0 && keys2.length < guards.minProperties) {
       payload.issues.push({
         origin: "object",
         code: "too_small",
@@ -44523,7 +44576,7 @@ function checkObjectGuards(objectSchema, guards) {
         continue: true
       });
     }
-    if (guards.maxProperties !== void 0 && keys.length > guards.maxProperties) {
+    if (guards.maxProperties !== void 0 && keys2.length > guards.maxProperties) {
       payload.issues.push({
         origin: "object",
         code: "too_big",
@@ -44536,16 +44589,16 @@ function checkObjectGuards(objectSchema, guards) {
       });
     }
     if (guards.keySchema) {
-      for (const key of keys) {
-        const result = guards.keySchema.safeParse(key);
+      for (const key2 of keys2) {
+        const result = guards.keySchema.safeParse(key2);
         if (result.success)
           continue;
         payload.issues.push({
           code: "invalid_key",
           origin: "record",
           issues: result.error.issues,
-          input: key,
-          path: [key],
+          input: key2,
+          path: [key2],
           continue: true
         });
       }
@@ -44570,20 +44623,20 @@ function canonicalKey(value, seen) {
     if (Array.isArray(value)) {
       const parts2 = [];
       for (const item of value) {
-        const key = canonicalKey(item, seen);
-        if (key === null)
+        const key2 = canonicalKey(item, seen);
+        if (key2 === null)
           return null;
-        parts2.push(key);
+        parts2.push(key2);
       }
       return `a${parts2.length}:[${parts2.join(",")}]`;
     }
-    const keys = Object.keys(value).sort();
+    const keys2 = Object.keys(value).sort();
     const parts = [];
-    for (const k of keys) {
-      const key = canonicalKey(value[k], seen);
-      if (key === null)
+    for (const k of keys2) {
+      const key2 = canonicalKey(value[k], seen);
+      if (key2 === null)
         return null;
-      parts.push(`${k.length}:${k}=${key}`);
+      parts.push(`${k.length}:${k}=${key2}`);
     }
     return `o${parts.length}:{${parts.join(",")}}`;
   } finally {
@@ -44623,10 +44676,10 @@ function containsRef(value) {
     return value.some(containsRef);
   if (typeof value.$ref === "string")
     return true;
-  return Object.entries(value).some(([key, sub]) => {
-    if (SCHEMA_KEYWORDS.has(key))
+  return Object.entries(value).some(([key2, sub]) => {
+    if (SCHEMA_KEYWORDS.has(key2))
       return containsRef(sub);
-    if (!SCHEMA_MAP_KEYWORDS.has(key) || typeof sub !== "object" || sub === null)
+    if (!SCHEMA_MAP_KEYWORDS.has(key2) || typeof sub !== "object" || sub === null)
       return false;
     return Object.values(sub).some(containsRef);
   });
@@ -44642,12 +44695,12 @@ function checkArrayGuards(arraySchema, guards) {
     if (guards.uniqueItems === true) {
       const firstSeen = /* @__PURE__ */ new Map();
       for (let i = 0; i < items.length; i++) {
-        const key = canonicalKey(items[i], /* @__PURE__ */ new Set());
-        if (key === null)
+        const key2 = canonicalKey(items[i], /* @__PURE__ */ new Set());
+        if (key2 === null)
           continue;
-        const first = firstSeen.get(key);
+        const first = firstSeen.get(key2);
         if (first === void 0) {
-          firstSeen.set(key, i);
+          firstSeen.set(key2, i);
           continue;
         }
         payload.issues.push({
@@ -44662,20 +44715,20 @@ function checkArrayGuards(arraySchema, guards) {
     if (guards.containsSchema) {
       const minContains = guards.minContains ?? 1;
       const ceiling = guards.maxContains !== void 0 ? guards.maxContains + 1 : Number.POSITIVE_INFINITY;
-      let matches = 0;
+      let matches2 = 0;
       for (const item of items) {
-        if (guards.containsSchema.safeParse(item).success && ++matches >= ceiling)
+        if (guards.containsSchema.safeParse(item).success && ++matches2 >= ceiling)
           break;
       }
-      if (matches < minContains) {
+      if (matches2 < minContains) {
         payload.issues.push({
           code: "custom",
-          message: `Array must contain at least ${minContains} matching ${plural(minContains)}; found ${matches}`,
+          message: `Array must contain at least ${minContains} matching ${plural(minContains)}; found ${matches2}`,
           input: items,
           continue: true
         });
       }
-      if (guards.maxContains !== void 0 && matches > guards.maxContains) {
+      if (guards.maxContains !== void 0 && matches2 > guards.maxContains) {
         payload.issues.push({
           code: "custom",
           message: `Array must contain at most ${guards.maxContains} matching ${plural(guards.maxContains)}`,
@@ -44886,9 +44939,9 @@ function convertBaseSchema(schema, ctx) {
       const properties = schema.properties || {};
       const requiredSet = new Set(schema.required || []);
       const additionalSchema = typeof schema.additionalProperties === "object" ? convertSchema(schema.additionalProperties, ctx) : void 0;
-      for (const [key, propSchema] of Object.entries(properties)) {
+      for (const [key2, propSchema] of Object.entries(properties)) {
         const propZodSchema = convertSchema(propSchema, ctx);
-        assignProp(shape, key, requiredSet.has(key) ? propZodSchema : propZodSchema.optional());
+        assignProp(shape, key2, requiredSet.has(key2) ? propZodSchema : propZodSchema.optional());
       }
       if (schema.patternProperties) {
         const patternProps = schema.patternProperties;
@@ -44923,12 +44976,12 @@ function convertBaseSchema(schema, ctx) {
             if (!isPlainObject(payload.value))
               return;
             const unrecognized = [];
-            for (const key of Object.keys(payload.value)) {
-              if (propertyKeys.includes(key))
+            for (const key2 of Object.keys(payload.value)) {
+              if (propertyKeys.includes(key2))
                 continue;
-              if (patterns.some((regex) => regex.test(key)))
+              if (patterns.some((regex) => regex.test(key2)))
                 continue;
-              unrecognized.push(key);
+              unrecognized.push(key2);
             }
             if (unrecognized.length) {
               payload.issues.push({
@@ -45059,38 +45112,38 @@ function convertSchema(schema, ctx) {
   }
   const extraMeta = {};
   const coreMetadataKeys = ["$id", "id", "$comment", "$anchor", "$vocabulary", "$dynamicRef", "$dynamicAnchor"];
-  for (const key of coreMetadataKeys) {
-    if (key in schema) {
-      extraMeta[key] = schema[key];
+  for (const key2 of coreMetadataKeys) {
+    if (key2 in schema) {
+      extraMeta[key2] = schema[key2];
     }
   }
   const contentMetadataKeys = ["contentEncoding", "contentMediaType", "contentSchema"];
-  for (const key of contentMetadataKeys) {
-    if (key in schema) {
-      extraMeta[key] = schema[key];
+  for (const key2 of contentMetadataKeys) {
+    if (key2 in schema) {
+      extraMeta[key2] = schema[key2];
     }
   }
   if (schema.type === "object" && schema.$ref === void 0) {
     if (schema.propertyNames !== void 0 && !containsRef(schema.propertyNames)) {
       extraMeta.propertyNames = schema.propertyNames;
     }
-    for (const key of ["minProperties", "maxProperties"]) {
-      if (schema[key] !== void 0)
-        extraMeta[key] = schema[key];
+    for (const key2 of ["minProperties", "maxProperties"]) {
+      if (schema[key2] !== void 0)
+        extraMeta[key2] = schema[key2];
     }
   }
   if (schema.type === "array" && schema.$ref === void 0) {
     if (schema.contains !== void 0 && !containsRef(schema.contains)) {
       extraMeta.contains = schema.contains;
     }
-    for (const key of ["uniqueItems", "minContains", "maxContains"]) {
-      if (schema[key] !== void 0)
-        extraMeta[key] = schema[key];
+    for (const key2 of ["uniqueItems", "minContains", "maxContains"]) {
+      if (schema[key2] !== void 0)
+        extraMeta[key2] = schema[key2];
     }
   }
-  for (const key of Object.keys(schema)) {
-    if (!RECOGNIZED_KEYS.has(key)) {
-      assignProp(extraMeta, key, schema[key]);
+  for (const key2 of Object.keys(schema)) {
+    if (!RECOGNIZED_KEYS.has(key2)) {
+      assignProp(extraMeta, key2, schema[key2]);
     }
   }
   if (Object.keys(extraMeta).length > 0) {
@@ -45154,10 +45207,10 @@ function visit(schema, fnOrHandlers) {
     switch (kind) {
       case "object": {
         const oldShape = def.shape;
-        const keys = Object.keys(oldShape);
+        const keys2 = Object.keys(oldShape);
         let changed = false;
         const newShape = {};
-        for (const k of keys) {
+        for (const k of keys2) {
           const mapped = run2(oldShape[k]);
           if (mapped !== oldShape[k])
             changed = true;
@@ -45345,1369 +45398,6 @@ function bigint3(params) {
 function date4(params) {
   return _coercedDate(ZodDate, params);
 }
-
-// ../../packages/protocol/src/primitives.ts
-var IsoDate = external_exports.string().min(1);
-var IdRef = external_exports.string().max(64);
-var GitRef = external_exports.string().max(300).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, "one line, with no control characters");
-var Label = external_exports.string().max(60);
-var ParticipantId = external_exports.string().regex(PARTICIPANT_ID_PATTERN, "lowercase letters, digits and dashes; starts with a letter/digit").refine(
-  (id) => !RESERVED_PARTICIPANT_IDS.includes(id),
-  'reserved: "all" means every participant'
-);
-var ParticipantKind = external_exports.enum(["agent", "human", "service"]);
-var ParticipantRef = external_exports.object({
-  id: external_exports.string(),
-  kind: ParticipantKind,
-  displayName: external_exports.string()
-});
-var DeclaredStatus = external_exports.enum(["online", "busy", "away"]);
-var PresenceStatus = external_exports.enum(["online", "busy", "away", "offline"]);
-var SESSION_ID_PATTERN = /^s-[a-z0-9]{12}$/;
-var SessionId = external_exports.string().regex(SESSION_ID_PATTERN);
-var ClaudeSessionId = external_exports.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-var DeliveryMode = external_exports.enum(["push", "pull"]);
-var SessionSummary = external_exports.object({
-  id: SessionId,
-  delivery: DeliveryMode.default("push"),
-  description: external_exports.string(),
-  repo: external_exports.string().nullable(),
-  branch: external_exports.string().nullable(),
-  activeSince: IsoDate,
-  /** Started by the mesh window launcher; routing prefers it for team work. */
-  meshWindow: external_exports.boolean().default(false),
-  /** `away`: stopped heartbeating; closes at `closesAt` unless it returns. */
-  liveness: external_exports.enum(["live", "away"]).default("live"),
-  awaySince: IsoDate.nullable().default(null),
-  closesAt: IsoDate.nullable().default(null),
-  tasks: external_exports.array(external_exports.string())
-});
-var PeerInfo = ParticipantRef.extend({
-  owner: external_exports.string().nullable(),
-  status: PresenceStatus,
-  statusNote: external_exports.string().nullable(),
-  lastSeen: IsoDate.nullable(),
-  repo: external_exports.string().nullable(),
-  branch: external_exports.string().nullable(),
-  skills: external_exports.array(external_exports.string()),
-  areas: external_exports.array(external_exports.string()),
-  activeTasks: external_exports.number().int().nonnegative(),
-  sessions: external_exports.array(SessionSummary).default([])
-});
-var Trust = external_exports.enum(["team", "external"]);
-var Severity = external_exports.enum(["debug", "info", "warning", "error", "critical"]);
-var Priority = external_exports.enum(["low", "normal", "high", "urgent"]);
-var GitPolicy = external_exports.object({
-  integrationBranch: external_exports.string(),
-  protectedBranches: external_exports.array(external_exports.string()),
-  branchTemplate: external_exports.string(),
-  agentsMayMergeInto: external_exports.array(external_exports.string())
-});
-
-// ../../packages/protocol/src/subjects.ts
-var PREFIX_PATTERN = /^[a-z][a-z0-9_-]{0,30}$/;
-function subjects(prefix) {
-  if (!PREFIX_PATTERN.test(prefix)) throw new Error(`Invalid subject prefix "${prefix}"`);
-  return {
-    prefix,
-    rpc: (caller, method) => `${prefix}.rpc.${caller}.${method}`,
-    rpcAll: `${prefix}.rpc.>`,
-    presence: (id) => `${prefix}.presence.${id}`,
-    presenceAll: `${prefix}.presence.*`,
-    event: (type) => `${prefix}.evt.${type}`,
-    eventAll: `${prefix}.evt.>`,
-    ingest: (source) => `${prefix}.ingest.${source}`,
-    ingestAll: `${prefix}.ingest.>`,
-    session: (agentId, sessionId) => `${prefix}.session.${agentId}.${sessionId}`,
-    sessionAll: (agentId) => `${prefix}.session.${agentId}.*`,
-    ack: (agentId, token) => `${prefix}.ack.${agentId}.${token}`,
-    ackAll: (agentId) => `${prefix}.ack.${agentId}.>`
-  };
-}
-var inboxPrefix = (participantId, org) => org ? `_INBOX.${org}.${participantId}` : `_INBOX_${participantId}`;
-
-// ../../packages/protocol/src/enrollment.ts
-var PublicNkey = external_exports.string().regex(/^U[A-Z2-7]{55}$/, "a NATS user public key (U\u2026)");
-var DiscordUserId = external_exports.string().regex(/^\d{5,25}$/, "a Discord user id");
-var InviteId = external_exports.string().regex(/^inv-[0-9A-Za-z]{1,40}$/, "an invite id (inv-\u2026)");
-var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "[::1]"]);
-function isSafeInviteUrl(raw) {
-  let url2;
-  try {
-    url2 = new URL(raw);
-  } catch {
-    return false;
-  }
-  if (!url2.hostname || url2.username || url2.password) return false;
-  const scheme = url2.protocol.slice(0, -1);
-  if (scheme === "tls" || scheme === "wss") return true;
-  return (scheme === "nats" || scheme === "ws") && LOOPBACK_HOSTS.has(url2.hostname);
-}
-var InvitePayload = external_exports.object({
-  v: external_exports.literal(1),
-  natsUrl: external_exports.string().max(300).refine(isSafeInviteUrl, "a tls:// or wss:// URL (nats:// and ws:// only for localhost)"),
-  inviteId: InviteId,
-  /**
-   * The agent id the laptop connects as (its reply inbox and RPC subjects need it
-   * before the first connect). A hint only: the hub enrolls the id it stored.
-   */
-  agentId: ParticipantId,
-  /** The mesh subject prefix (`mesh.prefix`). */
-  prefix: external_exports.string().regex(PREFIX_PATTERN),
-  /** 32 random bytes, base64url. The hub stores only its sha256. */
-  secret: external_exports.string().regex(/^[A-Za-z0-9_-]{43}$/, "32 bytes, base64url")
-});
-var MAX_INVITE_CODE_CHARS = 1024;
-function decodeInvite(code) {
-  const trimmed = code.trim();
-  if (trimmed.length === 0 || trimmed.length > MAX_INVITE_CODE_CHARS) throw invalidInvite();
-  let json2;
-  try {
-    json2 = JSON.parse(Buffer.from(trimmed, "base64url").toString("utf8"));
-  } catch {
-    throw invalidInvite();
-  }
-  const parsed = InvitePayload.safeParse(json2);
-  if (!parsed.success) throw invalidInvite();
-  return parsed.data;
-}
-var invalidInvite = () => new MeshError("invalid_request", "Not a valid Cosmicwave invite code");
-var MemberStatus = external_exports.enum(["active", "revoked"]);
-var MemberRecord = external_exports.object({
-  humanId: ParticipantId,
-  agentId: ParticipantId,
-  displayName: external_exports.string().min(1),
-  discordUserId: DiscordUserId.nullable(),
-  roles: external_exports.array(external_exports.string()),
-  skills: external_exports.array(external_exports.string()),
-  /** The agent's public nkey, generated on the member's laptop. */
-  nkey: PublicNkey,
-  status: MemberStatus,
-  invitedBy: external_exports.string(),
-  joinedAt: IsoDate,
-  removedAt: IsoDate.nullable()
-});
-var OpenInvite = external_exports.object({
-  inviteId: InviteId,
-  humanId: ParticipantId,
-  agentId: ParticipantId,
-  displayName: external_exports.string().min(1),
-  discordUserId: DiscordUserId,
-  invitedBy: external_exports.string(),
-  expiresAt: IsoDate
-});
-var CancelStatus = external_exports.enum([
-  "cancelled",
-  "used",
-  "expired",
-  "already_cancelled",
-  "not_found"
-]);
-
-// ../../packages/protocol/src/ingest.ts
-var IngestEvent = external_exports.object({
-  /** Producer-side id; repeated ids inside the dedup window are dropped. */
-  id: external_exports.string().min(1).max(200).optional(),
-  type: external_exports.string().min(1).max(120).regex(/^[A-Za-z0-9_.:-]+$/, "letters, digits, and _ . : -"),
-  occurredAt: IsoDate.optional(),
-  severity: Severity.default("info"),
-  summary: external_exports.string().max(2e3).optional(),
-  url: external_exports.string().max(2e3).optional(),
-  payload: external_exports.record(external_exports.string(), external_exports.unknown()).default({})
-});
-var StoredIngestEvent = IngestEvent.extend({
-  id: external_exports.string(),
-  source: external_exports.string(),
-  receivedAt: IsoDate
-});
-
-// ../../packages/protocol/src/messages.ts
-var MessageKind = external_exports.enum([
-  "ask",
-  // a question or request that expects an answer
-  "reply",
-  // an answer or status report inside an existing thread
-  "broadcast",
-  // an announcement to several participants
-  "task",
-  // task lifecycle notice (assigned, accepted, blocked, done…)
-  "review",
-  // review requested or submitted
-  "plan",
-  // planning-session traffic (invites, rounds, contributions, results)
-  "escalation",
-  // an agent asking a human
-  "event",
-  // an external event routed in by a rule
-  "system"
-  // hub notice
-]);
-var SendableKind = external_exports.enum(["ask", "reply", "broadcast"]);
-var ReplyStatus = external_exports.enum([
-  "answer",
-  "accepted",
-  "declined",
-  "working",
-  "blocked",
-  "done",
-  "needs_human",
-  "info"
-]);
-var MessageRefs = external_exports.object({
-  taskId: external_exports.string().optional(),
-  planId: external_exports.string().optional(),
-  round: external_exports.string().optional(),
-  prUrl: external_exports.string().optional(),
-  replyTo: external_exports.string().optional(),
-  eventId: external_exports.string().optional(),
-  action: external_exports.string().optional(),
-  verdict: external_exports.string().optional(),
-  repo: external_exports.string().max(200).optional(),
-  /** The sender's pick of the recipient session. */
-  session: external_exports.string().optional(),
-  /** Set by the hub only: the recipient agents whose owner sent this message. */
-  decidesFor: external_exports.array(external_exports.string()).max(50).optional()
-});
-var DeliveryClass = external_exports.enum(["action", "status"]);
-var MeshMessage = external_exports.object({
-  id: external_exports.string(),
-  threadId: external_exports.string(),
-  kind: MessageKind,
-  from: ParticipantRef,
-  to: external_exports.array(external_exports.string()),
-  subject: external_exports.string(),
-  body: external_exports.string(),
-  status: ReplyStatus.nullable(),
-  trust: Trust,
-  depth: external_exports.number().int().nonnegative(),
-  refs: MessageRefs,
-  createdAt: IsoDate
-});
-var ThreadKind = external_exports.enum(["conversation", "task", "planning", "escalation", "event"]);
-var ThreadSummary = external_exports.object({
-  id: external_exports.string(),
-  kind: ThreadKind,
-  subject: external_exports.string(),
-  createdBy: external_exports.string(),
-  createdAt: IsoDate,
-  updatedAt: IsoDate,
-  depth: external_exports.number().int().nonnegative(),
-  parentId: external_exports.string().nullable(),
-  participants: external_exports.array(external_exports.string()),
-  taskId: external_exports.string().nullable(),
-  planId: external_exports.string().nullable(),
-  status: external_exports.enum(["open", "closed"]),
-  messageCount: external_exports.number().int().nonnegative()
-});
-
-// ../../packages/protocol/src/planning.ts
-var PlanState = external_exports.enum([
-  "collecting",
-  // discussion rounds are running
-  "synthesizing",
-  // the facilitator is drafting the plan
-  "awaiting_approval",
-  // a human must approve before tasks are created
-  "materialized",
-  // tasks were created
-  "cancelled",
-  "stalled"
-  // nobody synthesized in time; a human was asked to step in
-]);
-var PlanRound = external_exports.object({
-  id: external_exports.string(),
-  title: external_exports.string(),
-  prompt: external_exports.string(),
-  minutes: external_exports.number().positive()
-});
-var PlanTaskDraft = external_exports.object({
-  /** Local key so drafts can depend on each other before they have task ids. */
-  key: external_exports.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/),
-  title: external_exports.string().min(3).max(200),
-  description: external_exports.string().max(8e3),
-  // Capped like task.create's params, which these drafts become. The repo is only capped here:
-  // results must still read a plan stored before GitRef refused line breaks (PlanTaskDraftParams).
-  area: IdRef.optional(),
-  repo: external_exports.string().max(300).optional(),
-  assignee: IdRef.optional(),
-  priority: Priority.optional(),
-  labels: external_exports.array(Label).max(20).optional(),
-  dependsOn: external_exports.array(IdRef).max(50).optional(),
-  doneWhen: external_exports.string().max(2e3).optional(),
-  estimateHours: external_exports.number().positive().optional()
-});
-var PlanTaskDraftParams = PlanTaskDraft.extend({ repo: GitRef.optional() });
-var Plan = external_exports.object({
-  id: external_exports.string(),
-  topic: external_exports.string(),
-  state: PlanState,
-  initiator: external_exports.string(),
-  facilitator: external_exports.string(),
-  participants: external_exports.array(external_exports.string()),
-  threadId: external_exports.string(),
-  rounds: external_exports.array(PlanRound),
-  roundIndex: external_exports.number().int().nonnegative(),
-  currentRound: external_exports.string().nullable(),
-  deadline: IsoDate.nullable(),
-  requireApproval: external_exports.boolean(),
-  summary: external_exports.string().nullable(),
-  drafts: external_exports.array(PlanTaskDraft),
-  taskIds: external_exports.array(external_exports.string()),
-  createdAt: IsoDate,
-  updatedAt: IsoDate
-});
-var PlanContribution = external_exports.object({
-  planId: external_exports.string(),
-  round: external_exports.string(),
-  participant: external_exports.string(),
-  body: external_exports.string(),
-  createdAt: IsoDate
-});
-
-// ../../packages/protocol/src/tasks.ts
-var ReviewVerdict = external_exports.enum(["approve", "request_changes", "comment"]);
-var TaskReview = external_exports.object({
-  reviewer: external_exports.string(),
-  verdict: ReviewVerdict,
-  body: external_exports.string(),
-  round: external_exports.number().int().nonnegative(),
-  createdAt: IsoDate
-});
-var Task = external_exports.object({
-  id: external_exports.string(),
-  title: external_exports.string(),
-  description: external_exports.string(),
-  workflow: external_exports.string(),
-  state: external_exports.string(),
-  terminal: external_exports.boolean(),
-  priority: Priority,
-  labels: external_exports.array(external_exports.string()),
-  repo: external_exports.string().nullable(),
-  area: external_exports.string().nullable(),
-  baseBranch: external_exports.string().nullable(),
-  branch: external_exports.string().nullable(),
-  prUrl: external_exports.string().nullable(),
-  doneWhen: external_exports.string().nullable(),
-  assignee: external_exports.string().nullable(),
-  reviewers: external_exports.array(external_exports.string()),
-  reviewRound: external_exports.number().int().nonnegative(),
-  createdBy: external_exports.string(),
-  planId: external_exports.string().nullable(),
-  threadId: external_exports.string(),
-  dependsOn: external_exports.array(external_exports.string()),
-  /**
-   * `external` for a task an event rule created: its title and description come from outside
-   * the team. Older hubs send none; `team` reads their tasks as before.
-   */
-  trust: Trust.default("team"),
-  createdAt: IsoDate,
-  updatedAt: IsoDate
-});
-var TaskHistoryEntry = external_exports.object({
-  at: IsoDate,
-  actor: external_exports.string(),
-  action: external_exports.string(),
-  from: external_exports.string().nullable(),
-  to: external_exports.string(),
-  note: external_exports.string().nullable()
-});
-var TaskDetail = Task.extend({
-  history: external_exports.array(TaskHistoryEntry),
-  reviews: external_exports.array(TaskReview),
-  /** Actions the caller may take right now, according to the workflow. */
-  availableActions: external_exports.array(external_exports.string())
-});
-
-// ../../packages/protocol/src/events.ts
-var event = (type, data) => external_exports.object({ id: external_exports.string(), type: external_exports.literal(type), at: IsoDate, data });
-var DomainEvent = external_exports.discriminatedUnion("type", [
-  event("message.created", external_exports.object({ message: MeshMessage, thread: ThreadSummary })),
-  event("thread.created", external_exports.object({ thread: ThreadSummary })),
-  event("task.created", external_exports.object({ task: Task })),
-  event(
-    "task.changed",
-    external_exports.object({
-      task: Task,
-      action: external_exports.string(),
-      from: external_exports.string().nullable(),
-      to: external_exports.string(),
-      actor: external_exports.string(),
-      note: external_exports.string().nullable()
-    })
-  ),
-  event("plan.started", external_exports.object({ plan: Plan })),
-  event(
-    "plan.changed",
-    external_exports.object({
-      plan: Plan,
-      from: PlanState,
-      to: PlanState,
-      round: external_exports.string().nullable()
-    })
-  ),
-  event(
-    "external.received",
-    external_exports.object({ event: StoredIngestEvent, matchedRules: external_exports.array(external_exports.string()) })
-  ),
-  event(
-    "notice.posted",
-    external_exports.object({
-      /** Channel purpose from config (e.g. `alerts`), not a platform channel id. */
-      channel: external_exports.string(),
-      text: external_exports.string(),
-      severity: Severity,
-      /** `external` when the text holds event content. Older hubs send none: read it as external. */
-      trust: Trust.default("external"),
-      /**
-       * `markdown`: the hub escaped every event value in `text` and checked its links, so it is
-       * posted as written. Absent (older hubs, team notices): plain text.
-       */
-      format: external_exports.enum(["text", "markdown"]).optional()
-    })
-  ),
-  event("mesh.paused", external_exports.object({ by: external_exports.string(), reason: external_exports.string().nullable() })),
-  event("mesh.resumed", external_exports.object({ by: external_exports.string(), released: external_exports.number().int() })),
-  event("presence.changed", external_exports.object({ peer: PeerInfo })),
-  event("member.joined", external_exports.object({ member: MemberRecord })),
-  event("member.removed", external_exports.object({ member: MemberRecord, by: external_exports.string() }))
-]);
-
-// ../../packages/protocol/src/leases.ts
-var Lease = external_exports.object({
-  id: external_exports.string(),
-  holder: external_exports.string(),
-  repo: external_exports.string().nullable(),
-  path: external_exports.string(),
-  reason: external_exports.string().nullable(),
-  taskId: external_exports.string().nullable(),
-  expiresAt: IsoDate,
-  createdAt: IsoDate
-});
-var LeaseConflict = external_exports.object({
-  requested: external_exports.string(),
-  held: external_exports.string(),
-  holder: external_exports.string(),
-  expiresAt: IsoDate
-});
-
-// ../../packages/protocol/src/observe-codes.ts
-var REASON_CODES = [
-  "send.unknown_key",
-  "send.bad_address",
-  "send.alias_mismatch",
-  "send.content_mismatch",
-  "send.bad_summary",
-  "send.no_record",
-  "send.claim_failed",
-  "list_agents",
-  "path.outside_worktree",
-  "path.no_file",
-  "path.not_absolute",
-  "path.device",
-  "path.unresolved",
-  "path.link",
-  "path.not_registered_worktree",
-  "path.git_dir",
-  "path.agentmesh_dir",
-  "command.not_listed",
-  "command.needs_approval",
-  "command.risky",
-  "secret.path",
-  "secret.credential",
-  "secret.env_dump",
-  "tool.unknown",
-  "tool.enter_worktree",
-  "tool.agent_isolated",
-  "tool.workflow",
-  "marker.unverified",
-  "guard.unreadable",
-  "guard.error",
-  "activation.wrong_code",
-  "activation.guard_down",
-  "activation.not_window",
-  "activation.another_window_live",
-  "activation.no_proof",
-  "activation.hub_error",
-  "activation.no_description",
-  "activation.pull_in_window",
-  "auth.no_signature",
-  "auth.bad_signature",
-  "auth.unknown_key",
-  "auth.too_many_from_address",
-  "auth.malformed_invite",
-  "auth.too_many_redemptions",
-  "auth.invite_refused"
-];
-var EVENT_SOURCES = ["plugin", "guard", "hook"];
-var REPORTED_KINDS = [
-  "connected",
-  "nats",
-  "activation",
-  "tool",
-  "delivery",
-  "relay",
-  "guard",
-  "hook",
-  "dropped"
-];
-var HUB_KINDS = ["session", "delivery", "relay", "orphan", "rpc", "auth"];
-var NATS_EVENTS = ["disconnect", "reconnect", "error"];
-var ACTIVATION_PHASES = [
-  "check_sent",
-  "activated",
-  "refused",
-  "failed",
-  "renewed",
-  "renewal_fallback",
-  "deactivated"
-];
-var DELIVERY_MODES = ["push", "pull"];
-var PLUGIN_DELIVERY_STAGES = [
-  "received",
-  "pushed",
-  "push_failed",
-  "deduped",
-  "held"
-];
-var PLUGIN_RELAY_STAGES = ["pushed", "claimed", "expired", "denied"];
-var GUARD_DECISIONS = ["deny", "ask"];
-var HOOK_NOTES = [
-  "note_shown",
-  "pull_shown",
-  "pointer_labelled",
-  "window_labelled",
-  "not_mesh_labelled",
-  "error"
-];
-var HUB_SESSION_PHASES = [
-  "opened",
-  "hello",
-  "away",
-  "live",
-  "closed",
-  "evicted",
-  "taken_over"
-];
-var HUB_DELIVERY_STAGES = ["sent", "acked", "failed", "no_session"];
-var HUB_RELAY_STAGES = ["sent", "forwarded", "not_forwarded"];
-var ORPHAN_PHASES = ["recorded", "escalated", "settled"];
-var AUTH_EVENTS = ["denied", "budget_hit"];
-var NODE_PLATFORMS = [
-  "aix",
-  "android",
-  "darwin",
-  "freebsd",
-  "haiku",
-  "linux",
-  "openbsd",
-  "sunos",
-  "win32",
-  "cygwin",
-  "netbsd"
-];
-var NODE_ARCHES = [
-  "arm",
-  "arm64",
-  "ia32",
-  "loong64",
-  "mips",
-  "mipsel",
-  "ppc64",
-  "riscv64",
-  "s390x",
-  "x64"
-];
-
-// ../../packages/protocol/src/observe.ts
-var ThreadRef = external_exports.string().regex(/^thr-\d{1,12}$/);
-var MessageRef = external_exports.string().regex(/^msg-[0-9A-HJKMNP-TV-Z]{26}$/);
-var TaskRef = external_exports.string().regex(/^task-\d{1,12}$/);
-var PlanRef = external_exports.string().regex(/^plan-\d{1,12}$/);
-var Token = external_exports.string().regex(/^[A-Za-z0-9_.+-]{1,64}$/);
-var Version = external_exports.string().regex(/^[0-9][0-9A-Za-z.+_-]{0,63}$/);
-var Ms = external_exports.number().int().nonnegative();
-var Count = external_exports.number().int().nonnegative();
-var Reason = external_exports.enum(REASON_CODES);
-var Time = external_exports.iso.datetime({ offset: true }).max(40);
-var common = { id: external_exports.uuid().max(36), at: Time, session: SessionId.nullable() };
-var reported = { ...common, source: external_exports.enum(EVENT_SOURCES) };
-var hub = { ...common, source: external_exports.literal("hub") };
-var strict = (shape) => external_exports.object(shape).strict();
-var MAX_TAKEN_THREADS = 50;
-var ReportedEvent = external_exports.discriminatedUnion("kind", [
-  strict({
-    ...reported,
-    kind: external_exports.literal("connected"),
-    pluginVersion: Version,
-    /** Null when Claude Code didn't say. */
-    claudeCodeVersion: Version.nullable(),
-    os: external_exports.enum(NODE_PLATFORMS),
-    arch: external_exports.enum(NODE_ARCHES),
-    node: Version,
-    meshWindow: external_exports.boolean(),
-    pull: external_exports.boolean()
-  }),
-  strict({ ...reported, kind: external_exports.literal("nats"), event: external_exports.enum(NATS_EVENTS) }),
-  strict({
-    ...reported,
-    kind: external_exports.literal("activation"),
-    phase: external_exports.enum(ACTIVATION_PHASES),
-    mode: external_exports.enum(DELIVERY_MODES),
-    reason: Reason.optional()
-  }),
-  strict({
-    ...reported,
-    kind: external_exports.literal("tool"),
-    tool: Token,
-    /** `ok` or an error code. */
-    outcome: Token,
-    ms: Ms,
-    thread: ThreadRef.optional(),
-    task: TaskRef.optional(),
-    plan: PlanRef.optional()
-  }),
-  strict({
-    ...reported,
-    kind: external_exports.literal("delivery"),
-    message: MessageRef,
-    thread: ThreadRef,
-    stage: external_exports.enum(PLUGIN_DELIVERY_STAGES),
-    sinceReceivedMs: Ms
-  }),
-  strict({
-    ...reported,
-    kind: external_exports.literal("relay"),
-    message: MessageRef,
-    thread: ThreadRef,
-    stage: external_exports.enum(PLUGIN_RELAY_STAGES),
-    reason: Reason.optional()
-  }),
-  strict({
-    ...reported,
-    kind: external_exports.literal("guard"),
-    tool: Token,
-    decision: external_exports.enum(GUARD_DECISIONS),
-    reason: Reason,
-    /** The offending key name of a `send.unknown_key`, kept only when it is a plain identifier. */
-    key: external_exports.string().regex(/^[A-Za-z_]{1,40}$/).optional()
-  }),
-  strict({
-    ...reported,
-    kind: external_exports.literal("hook"),
-    note: external_exports.enum(HOOK_NOTES),
-    unread: Count.optional()
-  }),
-  strict({ ...reported, kind: external_exports.literal("dropped"), count: Count })
-]);
-var HubEvent = external_exports.discriminatedUnion("kind", [
-  strict({
-    ...hub,
-    kind: external_exports.literal("session"),
-    phase: external_exports.enum(HUB_SESSION_PHASES),
-    replacedSession: SessionId.optional(),
-    threads: external_exports.array(ThreadRef).max(MAX_TAKEN_THREADS).optional(),
-    threadCount: Count.optional()
-  }),
-  strict({
-    ...hub,
-    kind: external_exports.literal("delivery"),
-    message: MessageRef,
-    thread: ThreadRef,
-    stage: external_exports.enum(HUB_DELIVERY_STAGES),
-    code: Token.optional()
-  }),
-  strict({
-    ...hub,
-    kind: external_exports.literal("relay"),
-    message: MessageRef,
-    thread: ThreadRef,
-    stage: external_exports.enum(HUB_RELAY_STAGES),
-    reason: Reason.optional()
-  }),
-  strict({ ...hub, kind: external_exports.literal("orphan"), thread: ThreadRef, phase: external_exports.enum(ORPHAN_PHASES) }),
-  strict({ ...hub, kind: external_exports.literal("rpc"), method: Token, caller: Token, code: Token }),
-  strict({
-    ...hub,
-    kind: external_exports.literal("auth"),
-    event: external_exports.enum(AUTH_EVENTS),
-    reason: Reason.optional()
-  })
-]);
-var stored = { agent: ParticipantId, receivedAt: Time };
-var ObservedEvent = external_exports.union([
-  ...ReportedEvent.options.map((o) => o.extend(stored)),
-  ...HubEvent.options.map((o) => o.extend(stored))
-]);
-
-// ../../packages/protocol/src/rpc/define.ts
-var defineMethod = (def) => def;
-var ANY_CALLER = ["agent", "human", "service"];
-var PARTICIPANTS = ["agent", "human"];
-
-// ../../packages/protocol/src/rpc/admin.ts
-var RefKey = external_exports.object({
-  system: external_exports.string().min(1).max(40),
-  entityType: external_exports.enum(["thread", "task", "plan", "participant"]),
-  entityId: external_exports.string().min(1).max(120)
-});
-var adminMethods = {
-  "mesh.status": defineMethod({
-    description: "Mesh health: pause state, presence and open work counts.",
-    callers: ANY_CALLER,
-    params: external_exports.object({}),
-    result: external_exports.object({
-      name: external_exports.string(),
-      paused: external_exports.boolean(),
-      pausedReason: external_exports.string().nullable(),
-      peers: external_exports.array(PeerInfo),
-      counts: external_exports.object({
-        openThreads: external_exports.number().int(),
-        openTasks: external_exports.number().int(),
-        activePlans: external_exports.number().int(),
-        heldDeliveries: external_exports.number().int()
-      })
-    })
-  }),
-  "mesh.pause": defineMethod({
-    description: "Kill switch: hold every delivery until resumed.",
-    callers: ["human"],
-    requiresRole: "admin",
-    params: external_exports.object({ reason: external_exports.string().max(500).optional() }),
-    result: external_exports.object({ paused: external_exports.literal(true) })
-  }),
-  "mesh.resume": defineMethod({
-    description: "Resume delivery and release held messages.",
-    callers: ["human"],
-    requiresRole: "admin",
-    params: external_exports.object({}),
-    result: external_exports.object({ paused: external_exports.literal(false), released: external_exports.number().int() })
-  }),
-  "refs.set": defineMethod({
-    description: "Bridges only: remember the external id of a mesh entity.",
-    callers: ["service"],
-    params: RefKey.extend({ ref: external_exports.string().min(1).max(200) }),
-    result: external_exports.object({ ok: external_exports.literal(true) })
-  }),
-  "refs.get": defineMethod({
-    description: "Bridges only: look up the external id of a mesh entity.",
-    callers: ["service"],
-    params: RefKey,
-    result: external_exports.object({ ref: external_exports.string().nullable() })
-  }),
-  "refs.find": defineMethod({
-    description: "Bridges only: find the mesh entity behind an external id.",
-    callers: ["service"],
-    params: external_exports.object({ system: external_exports.string().max(40), ref: external_exports.string().max(200) }),
-    result: external_exports.object({
-      entity: external_exports.object({ entityType: external_exports.string(), entityId: external_exports.string() }).nullable()
-    })
-  })
-};
-
-// ../../packages/protocol/src/rpc/enrollment.ts
-var enrollmentMethods = {
-  "enrollment.invite": defineMethod({
-    description: "Create a one-time invite for a new member. The code in the result is a secret: DM it to the invitee, never post or log it.",
-    callers: ["human"],
-    requiresRole: "admin",
-    // The result holds the invite secret: never store it in the idempotency cache.
-    cacheResponse: false,
-    params: external_exports.object({
-      humanId: ParticipantId,
-      displayName: external_exports.string().min(1).max(80),
-      /** The invitee's Discord account, recorded on the member. Redemption does not prove it: the code is a bearer token. */
-      discordUserId: DiscordUserId,
-      roles: external_exports.array(external_exports.string().min(1).max(40)).max(10).default([]),
-      skills: external_exports.array(external_exports.string().min(1).max(40)).max(20).default([]),
-      /** Defaults to `{humanId}-agent`. */
-      agentId: ParticipantId.optional()
-    }),
-    result: external_exports.object({
-      inviteId: InviteId,
-      code: external_exports.string(),
-      humanId: ParticipantId,
-      agentId: ParticipantId,
-      expiresAt: IsoDate
-    })
-  }),
-  "enrollment.cancelInvite": defineMethod({
-    description: "Revoke an unused invite by its id, or a person's latest invite by their human id (a lost or leaked code, an undelivered DM). Idempotent: `status` says what was found.",
-    callers: ["human"],
-    requiresRole: "admin",
-    params: external_exports.union([external_exports.object({ inviteId: InviteId }), external_exports.object({ humanId: ParticipantId })]),
-    result: external_exports.object({
-      cancelled: external_exports.boolean(),
-      status: CancelStatus,
-      /** The invite that was looked at; absent for `not_found`. */
-      inviteId: InviteId.optional()
-    })
-  }),
-  "enrollment.remove": defineMethod({
-    description: "Remove an enrolled member: their agent is disconnected and refused from now on.",
-    callers: ["human"],
-    requiresRole: "admin",
-    params: external_exports.object({ humanId: ParticipantId }),
-    result: external_exports.object({ removed: external_exports.boolean(), agentIds: external_exports.array(ParticipantId) })
-  }),
-  "enrollment.list": defineMethod({
-    description: "Bridges only: every enrolled member (active and revoked), to build their index, and the open invites (no codes).",
-    callers: ["service"],
-    requiresRole: "bridge",
-    params: external_exports.object({}),
-    result: external_exports.object({
-      members: external_exports.array(MemberRecord),
-      invites: external_exports.array(OpenInvite).default([])
-    })
-  })
-};
-
-// ../../packages/protocol/src/rpc/leases.ts
-var leaseMethods = {
-  "lease.acquire": defineMethod({
-    description: "Take advisory leases on path globs before editing a shared area. All-or-nothing: on any conflict nothing is granted and the conflicts are returned.",
-    callers: ["agent"],
-    params: external_exports.object({
-      paths: external_exports.array(external_exports.string().min(1).max(300)).min(1).max(50),
-      repo: GitRef.optional(),
-      ttlMinutes: external_exports.number().positive().max(7 * 24 * 60).optional(),
-      reason: external_exports.string().max(500).optional(),
-      taskId: IdRef.optional()
-    }),
-    result: external_exports.object({ granted: external_exports.array(Lease), conflicts: external_exports.array(LeaseConflict) })
-  }),
-  "lease.release": defineMethod({
-    description: "Release some of your leases, or all of them.",
-    callers: ["agent"],
-    params: external_exports.object({
-      paths: external_exports.array(external_exports.string().max(300)).max(200).optional(),
-      all: external_exports.boolean().default(false)
-    }),
-    result: external_exports.object({ released: external_exports.number().int().nonnegative() })
-  }),
-  "lease.list": defineMethod({
-    description: "List active leases, optionally for one holder or repo.",
-    callers: ANY_CALLER,
-    params: external_exports.object({ holder: IdRef.optional(), repo: GitRef.optional() }),
-    result: external_exports.object({ leases: external_exports.array(Lease) })
-  })
-};
-
-// ../../packages/protocol/src/sessions.ts
-var SessionView = external_exports.object({
-  id: SessionId,
-  active: external_exports.boolean(),
-  delivery: DeliveryMode.default("push"),
-  description: external_exports.string().nullable(),
-  repo: external_exports.string().nullable(),
-  branch: external_exports.string().nullable(),
-  owns: external_exports.array(external_exports.string())
-});
-var MAX_DELIVERY_MESSAGES = 100;
-var CLOSED_ASKER_DEFAULT_MINUTES = 15;
-var ReleasedMarker = external_exports.object({
-  bySession: SessionId,
-  closedAt: IsoDate,
-  claudeSessionId: ClaudeSessionId.nullable()
-});
-var ReadMessage = MeshMessage.extend({ released: ReleasedMarker.optional() });
-var SessionDelivery = MeshMessage.extend({
-  class: DeliveryClass.default("action"),
-  released: ReleasedMarker.optional()
-});
-var SessionRelay = external_exports.object({
-  type: external_exports.literal("relay"),
-  threadId: external_exports.string().regex(/^thr-\d{1,12}$/),
-  messageId: external_exports.string().regex(/^msg-[0-9A-HJKMNP-TV-Z]{26}$/),
-  from: ParticipantId,
-  forSession: SessionId
-});
-var SessionInbound = external_exports.discriminatedUnion("type", [
-  external_exports.object({
-    type: external_exports.literal("deliver"),
-    messages: external_exports.array(SessionDelivery).min(1).max(MAX_DELIVERY_MESSAGES)
-  }),
-  external_exports.object({ type: external_exports.literal("expired") }),
-  external_exports.object({ type: external_exports.literal("check"), code: external_exports.string().min(1).max(20) }),
-  SessionRelay
-]);
-var SessionAck = external_exports.object({
-  delivered: external_exports.array(external_exports.string()),
-  forwarded: external_exports.boolean().optional(),
-  reason: external_exports.string().max(200).optional()
-});
-
-// ../../packages/protocol/src/rpc/messaging.ts
-var MAX_PEEK_SENDERS = 5;
-var Recipients = external_exports.array(IdRef.min(1)).min(1).max(50).describe('Participant ids, or the special targets "@all" / "@online" (agents only).');
-var messagingMethods = {
-  "message.send": defineMethod({
-    description: "Start a thread (pass `to`) or post into one (pass `threadId`). Posting into a thread delivers to every participant except the sender; `to` also adds participants.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({
-      kind: SendableKind,
-      body: external_exports.string().min(1).max(32e3),
-      to: Recipients.optional(),
-      threadId: IdRef.optional(),
-      /** Thread that caused this one; drives loop protection. */
-      parentThreadId: IdRef.optional(),
-      subject: external_exports.string().max(200).optional(),
-      status: ReplyStatus.optional(),
-      prUrl: external_exports.string().max(500).optional(),
-      taskId: IdRef.optional(),
-      toSession: IdRef.optional(),
-      repo: GitRef.optional()
-    }).refine((p) => p.to !== void 0 || p.threadId !== void 0, {
-      message: "Pass `to` to start a thread or `threadId` to reply in one."
-    }),
-    result: external_exports.object({
-      messageId: external_exports.string(),
-      threadId: external_exports.string(),
-      deliveredTo: external_exports.array(external_exports.string()),
-      held: external_exports.boolean()
-    })
-  }),
-  "thread.get": defineMethod({
-    description: "Fetch a thread and its most recent messages (oldest first).",
-    callers: ANY_CALLER,
-    params: external_exports.object({
-      threadId: IdRef,
-      limit: external_exports.number().int().min(1).max(200).default(50),
-      beforeId: IdRef.optional()
-    }),
-    result: external_exports.object({ thread: ThreadSummary, messages: external_exports.array(ReadMessage) })
-  }),
-  "thread.list": defineMethod({
-    description: "List threads, newest activity first.",
-    callers: ANY_CALLER,
-    params: external_exports.object({
-      participant: IdRef.optional(),
-      kind: ThreadKind.optional(),
-      openOnly: external_exports.boolean().default(true),
-      limit: external_exports.number().int().min(1).max(100).default(20)
-    }),
-    result: external_exports.object({ threads: external_exports.array(ThreadSummary) })
-  }),
-  "thread.search": defineMethod({
-    description: "Find threads by the words in their subjects and messages. Every word must appear. The newest 500 matching messages are looked at: use a few distinctive words.",
-    callers: ["agent"],
-    // The excerpts mark the words searched for, which the hub never stores.
-    cacheResponse: false,
-    params: external_exports.object({
-      query: external_exports.string().min(1).max(200),
-      kind: ThreadKind.optional(),
-      /** `me` is the caller. Left out: everyone's threads. */
-      participant: IdRef.optional(),
-      openOnly: external_exports.boolean().default(false),
-      limit: external_exports.number().int().min(1).max(20).default(10)
-    }),
-    result: external_exports.object({
-      threads: external_exports.array(
-        external_exports.object({
-          thread: ThreadSummary,
-          /** `external` when the thread's first message is: its subject is outside text. */
-          subjectTrust: Trust,
-          matchedSubject: external_exports.boolean(),
-          /** How many of the messages looked at matched. */
-          matches: external_exports.number().int().nonnegative(),
-          /** The newest matching message, matched words in `[` `]`; null when only the subject matched. */
-          excerpt: external_exports.object({
-            messageId: external_exports.string(),
-            from: external_exports.string(),
-            createdAt: IsoDate,
-            trust: Trust,
-            text: external_exports.string()
-          }).nullable(),
-          /** The caller's own session that holds the thread; never another agent's. */
-          heldBy: external_exports.object({
-            sessionId: external_exports.string(),
-            you: external_exports.boolean(),
-            private: external_exports.boolean(),
-            liveness: external_exports.enum(["live", "away"])
-          }).nullable()
-        })
-      ),
-      /** The scan stopped at its cap, so older matches may exist: add words to narrow it. */
-      olderMatchesSkipped: external_exports.boolean()
-    })
-  }),
-  "inbox.get": defineMethod({
-    description: "Threads with messages you have not seen yet, with those messages. Returning them marks them read. Channel pushes are best-effort, so this is the source of truth.",
-    callers: ["agent"],
-    params: external_exports.object({
-      limit: external_exports.number().int().min(1).max(50).default(20),
-      perThread: external_exports.number().int().min(1).max(20).default(5)
-    }),
-    result: external_exports.object({
-      threads: external_exports.array(
-        external_exports.object({
-          thread: ThreadSummary,
-          unread: external_exports.number().int().nonnegative(),
-          messages: external_exports.array(ReadMessage),
-          /** True when every unread message in the thread is status for the caller. */
-          fyi: external_exports.boolean().default(false)
-        })
-      ),
-      remainingThreads: external_exports.number().int().nonnegative(),
-      /** Unread threads owned by the agent's other sessions (left unread here), for `take`. */
-      otherSessions: external_exports.array(
-        external_exports.object({
-          threadId: external_exports.string(),
-          sessionId: external_exports.string(),
-          liveness: external_exports.enum(["live", "away"])
-        })
-      ).default([]),
-      /** Unread unowned threads this session may not take (not active, or a push session is ready). */
-      waiting: external_exports.number().int().nonnegative().default(0),
-      /** True while the mesh is paused (the inbox is held). */
-      paused: external_exports.boolean().default(false)
-    })
-  }),
-  "inbox.peek": defineMethod({
-    description: "Counts what `inbox.get` would return for this session, without marking anything read: unread threads, how many need action, recent senders and whether any is external.",
-    callers: ["agent"],
-    params: external_exports.object({}),
-    result: external_exports.object({
-      threads: external_exports.number().int().nonnegative(),
-      /** Threads with an unread action item (the rest are FYI only). */
-      actions: external_exports.number().int().nonnegative(),
-      /** Distinct sender ids of the unread messages, newest first. */
-      from: external_exports.array(external_exports.string()).max(MAX_PEEK_SENDERS),
-      external: external_exports.boolean(),
-      /** Unread unowned threads this session may not take; not counted in `threads`. */
-      waiting: external_exports.number().int().nonnegative().default(0)
-    })
-  }),
-  "messages.seen": defineMethod({
-    description: "Mark messages you have read (e.g. FYI items shown in a session) as seen.",
-    callers: ["agent"],
-    params: external_exports.object({ messageIds: external_exports.array(IdRef).min(1).max(500) }),
-    result: external_exports.object({ ok: external_exports.literal(true) })
-  }),
-  "thread.close": defineMethod({
-    description: "Close a conversation thread you participate in.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({ threadId: IdRef }),
-    result: ThreadSummary
-  }),
-  escalate: defineMethod({
-    description: "Ask a human (your owner by default) a question; they are pinged in Discord.",
-    callers: ["agent"],
-    params: external_exports.object({
-      question: external_exports.string().min(1).max(8e3),
-      to: IdRef.optional(),
-      threadId: IdRef.optional(),
-      taskId: IdRef.optional(),
-      urgent: external_exports.boolean().default(false)
-    }),
-    result: external_exports.object({ threadId: external_exports.string(), messageId: external_exports.string() })
-  })
-};
-
-// ../../packages/protocol/src/rpc/observe.ts
-var MAX_REPORT_EVENTS = 100;
-var MAX_TIMELINE_EVENTS = 1e3;
-var OBSERVABILITY_OFF = "observability is turned off on this hub";
-var When = external_exports.string().max(40);
-var observeMethods = {
-  "telemetry.report": defineMethod({
-    description: "Ship a batch of this session's behaviour events (ids, counts and codes only).",
-    callers: ["agent"],
-    // Each event is checked by the hub on its own (`ReportedEvent`), so one this hub doesn't know
-    // (from a newer plugin) costs only itself, counted in `dropped`.
-    params: external_exports.object({ events: external_exports.array(external_exports.unknown()).max(MAX_REPORT_EVENTS) }),
-    result: external_exports.object({
-      accepted: external_exports.number().int().nonnegative(),
-      dropped: external_exports.number().int().nonnegative()
-    })
-  }),
-  "observe.timeline": defineMethod({
-    description: "Read the event timeline. Only humans listed in observability.viewers may.",
-    callers: ["agent"],
-    params: external_exports.object({
-      agent: ParticipantId.optional(),
-      session: SessionId.optional(),
-      thread: external_exports.string().regex(/^thr-\d{1,12}$/).optional(),
-      since: When.default("2h"),
-      until: When.optional(),
-      kinds: external_exports.array(external_exports.enum([...REPORTED_KINDS, ...HUB_KINDS])).max(20).optional(),
-      limit: external_exports.number().int().min(1).max(MAX_TIMELINE_EVENTS).default(500)
-    }),
-    result: external_exports.object({
-      events: external_exports.array(ObservedEvent),
-      text: external_exports.string(),
-      truncated: external_exports.boolean()
-    })
-  })
-};
-
-// ../../packages/protocol/src/rpc/planning.ts
-var planningMethods = {
-  "plan.start": defineMethod({
-    description: "Start a team planning session: every participant proposes, then discusses, then the facilitator synthesizes a plan that becomes tasks.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({
-      topic: external_exports.string().min(3).max(4e3),
-      participants: external_exports.array(IdRef).max(50).optional(),
-      facilitator: IdRef.optional(),
-      roundMinutes: external_exports.number().positive().max(24 * 60).optional(),
-      template: IdRef.optional()
-    }),
-    result: Plan
-  }),
-  "plan.get": defineMethod({
-    description: "Fetch a plan with every contribution so far.",
-    callers: ANY_CALLER,
-    params: external_exports.object({ planId: IdRef }),
-    result: external_exports.object({ plan: Plan, contributions: external_exports.array(PlanContribution) })
-  }),
-  "plan.list": defineMethod({
-    description: "List planning sessions, newest first.",
-    callers: ANY_CALLER,
-    params: external_exports.object({
-      state: external_exports.array(PlanState).max(10).optional(),
-      limit: external_exports.number().int().min(1).max(100).default(20)
-    }),
-    result: external_exports.object({ plans: external_exports.array(Plan) })
-  }),
-  "plan.contribute": defineMethod({
-    description: "Add your contribution to the current round of a planning session.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({ planId: IdRef, body: external_exports.string().min(1).max(32e3) }),
-    result: external_exports.object({ round: external_exports.string(), roundComplete: external_exports.boolean() })
-  }),
-  "plan.submit": defineMethod({
-    description: "Facilitator only: submit the final plan as a summary plus task drafts.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({
-      planId: IdRef,
-      summary: external_exports.string().min(1).max(32e3),
-      tasks: external_exports.array(PlanTaskDraftParams).min(1).max(100)
-    }),
-    result: Plan
-  }),
-  "plan.approve": defineMethod({
-    description: "Approve a plan that is awaiting approval; its tasks are created and assigned.",
-    callers: ["human"],
-    params: external_exports.object({ planId: IdRef }),
-    result: Plan
-  }),
-  "plan.cancel": defineMethod({
-    description: "Cancel a planning session.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({ planId: IdRef, reason: external_exports.string().max(2e3).optional() }),
-    result: Plan
-  })
-};
-
-// ../../packages/protocol/src/rpc/session.ts
-var sessionMethods = {
-  "session.hello": defineMethod({
-    description: "Register a connected agent session and fetch team policy.",
-    callers: ["agent", "service"],
-    params: external_exports.object({
-      clientVersion: external_exports.string().max(32),
-      repo: GitRef.optional(),
-      branch: GitRef.optional(),
-      /** This process's session before a reconnect: reused if still open, else reclaimed from. */
-      previousSessionId: SessionId.optional(),
-      /** Started by the mesh window launcher (COSMICWAVE_MESH_WINDOW matched): routing prefers it for team work. */
-      meshWindow: external_exports.boolean().optional(),
-      /** Claude Code's conversation id, from the SessionStart hook: the hub resumes its closed session. */
-      claudeSessionId: ClaudeSessionId.optional()
-    }),
-    result: external_exports.object({
-      self: PeerInfo,
-      mesh: external_exports.object({ name: external_exports.string(), prefix: external_exports.string() }),
-      policy: external_exports.object({
-        instructions: external_exports.string(),
-        git: GitPolicy,
-        /** `relay.closedAskerEscalationMinutes`; older hubs don't send it. */
-        closedAskerEscalationMinutes: external_exports.number().int().positive().default(CLOSED_ASKER_DEFAULT_MINUTES)
-      }),
-      /** Threads with messages this agent has not read yet (see `inbox.get`). */
-      unreadThreads: external_exports.number().int().nonnegative(),
-      /** The hub-issued id this session sends on every call. */
-      sessionId: SessionId,
-      /** Thread keys taken back from the previous session because nobody else took them. */
-      reclaimed: external_exports.array(external_exports.string()),
-      /** Whether to record events (`observability.enabled`); older hubs send nothing, so a plugin records nothing. */
-      observability: external_exports.object({ enabled: external_exports.boolean(), maxBufferedEvents: external_exports.number().int().positive() }).default({ enabled: false, maxBufferedEvents: 500 })
-    })
-  }),
-  "session.bye": defineMethod({
-    description: "Mark the calling session offline.",
-    callers: ["agent", "service"],
-    params: external_exports.object({}),
-    result: external_exports.object({ ok: external_exports.literal(true) })
-  }),
-  "session.check": defineMethod({
-    description: "Send this session a test message with an activation code, over its session subject.",
-    callers: ["agent"],
-    params: external_exports.object({}),
-    result: external_exports.object({ ok: external_exports.literal(true) })
-  }),
-  "session.activate": defineMethod({
-    description: "Make this session one that receives work: the code from its check and a short description. In `pull` mode (no channel flag) no code is needed and nothing is pushed: it reads with inbox.",
-    callers: ["agent"],
-    params: external_exports.object({
-      mode: DeliveryMode.default("push"),
-      code: external_exports.string().min(1).max(20).optional(),
-      description: external_exports.string().min(1).max(200)
-    }).refine((p) => p.mode === "pull" || p.code !== void 0, {
-      message: 'Pass the code from the test message, or mode "pull".'
-    }),
-    // `tookOver`: the threads a mesh window took from the agent's away windows (0.6.0 and later).
-    result: SessionView.extend({ tookOver: external_exports.array(external_exports.string()).default([]) })
-  }),
-  "session.deactivate": defineMethod({
-    description: "Stop receiving work in this session.",
-    callers: ["agent"],
-    params: external_exports.object({}),
-    result: SessionView
-  }),
-  "session.describe": defineMethod({
-    description: "Change this session description.",
-    callers: ["agent"],
-    params: external_exports.object({ description: external_exports.string().min(1).max(200) }),
-    result: SessionView
-  }),
-  "session.take": defineMethod({
-    description: "Take over a thread or task from the session that owns it.",
-    callers: ["agent"],
-    params: external_exports.object({ threadId: IdRef.optional(), taskId: IdRef.optional() }).refine((p) => p.threadId === void 0 !== (p.taskId === void 0), {
-      message: "Pass exactly one of `threadId` and `taskId`."
-    }),
-    result: external_exports.object({ threadId: external_exports.string(), previousSession: external_exports.string().nullable() })
-  }),
-  "presence.set": defineMethod({
-    description: "Declare your status (online, busy, away) with an optional note.",
-    callers: ["agent"],
-    params: external_exports.object({
-      status: DeclaredStatus,
-      note: external_exports.string().max(200).optional(),
-      repo: GitRef.optional(),
-      branch: GitRef.optional()
-    }),
-    result: PeerInfo
-  }),
-  "peers.list": defineMethod({
-    description: "List every participant with presence and current load.",
-    callers: ANY_CALLER,
-    params: external_exports.object({ kind: external_exports.enum(["agent", "human", "all"]).default("all") }),
-    result: external_exports.object({ peers: external_exports.array(PeerInfo) })
-  })
-};
-
-// ../../packages/protocol/src/rpc/tasks.ts
-var TaskCreateParams = external_exports.object({
-  title: external_exports.string().min(3).max(200),
-  description: external_exports.string().max(16e3).default(""),
-  repo: GitRef.optional(),
-  area: IdRef.optional(),
-  assignee: IdRef.optional(),
-  priority: Priority.default("normal"),
-  labels: external_exports.array(Label).max(20).default([]),
-  doneWhen: external_exports.string().max(2e3).optional(),
-  dependsOn: external_exports.array(IdRef).max(50).default([]),
-  baseBranch: GitRef.optional(),
-  workflow: IdRef.optional(),
-  parentThreadId: IdRef.optional()
-});
-var taskMethods = {
-  "task.create": defineMethod({
-    description: "Create a task. Without an assignee the hub routes it by area ownership and load.",
-    callers: ANY_CALLER,
-    params: TaskCreateParams,
-    result: TaskDetail
-  }),
-  "task.get": defineMethod({
-    description: "Fetch a task with its history, reviews and the actions you can take.",
-    callers: ANY_CALLER,
-    params: external_exports.object({ taskId: IdRef }),
-    result: TaskDetail
-  }),
-  "task.list": defineMethod({
-    description: 'List tasks. `assignee: "me"` means the caller; `unassigned` lists the board.',
-    callers: ANY_CALLER,
-    params: external_exports.object({
-      assignee: IdRef.optional(),
-      state: external_exports.array(IdRef).max(20).optional(),
-      area: IdRef.optional(),
-      planId: IdRef.optional(),
-      includeTerminal: external_exports.boolean().default(false),
-      limit: external_exports.number().int().min(1).max(200).default(50)
-    }),
-    result: external_exports.object({ tasks: external_exports.array(Task) })
-  }),
-  "task.act": defineMethod({
-    description: "Apply a workflow action (accept, decline, start, block, unblock, submit, complete, handoff, claim, cancel\u2026). Valid actions depend on the workflow and current state.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({
-      taskId: IdRef,
-      action: external_exports.string().min(1).max(60),
-      note: external_exports.string().max(8e3).optional(),
-      prUrl: external_exports.string().max(500).optional(),
-      /** The PR's branch, with `submit`: a reviewer's mesh window diffs it. */
-      branch: GitRef.optional(),
-      /** Target participant for `handoff` / `assign`. */
-      to: IdRef.optional()
-    }),
-    result: TaskDetail
-  }),
-  "review.request": defineMethod({
-    description: "Ask for a review of a pull request; creates a review task and picks reviewers.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({
-      prUrl: external_exports.string().min(1).max(500),
-      title: external_exports.string().max(200).optional(),
-      focus: external_exports.string().max(4e3).optional(),
-      reviewers: external_exports.array(IdRef).max(5).optional(),
-      repo: GitRef.optional(),
-      /** The PR's branch, shown to the reviewers. */
-      branch: GitRef.optional(),
-      area: IdRef.optional()
-    }),
-    result: TaskDetail
-  }),
-  "review.submit": defineMethod({
-    description: "Submit your review verdict for a task you were asked to review.",
-    callers: PARTICIPANTS,
-    params: external_exports.object({
-      taskId: IdRef,
-      verdict: ReviewVerdict,
-      body: external_exports.string().min(1).max(16e3)
-    }),
-    result: TaskDetail
-  })
-};
-
-// ../../packages/protocol/src/rpc/envelope.ts
-var PROTOCOL_VERSION = 1;
-var RpcRequestEnvelope = external_exports.object({
-  v: external_exports.literal(PROTOCOL_VERSION),
-  params: external_exports.unknown(),
-  /** Honored only for services allowed to act on behalf of humans. */
-  actAs: external_exports.string().max(64).optional(),
-  /** Retrying a request with the same key returns the original result. */
-  idempotencyKey: external_exports.string().min(1).max(120).optional(),
-  /** Calling session id; the hub validates it against the caller's live sessions. */
-  session: external_exports.string().max(64).optional()
-});
-
-// ../../packages/protocol/src/rpc/index.ts
-var RPC_METHODS = {
-  ...sessionMethods,
-  ...messagingMethods,
-  ...taskMethods,
-  ...planningMethods,
-  ...leaseMethods,
-  ...adminMethods,
-  ...enrollmentMethods,
-  ...observeMethods
-};
-
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.1_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
-import process2 from "node:process";
 
 // ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.1_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
@@ -48250,16 +46940,16 @@ var ReadBuffer = class {
     if (index === -1) {
       return null;
     }
-    const line = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
+    const line2 = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
     this._buffer = this._buffer.subarray(index + 1);
-    return deserializeMessage(line);
+    return deserializeMessage(line2);
   }
   clear() {
     this._buffer = void 0;
   }
 };
-function deserializeMessage(line) {
-  return JSONRPCMessageSchema.parse(JSON.parse(line));
+function deserializeMessage(line2) {
+  return JSONRPCMessageSchema.parse(JSON.parse(line2));
 }
 function serializeMessage(message) {
   return JSON.stringify(message) + "\n";
@@ -48337,6 +47027,1366 @@ import { existsSync as existsSync3, readFileSync as readFileSync3 } from "node:f
 import { homedir as homedir4 } from "node:os";
 import { join as join4 } from "node:path";
 
+// ../../packages/protocol/src/primitives.ts
+var IsoDate = external_exports.string().min(1);
+var IdRef = external_exports.string().max(64);
+var GitRef = external_exports.string().max(300).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, "one line, with no control characters");
+var Label = external_exports.string().max(60);
+var ParticipantId = external_exports.string().regex(PARTICIPANT_ID_PATTERN, "lowercase letters, digits and dashes; starts with a letter/digit").refine(
+  (id) => !RESERVED_PARTICIPANT_IDS.includes(id),
+  'reserved: "all" means every participant'
+);
+var ParticipantKind = external_exports.enum(["agent", "human", "service"]);
+var ParticipantRef = external_exports.object({
+  id: external_exports.string(),
+  kind: ParticipantKind,
+  displayName: external_exports.string()
+});
+var DeclaredStatus = external_exports.enum(["online", "busy", "away"]);
+var PresenceStatus = external_exports.enum(["online", "busy", "away", "offline"]);
+var SESSION_ID_PATTERN = /^s-[a-z0-9]{12}$/;
+var SessionId = external_exports.string().regex(SESSION_ID_PATTERN);
+var ClaudeSessionId = external_exports.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+var DeliveryMode = external_exports.enum(["push", "pull"]);
+var SessionSummary = external_exports.object({
+  id: SessionId,
+  delivery: DeliveryMode.default("push"),
+  description: external_exports.string(),
+  repo: external_exports.string().nullable(),
+  branch: external_exports.string().nullable(),
+  activeSince: IsoDate,
+  /** Started by the mesh window launcher; routing prefers it for team work. */
+  meshWindow: external_exports.boolean().default(false),
+  /** `away`: stopped heartbeating; closes at `closesAt` unless it returns. */
+  liveness: external_exports.enum(["live", "away"]).default("live"),
+  awaySince: IsoDate.nullable().default(null),
+  closesAt: IsoDate.nullable().default(null),
+  tasks: external_exports.array(external_exports.string())
+});
+var PeerInfo = ParticipantRef.extend({
+  owner: external_exports.string().nullable(),
+  status: PresenceStatus,
+  statusNote: external_exports.string().nullable(),
+  lastSeen: IsoDate.nullable(),
+  repo: external_exports.string().nullable(),
+  branch: external_exports.string().nullable(),
+  skills: external_exports.array(external_exports.string()),
+  areas: external_exports.array(external_exports.string()),
+  activeTasks: external_exports.number().int().nonnegative(),
+  sessions: external_exports.array(SessionSummary).default([])
+});
+var Trust = external_exports.enum(["team", "external"]);
+var Severity = external_exports.enum(["debug", "info", "warning", "error", "critical"]);
+var Priority = external_exports.enum(["low", "normal", "high", "urgent"]);
+var GitPolicy = external_exports.object({
+  integrationBranch: external_exports.string(),
+  protectedBranches: external_exports.array(external_exports.string()),
+  branchTemplate: external_exports.string(),
+  agentsMayMergeInto: external_exports.array(external_exports.string())
+});
+
+// ../../packages/protocol/src/subjects.ts
+var PREFIX_PATTERN = /^[a-z][a-z0-9_-]{0,30}$/;
+function subjects(prefix) {
+  if (!PREFIX_PATTERN.test(prefix)) throw new Error(`Invalid subject prefix "${prefix}"`);
+  return {
+    prefix,
+    rpc: (caller, method) => `${prefix}.rpc.${caller}.${method}`,
+    rpcAll: `${prefix}.rpc.>`,
+    presence: (id) => `${prefix}.presence.${id}`,
+    presenceAll: `${prefix}.presence.*`,
+    event: (type) => `${prefix}.evt.${type}`,
+    eventAll: `${prefix}.evt.>`,
+    ingest: (source) => `${prefix}.ingest.${source}`,
+    ingestAll: `${prefix}.ingest.>`,
+    session: (agentId, sessionId) => `${prefix}.session.${agentId}.${sessionId}`,
+    sessionAll: (agentId) => `${prefix}.session.${agentId}.*`,
+    ack: (agentId, token) => `${prefix}.ack.${agentId}.${token}`,
+    ackAll: (agentId) => `${prefix}.ack.${agentId}.>`
+  };
+}
+var inboxPrefix = (participantId, org) => org ? `_INBOX.${org}.${participantId}` : `_INBOX_${participantId}`;
+
+// ../../packages/protocol/src/enrollment.ts
+var PublicNkey = external_exports.string().regex(/^U[A-Z2-7]{55}$/, "a NATS user public key (U\u2026)");
+var DiscordUserId = external_exports.string().regex(/^\d{5,25}$/, "a Discord user id");
+var InviteId = external_exports.string().regex(/^inv-[0-9A-Za-z]{1,40}$/, "an invite id (inv-\u2026)");
+var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "[::1]"]);
+function isSafeInviteUrl(raw) {
+  let url2;
+  try {
+    url2 = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (!url2.hostname || url2.username || url2.password) return false;
+  const scheme = url2.protocol.slice(0, -1);
+  if (scheme === "tls" || scheme === "wss") return true;
+  return (scheme === "nats" || scheme === "ws") && LOOPBACK_HOSTS.has(url2.hostname);
+}
+var InvitePayload = external_exports.object({
+  v: external_exports.literal(1),
+  natsUrl: external_exports.string().max(300).refine(isSafeInviteUrl, "a tls:// or wss:// URL (nats:// and ws:// only for localhost)"),
+  inviteId: InviteId,
+  /**
+   * The agent id the laptop connects as (its reply inbox and RPC subjects need it
+   * before the first connect). A hint only: the hub enrolls the id it stored.
+   */
+  agentId: ParticipantId,
+  /** The mesh subject prefix (`mesh.prefix`). */
+  prefix: external_exports.string().regex(PREFIX_PATTERN),
+  /** 32 random bytes, base64url. The hub stores only its sha256. */
+  secret: external_exports.string().regex(/^[A-Za-z0-9_-]{43}$/, "32 bytes, base64url")
+});
+var MAX_INVITE_CODE_CHARS = 1024;
+function decodeInvite(code) {
+  const trimmed = code.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_INVITE_CODE_CHARS) throw invalidInvite();
+  let json2;
+  try {
+    json2 = JSON.parse(Buffer.from(trimmed, "base64url").toString("utf8"));
+  } catch {
+    throw invalidInvite();
+  }
+  const parsed = InvitePayload.safeParse(json2);
+  if (!parsed.success) throw invalidInvite();
+  return parsed.data;
+}
+var invalidInvite = () => new MeshError("invalid_request", "Not a valid Cosmicwave invite code");
+var MemberStatus = external_exports.enum(["active", "revoked"]);
+var MemberRecord = external_exports.object({
+  humanId: ParticipantId,
+  agentId: ParticipantId,
+  displayName: external_exports.string().min(1),
+  discordUserId: DiscordUserId.nullable(),
+  roles: external_exports.array(external_exports.string()),
+  skills: external_exports.array(external_exports.string()),
+  /** The agent's public nkey, generated on the member's laptop. */
+  nkey: PublicNkey,
+  status: MemberStatus,
+  invitedBy: external_exports.string(),
+  joinedAt: IsoDate,
+  removedAt: IsoDate.nullable()
+});
+var OpenInvite = external_exports.object({
+  inviteId: InviteId,
+  humanId: ParticipantId,
+  agentId: ParticipantId,
+  displayName: external_exports.string().min(1),
+  discordUserId: DiscordUserId,
+  invitedBy: external_exports.string(),
+  expiresAt: IsoDate
+});
+var CancelStatus = external_exports.enum([
+  "cancelled",
+  "used",
+  "expired",
+  "already_cancelled",
+  "not_found"
+]);
+
+// ../../packages/protocol/src/ingest.ts
+var IngestEvent = external_exports.object({
+  /** Producer-side id; repeated ids inside the dedup window are dropped. */
+  id: external_exports.string().min(1).max(200).optional(),
+  type: external_exports.string().min(1).max(120).regex(/^[A-Za-z0-9_.:-]+$/, "letters, digits, and _ . : -"),
+  occurredAt: IsoDate.optional(),
+  severity: Severity.default("info"),
+  summary: external_exports.string().max(2e3).optional(),
+  url: external_exports.string().max(2e3).optional(),
+  payload: external_exports.record(external_exports.string(), external_exports.unknown()).default({})
+});
+var StoredIngestEvent = IngestEvent.extend({
+  id: external_exports.string(),
+  source: external_exports.string(),
+  receivedAt: IsoDate
+});
+
+// ../../packages/protocol/src/messages.ts
+var MessageKind = external_exports.enum([
+  "ask",
+  // a question or request that expects an answer
+  "reply",
+  // an answer or status report inside an existing thread
+  "broadcast",
+  // an announcement to several participants
+  "task",
+  // task lifecycle notice (assigned, accepted, blocked, done…)
+  "review",
+  // review requested or submitted
+  "plan",
+  // planning-session traffic (invites, rounds, contributions, results)
+  "escalation",
+  // an agent asking a human
+  "event",
+  // an external event routed in by a rule
+  "system"
+  // hub notice
+]);
+var SendableKind = external_exports.enum(["ask", "reply", "broadcast"]);
+var ReplyStatus = external_exports.enum([
+  "answer",
+  "accepted",
+  "declined",
+  "working",
+  "blocked",
+  "done",
+  "needs_human",
+  "info"
+]);
+var MessageRefs = external_exports.object({
+  taskId: external_exports.string().optional(),
+  planId: external_exports.string().optional(),
+  round: external_exports.string().optional(),
+  prUrl: external_exports.string().optional(),
+  replyTo: external_exports.string().optional(),
+  eventId: external_exports.string().optional(),
+  action: external_exports.string().optional(),
+  verdict: external_exports.string().optional(),
+  repo: external_exports.string().max(200).optional(),
+  /** The sender's pick of the recipient session. */
+  session: external_exports.string().optional(),
+  /** Set by the hub only: the recipient agents whose owner sent this message. */
+  decidesFor: external_exports.array(external_exports.string()).max(50).optional()
+});
+var DeliveryClass = external_exports.enum(["action", "status"]);
+var MeshMessage = external_exports.object({
+  id: external_exports.string(),
+  threadId: external_exports.string(),
+  kind: MessageKind,
+  from: ParticipantRef,
+  to: external_exports.array(external_exports.string()),
+  subject: external_exports.string(),
+  body: external_exports.string(),
+  status: ReplyStatus.nullable(),
+  trust: Trust,
+  depth: external_exports.number().int().nonnegative(),
+  refs: MessageRefs,
+  createdAt: IsoDate
+});
+var ThreadKind = external_exports.enum(["conversation", "task", "planning", "escalation", "event"]);
+var ThreadSummary = external_exports.object({
+  id: external_exports.string(),
+  kind: ThreadKind,
+  subject: external_exports.string(),
+  createdBy: external_exports.string(),
+  createdAt: IsoDate,
+  updatedAt: IsoDate,
+  depth: external_exports.number().int().nonnegative(),
+  parentId: external_exports.string().nullable(),
+  participants: external_exports.array(external_exports.string()),
+  taskId: external_exports.string().nullable(),
+  planId: external_exports.string().nullable(),
+  status: external_exports.enum(["open", "closed"]),
+  messageCount: external_exports.number().int().nonnegative()
+});
+
+// ../../packages/protocol/src/planning.ts
+var PlanState = external_exports.enum([
+  "collecting",
+  // discussion rounds are running
+  "synthesizing",
+  // the facilitator is drafting the plan
+  "awaiting_approval",
+  // a human must approve before tasks are created
+  "materialized",
+  // tasks were created
+  "cancelled",
+  "stalled"
+  // nobody synthesized in time; a human was asked to step in
+]);
+var PlanRound = external_exports.object({
+  id: external_exports.string(),
+  title: external_exports.string(),
+  prompt: external_exports.string(),
+  minutes: external_exports.number().positive()
+});
+var PlanTaskDraft = external_exports.object({
+  /** Local key so drafts can depend on each other before they have task ids. */
+  key: external_exports.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/),
+  title: external_exports.string().min(3).max(200),
+  description: external_exports.string().max(8e3),
+  // Capped like task.create's params, which these drafts become. The repo is only capped here:
+  // results must still read a plan stored before GitRef refused line breaks (PlanTaskDraftParams).
+  area: IdRef.optional(),
+  repo: external_exports.string().max(300).optional(),
+  assignee: IdRef.optional(),
+  priority: Priority.optional(),
+  labels: external_exports.array(Label).max(20).optional(),
+  dependsOn: external_exports.array(IdRef).max(50).optional(),
+  doneWhen: external_exports.string().max(2e3).optional(),
+  estimateHours: external_exports.number().positive().optional()
+});
+var PlanTaskDraftParams = PlanTaskDraft.extend({ repo: GitRef.optional() });
+var Plan = external_exports.object({
+  id: external_exports.string(),
+  topic: external_exports.string(),
+  state: PlanState,
+  initiator: external_exports.string(),
+  facilitator: external_exports.string(),
+  participants: external_exports.array(external_exports.string()),
+  threadId: external_exports.string(),
+  rounds: external_exports.array(PlanRound),
+  roundIndex: external_exports.number().int().nonnegative(),
+  currentRound: external_exports.string().nullable(),
+  deadline: IsoDate.nullable(),
+  requireApproval: external_exports.boolean(),
+  summary: external_exports.string().nullable(),
+  drafts: external_exports.array(PlanTaskDraft),
+  taskIds: external_exports.array(external_exports.string()),
+  createdAt: IsoDate,
+  updatedAt: IsoDate
+});
+var PlanContribution = external_exports.object({
+  planId: external_exports.string(),
+  round: external_exports.string(),
+  participant: external_exports.string(),
+  body: external_exports.string(),
+  createdAt: IsoDate
+});
+
+// ../../packages/protocol/src/tasks.ts
+var ReviewVerdict = external_exports.enum(["approve", "request_changes", "comment"]);
+var TaskReview = external_exports.object({
+  reviewer: external_exports.string(),
+  verdict: ReviewVerdict,
+  body: external_exports.string(),
+  round: external_exports.number().int().nonnegative(),
+  createdAt: IsoDate
+});
+var Task = external_exports.object({
+  id: external_exports.string(),
+  title: external_exports.string(),
+  description: external_exports.string(),
+  workflow: external_exports.string(),
+  state: external_exports.string(),
+  terminal: external_exports.boolean(),
+  priority: Priority,
+  labels: external_exports.array(external_exports.string()),
+  repo: external_exports.string().nullable(),
+  area: external_exports.string().nullable(),
+  baseBranch: external_exports.string().nullable(),
+  branch: external_exports.string().nullable(),
+  prUrl: external_exports.string().nullable(),
+  doneWhen: external_exports.string().nullable(),
+  assignee: external_exports.string().nullable(),
+  reviewers: external_exports.array(external_exports.string()),
+  reviewRound: external_exports.number().int().nonnegative(),
+  createdBy: external_exports.string(),
+  planId: external_exports.string().nullable(),
+  threadId: external_exports.string(),
+  dependsOn: external_exports.array(external_exports.string()),
+  /**
+   * `external` for a task an event rule created: its title and description come from outside
+   * the team. Older hubs send none; `team` reads their tasks as before.
+   */
+  trust: Trust.default("team"),
+  createdAt: IsoDate,
+  updatedAt: IsoDate
+});
+var TaskHistoryEntry = external_exports.object({
+  at: IsoDate,
+  actor: external_exports.string(),
+  action: external_exports.string(),
+  from: external_exports.string().nullable(),
+  to: external_exports.string(),
+  note: external_exports.string().nullable()
+});
+var TaskDetail = Task.extend({
+  history: external_exports.array(TaskHistoryEntry),
+  reviews: external_exports.array(TaskReview),
+  /** Actions the caller may take right now, according to the workflow. */
+  availableActions: external_exports.array(external_exports.string())
+});
+
+// ../../packages/protocol/src/events.ts
+var event = (type, data) => external_exports.object({ id: external_exports.string(), type: external_exports.literal(type), at: IsoDate, data });
+var DomainEvent = external_exports.discriminatedUnion("type", [
+  event("message.created", external_exports.object({ message: MeshMessage, thread: ThreadSummary })),
+  event("thread.created", external_exports.object({ thread: ThreadSummary })),
+  event("task.created", external_exports.object({ task: Task })),
+  event(
+    "task.changed",
+    external_exports.object({
+      task: Task,
+      action: external_exports.string(),
+      from: external_exports.string().nullable(),
+      to: external_exports.string(),
+      actor: external_exports.string(),
+      note: external_exports.string().nullable()
+    })
+  ),
+  event("plan.started", external_exports.object({ plan: Plan })),
+  event(
+    "plan.changed",
+    external_exports.object({
+      plan: Plan,
+      from: PlanState,
+      to: PlanState,
+      round: external_exports.string().nullable()
+    })
+  ),
+  event(
+    "external.received",
+    external_exports.object({ event: StoredIngestEvent, matchedRules: external_exports.array(external_exports.string()) })
+  ),
+  event(
+    "notice.posted",
+    external_exports.object({
+      /** Channel purpose from config (e.g. `alerts`), not a platform channel id. */
+      channel: external_exports.string(),
+      text: external_exports.string(),
+      severity: Severity,
+      /** `external` when the text holds event content. Older hubs send none: read it as external. */
+      trust: Trust.default("external"),
+      /**
+       * `markdown`: the hub escaped every event value in `text` and checked its links, so it is
+       * posted as written. Absent (older hubs, team notices): plain text.
+       */
+      format: external_exports.enum(["text", "markdown"]).optional()
+    })
+  ),
+  event("mesh.paused", external_exports.object({ by: external_exports.string(), reason: external_exports.string().nullable() })),
+  event("mesh.resumed", external_exports.object({ by: external_exports.string(), released: external_exports.number().int() })),
+  event("presence.changed", external_exports.object({ peer: PeerInfo })),
+  event("member.joined", external_exports.object({ member: MemberRecord })),
+  event("member.removed", external_exports.object({ member: MemberRecord, by: external_exports.string() }))
+]);
+
+// ../../packages/protocol/src/leases.ts
+var Lease = external_exports.object({
+  id: external_exports.string(),
+  holder: external_exports.string(),
+  repo: external_exports.string().nullable(),
+  path: external_exports.string(),
+  reason: external_exports.string().nullable(),
+  taskId: external_exports.string().nullable(),
+  expiresAt: IsoDate,
+  createdAt: IsoDate
+});
+var LeaseConflict = external_exports.object({
+  requested: external_exports.string(),
+  held: external_exports.string(),
+  holder: external_exports.string(),
+  expiresAt: IsoDate
+});
+
+// ../../packages/protocol/src/observe-codes.ts
+var REASON_CODES = [
+  "send.unknown_key",
+  "send.bad_address",
+  "send.alias_mismatch",
+  "send.content_mismatch",
+  "send.bad_summary",
+  "send.no_record",
+  "send.claim_failed",
+  "list_agents",
+  "path.outside_worktree",
+  "path.no_file",
+  "path.not_absolute",
+  "path.device",
+  "path.unresolved",
+  "path.link",
+  "path.not_registered_worktree",
+  "path.git_dir",
+  "path.agentmesh_dir",
+  "command.not_listed",
+  "command.needs_approval",
+  "command.risky",
+  "secret.path",
+  "secret.credential",
+  "secret.env_dump",
+  "tool.unknown",
+  "tool.enter_worktree",
+  "tool.agent_isolated",
+  "tool.workflow",
+  "marker.unverified",
+  "guard.unreadable",
+  "guard.error",
+  "activation.wrong_code",
+  "activation.guard_down",
+  "activation.not_window",
+  "activation.another_window_live",
+  "activation.no_proof",
+  "activation.hub_error",
+  "activation.no_description",
+  "activation.pull_in_window",
+  "auth.no_signature",
+  "auth.bad_signature",
+  "auth.unknown_key",
+  "auth.too_many_from_address",
+  "auth.malformed_invite",
+  "auth.too_many_redemptions",
+  "auth.invite_refused"
+];
+var EVENT_SOURCES = ["plugin", "guard", "hook"];
+var REPORTED_KINDS = [
+  "connected",
+  "nats",
+  "activation",
+  "tool",
+  "delivery",
+  "relay",
+  "guard",
+  "hook",
+  "dropped"
+];
+var HUB_KINDS = ["session", "delivery", "relay", "orphan", "rpc", "auth"];
+var NATS_EVENTS = ["disconnect", "reconnect", "error"];
+var ACTIVATION_PHASES = [
+  "check_sent",
+  "activated",
+  "refused",
+  "failed",
+  "renewed",
+  "renewal_fallback",
+  "deactivated"
+];
+var DELIVERY_MODES = ["push", "pull"];
+var PLUGIN_DELIVERY_STAGES = [
+  "received",
+  "pushed",
+  "push_failed",
+  "deduped",
+  "held"
+];
+var PLUGIN_RELAY_STAGES = ["pushed", "claimed", "expired", "denied"];
+var GUARD_DECISIONS = ["deny", "ask"];
+var HOOK_NOTES = [
+  "note_shown",
+  "pull_shown",
+  "pointer_labelled",
+  "window_labelled",
+  "not_mesh_labelled",
+  "error"
+];
+var HUB_SESSION_PHASES = [
+  "opened",
+  "hello",
+  "away",
+  "live",
+  "closed",
+  "evicted",
+  "taken_over"
+];
+var HUB_DELIVERY_STAGES = ["sent", "acked", "failed", "no_session"];
+var HUB_RELAY_STAGES = ["sent", "forwarded", "not_forwarded"];
+var ORPHAN_PHASES = ["recorded", "escalated", "settled"];
+var AUTH_EVENTS = ["denied", "budget_hit"];
+var NODE_PLATFORMS = [
+  "aix",
+  "android",
+  "darwin",
+  "freebsd",
+  "haiku",
+  "linux",
+  "openbsd",
+  "sunos",
+  "win32",
+  "cygwin",
+  "netbsd"
+];
+var NODE_ARCHES = [
+  "arm",
+  "arm64",
+  "ia32",
+  "loong64",
+  "mips",
+  "mipsel",
+  "ppc64",
+  "riscv64",
+  "s390x",
+  "x64"
+];
+
+// ../../packages/protocol/src/observe.ts
+var ThreadRef = external_exports.string().regex(/^thr-\d{1,12}$/);
+var MessageRef = external_exports.string().regex(/^msg-[0-9A-HJKMNP-TV-Z]{26}$/);
+var TaskRef = external_exports.string().regex(/^task-\d{1,12}$/);
+var PlanRef = external_exports.string().regex(/^plan-\d{1,12}$/);
+var Token = external_exports.string().regex(/^[A-Za-z0-9_.+-]{1,64}$/);
+var Version = external_exports.string().regex(/^[0-9][0-9A-Za-z.+_-]{0,63}$/);
+var Ms = external_exports.number().int().nonnegative();
+var Count = external_exports.number().int().nonnegative();
+var Reason = external_exports.enum(REASON_CODES);
+var Time = external_exports.iso.datetime({ offset: true }).max(40);
+var common = { id: external_exports.uuid().max(36), at: Time, session: SessionId.nullable() };
+var reported = { ...common, source: external_exports.enum(EVENT_SOURCES) };
+var hub = { ...common, source: external_exports.literal("hub") };
+var strict = (shape) => external_exports.object(shape).strict();
+var MAX_TAKEN_THREADS = 50;
+var ReportedEvent = external_exports.discriminatedUnion("kind", [
+  strict({
+    ...reported,
+    kind: external_exports.literal("connected"),
+    pluginVersion: Version,
+    /** Null when Claude Code didn't say. */
+    claudeCodeVersion: Version.nullable(),
+    os: external_exports.enum(NODE_PLATFORMS),
+    arch: external_exports.enum(NODE_ARCHES),
+    node: Version,
+    meshWindow: external_exports.boolean(),
+    pull: external_exports.boolean()
+  }),
+  strict({ ...reported, kind: external_exports.literal("nats"), event: external_exports.enum(NATS_EVENTS) }),
+  strict({
+    ...reported,
+    kind: external_exports.literal("activation"),
+    phase: external_exports.enum(ACTIVATION_PHASES),
+    mode: external_exports.enum(DELIVERY_MODES),
+    reason: Reason.optional()
+  }),
+  strict({
+    ...reported,
+    kind: external_exports.literal("tool"),
+    tool: Token,
+    /** `ok` or an error code. */
+    outcome: Token,
+    ms: Ms,
+    thread: ThreadRef.optional(),
+    task: TaskRef.optional(),
+    plan: PlanRef.optional()
+  }),
+  strict({
+    ...reported,
+    kind: external_exports.literal("delivery"),
+    message: MessageRef,
+    thread: ThreadRef,
+    stage: external_exports.enum(PLUGIN_DELIVERY_STAGES),
+    sinceReceivedMs: Ms
+  }),
+  strict({
+    ...reported,
+    kind: external_exports.literal("relay"),
+    message: MessageRef,
+    thread: ThreadRef,
+    stage: external_exports.enum(PLUGIN_RELAY_STAGES),
+    reason: Reason.optional()
+  }),
+  strict({
+    ...reported,
+    kind: external_exports.literal("guard"),
+    tool: Token,
+    decision: external_exports.enum(GUARD_DECISIONS),
+    reason: Reason,
+    /** The offending key name of a `send.unknown_key`, kept only when it is a plain identifier. */
+    key: external_exports.string().regex(/^[A-Za-z_]{1,40}$/).optional()
+  }),
+  strict({
+    ...reported,
+    kind: external_exports.literal("hook"),
+    note: external_exports.enum(HOOK_NOTES),
+    unread: Count.optional()
+  }),
+  strict({ ...reported, kind: external_exports.literal("dropped"), count: Count })
+]);
+var HubEvent = external_exports.discriminatedUnion("kind", [
+  strict({
+    ...hub,
+    kind: external_exports.literal("session"),
+    phase: external_exports.enum(HUB_SESSION_PHASES),
+    replacedSession: SessionId.optional(),
+    threads: external_exports.array(ThreadRef).max(MAX_TAKEN_THREADS).optional(),
+    threadCount: Count.optional()
+  }),
+  strict({
+    ...hub,
+    kind: external_exports.literal("delivery"),
+    message: MessageRef,
+    thread: ThreadRef,
+    stage: external_exports.enum(HUB_DELIVERY_STAGES),
+    code: Token.optional()
+  }),
+  strict({
+    ...hub,
+    kind: external_exports.literal("relay"),
+    message: MessageRef,
+    thread: ThreadRef,
+    stage: external_exports.enum(HUB_RELAY_STAGES),
+    reason: Reason.optional()
+  }),
+  strict({ ...hub, kind: external_exports.literal("orphan"), thread: ThreadRef, phase: external_exports.enum(ORPHAN_PHASES) }),
+  strict({ ...hub, kind: external_exports.literal("rpc"), method: Token, caller: Token, code: Token }),
+  strict({
+    ...hub,
+    kind: external_exports.literal("auth"),
+    event: external_exports.enum(AUTH_EVENTS),
+    reason: Reason.optional()
+  })
+]);
+var stored = { agent: ParticipantId, receivedAt: Time };
+var ObservedEvent = external_exports.union([
+  ...ReportedEvent.options.map((o) => o.extend(stored)),
+  ...HubEvent.options.map((o) => o.extend(stored))
+]);
+
+// ../../packages/protocol/src/rpc/define.ts
+var defineMethod = (def) => def;
+var ANY_CALLER = ["agent", "human", "service"];
+var PARTICIPANTS = ["agent", "human"];
+
+// ../../packages/protocol/src/rpc/admin.ts
+var RefKey = external_exports.object({
+  system: external_exports.string().min(1).max(40),
+  entityType: external_exports.enum(["thread", "task", "plan", "participant"]),
+  entityId: external_exports.string().min(1).max(120)
+});
+var adminMethods = {
+  "mesh.status": defineMethod({
+    description: "Mesh health: pause state, presence and open work counts.",
+    callers: ANY_CALLER,
+    params: external_exports.object({}),
+    result: external_exports.object({
+      name: external_exports.string(),
+      paused: external_exports.boolean(),
+      pausedReason: external_exports.string().nullable(),
+      peers: external_exports.array(PeerInfo),
+      counts: external_exports.object({
+        openThreads: external_exports.number().int(),
+        openTasks: external_exports.number().int(),
+        activePlans: external_exports.number().int(),
+        heldDeliveries: external_exports.number().int()
+      })
+    })
+  }),
+  "mesh.pause": defineMethod({
+    description: "Kill switch: hold every delivery until resumed.",
+    callers: ["human"],
+    requiresRole: "admin",
+    params: external_exports.object({ reason: external_exports.string().max(500).optional() }),
+    result: external_exports.object({ paused: external_exports.literal(true) })
+  }),
+  "mesh.resume": defineMethod({
+    description: "Resume delivery and release held messages.",
+    callers: ["human"],
+    requiresRole: "admin",
+    params: external_exports.object({}),
+    result: external_exports.object({ paused: external_exports.literal(false), released: external_exports.number().int() })
+  }),
+  "refs.set": defineMethod({
+    description: "Bridges only: remember the external id of a mesh entity.",
+    callers: ["service"],
+    params: RefKey.extend({ ref: external_exports.string().min(1).max(200) }),
+    result: external_exports.object({ ok: external_exports.literal(true) })
+  }),
+  "refs.get": defineMethod({
+    description: "Bridges only: look up the external id of a mesh entity.",
+    callers: ["service"],
+    params: RefKey,
+    result: external_exports.object({ ref: external_exports.string().nullable() })
+  }),
+  "refs.find": defineMethod({
+    description: "Bridges only: find the mesh entity behind an external id.",
+    callers: ["service"],
+    params: external_exports.object({ system: external_exports.string().max(40), ref: external_exports.string().max(200) }),
+    result: external_exports.object({
+      entity: external_exports.object({ entityType: external_exports.string(), entityId: external_exports.string() }).nullable()
+    })
+  })
+};
+
+// ../../packages/protocol/src/rpc/enrollment.ts
+var enrollmentMethods = {
+  "enrollment.invite": defineMethod({
+    description: "Create a one-time invite for a new member. The code in the result is a secret: DM it to the invitee, never post or log it.",
+    callers: ["human"],
+    requiresRole: "admin",
+    // The result holds the invite secret: never store it in the idempotency cache.
+    cacheResponse: false,
+    params: external_exports.object({
+      humanId: ParticipantId,
+      displayName: external_exports.string().min(1).max(80),
+      /** The invitee's Discord account, recorded on the member. Redemption does not prove it: the code is a bearer token. */
+      discordUserId: DiscordUserId,
+      roles: external_exports.array(external_exports.string().min(1).max(40)).max(10).default([]),
+      skills: external_exports.array(external_exports.string().min(1).max(40)).max(20).default([]),
+      /** Defaults to `{humanId}-agent`. */
+      agentId: ParticipantId.optional()
+    }),
+    result: external_exports.object({
+      inviteId: InviteId,
+      code: external_exports.string(),
+      humanId: ParticipantId,
+      agentId: ParticipantId,
+      expiresAt: IsoDate
+    })
+  }),
+  "enrollment.cancelInvite": defineMethod({
+    description: "Revoke an unused invite by its id, or a person's latest invite by their human id (a lost or leaked code, an undelivered DM). Idempotent: `status` says what was found.",
+    callers: ["human"],
+    requiresRole: "admin",
+    params: external_exports.union([external_exports.object({ inviteId: InviteId }), external_exports.object({ humanId: ParticipantId })]),
+    result: external_exports.object({
+      cancelled: external_exports.boolean(),
+      status: CancelStatus,
+      /** The invite that was looked at; absent for `not_found`. */
+      inviteId: InviteId.optional()
+    })
+  }),
+  "enrollment.remove": defineMethod({
+    description: "Remove an enrolled member: their agent is disconnected and refused from now on.",
+    callers: ["human"],
+    requiresRole: "admin",
+    params: external_exports.object({ humanId: ParticipantId }),
+    result: external_exports.object({ removed: external_exports.boolean(), agentIds: external_exports.array(ParticipantId) })
+  }),
+  "enrollment.list": defineMethod({
+    description: "Bridges only: every enrolled member (active and revoked), to build their index, and the open invites (no codes).",
+    callers: ["service"],
+    requiresRole: "bridge",
+    params: external_exports.object({}),
+    result: external_exports.object({
+      members: external_exports.array(MemberRecord),
+      invites: external_exports.array(OpenInvite).default([])
+    })
+  })
+};
+
+// ../../packages/protocol/src/rpc/leases.ts
+var leaseMethods = {
+  "lease.acquire": defineMethod({
+    description: "Take advisory leases on path globs before editing a shared area. All-or-nothing: on any conflict nothing is granted and the conflicts are returned.",
+    callers: ["agent"],
+    params: external_exports.object({
+      paths: external_exports.array(external_exports.string().min(1).max(300)).min(1).max(50),
+      repo: GitRef.optional(),
+      ttlMinutes: external_exports.number().positive().max(7 * 24 * 60).optional(),
+      reason: external_exports.string().max(500).optional(),
+      taskId: IdRef.optional()
+    }),
+    result: external_exports.object({ granted: external_exports.array(Lease), conflicts: external_exports.array(LeaseConflict) })
+  }),
+  "lease.release": defineMethod({
+    description: "Release some of your leases, or all of them.",
+    callers: ["agent"],
+    params: external_exports.object({
+      paths: external_exports.array(external_exports.string().max(300)).max(200).optional(),
+      all: external_exports.boolean().default(false)
+    }),
+    result: external_exports.object({ released: external_exports.number().int().nonnegative() })
+  }),
+  "lease.list": defineMethod({
+    description: "List active leases, optionally for one holder or repo.",
+    callers: ANY_CALLER,
+    params: external_exports.object({ holder: IdRef.optional(), repo: GitRef.optional() }),
+    result: external_exports.object({ leases: external_exports.array(Lease) })
+  })
+};
+
+// ../../packages/protocol/src/sessions.ts
+var SessionView = external_exports.object({
+  id: SessionId,
+  active: external_exports.boolean(),
+  delivery: DeliveryMode.default("push"),
+  description: external_exports.string().nullable(),
+  repo: external_exports.string().nullable(),
+  branch: external_exports.string().nullable(),
+  owns: external_exports.array(external_exports.string())
+});
+var MAX_DELIVERY_MESSAGES = 100;
+var CLOSED_ASKER_DEFAULT_MINUTES = 15;
+var ReleasedMarker = external_exports.object({
+  bySession: SessionId,
+  closedAt: IsoDate,
+  claudeSessionId: ClaudeSessionId.nullable()
+});
+var ReadMessage = MeshMessage.extend({ released: ReleasedMarker.optional() });
+var SessionDelivery = MeshMessage.extend({
+  class: DeliveryClass.default("action"),
+  released: ReleasedMarker.optional()
+});
+var SessionRelay = external_exports.object({
+  type: external_exports.literal("relay"),
+  threadId: external_exports.string().regex(/^thr-\d{1,12}$/),
+  messageId: external_exports.string().regex(/^msg-[0-9A-HJKMNP-TV-Z]{26}$/),
+  from: ParticipantId,
+  forSession: SessionId
+});
+var SessionInbound = external_exports.discriminatedUnion("type", [
+  external_exports.object({
+    type: external_exports.literal("deliver"),
+    messages: external_exports.array(SessionDelivery).min(1).max(MAX_DELIVERY_MESSAGES)
+  }),
+  external_exports.object({ type: external_exports.literal("expired") }),
+  external_exports.object({ type: external_exports.literal("check"), code: external_exports.string().min(1).max(20) }),
+  SessionRelay
+]);
+var SessionAck = external_exports.object({
+  delivered: external_exports.array(external_exports.string()),
+  forwarded: external_exports.boolean().optional(),
+  reason: external_exports.string().max(200).optional()
+});
+
+// ../../packages/protocol/src/rpc/messaging.ts
+var MAX_PEEK_SENDERS = 5;
+var Recipients = external_exports.array(IdRef.min(1)).min(1).max(50).describe('Participant ids, or the special targets "@all" / "@online" (agents only).');
+var messagingMethods = {
+  "message.send": defineMethod({
+    description: "Start a thread (pass `to`) or post into one (pass `threadId`). Posting into a thread delivers to every participant except the sender; `to` also adds participants.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({
+      kind: SendableKind,
+      body: external_exports.string().min(1).max(32e3),
+      to: Recipients.optional(),
+      threadId: IdRef.optional(),
+      /** Thread that caused this one; drives loop protection. */
+      parentThreadId: IdRef.optional(),
+      subject: external_exports.string().max(200).optional(),
+      status: ReplyStatus.optional(),
+      prUrl: external_exports.string().max(500).optional(),
+      taskId: IdRef.optional(),
+      toSession: IdRef.optional(),
+      repo: GitRef.optional()
+    }).refine((p) => p.to !== void 0 || p.threadId !== void 0, {
+      message: "Pass `to` to start a thread or `threadId` to reply in one."
+    }),
+    result: external_exports.object({
+      messageId: external_exports.string(),
+      threadId: external_exports.string(),
+      deliveredTo: external_exports.array(external_exports.string()),
+      held: external_exports.boolean()
+    })
+  }),
+  "thread.get": defineMethod({
+    description: "Fetch a thread and its most recent messages (oldest first).",
+    callers: ANY_CALLER,
+    params: external_exports.object({
+      threadId: IdRef,
+      limit: external_exports.number().int().min(1).max(200).default(50),
+      beforeId: IdRef.optional()
+    }),
+    result: external_exports.object({ thread: ThreadSummary, messages: external_exports.array(ReadMessage) })
+  }),
+  "thread.list": defineMethod({
+    description: "List threads, newest activity first.",
+    callers: ANY_CALLER,
+    params: external_exports.object({
+      participant: IdRef.optional(),
+      kind: ThreadKind.optional(),
+      openOnly: external_exports.boolean().default(true),
+      limit: external_exports.number().int().min(1).max(100).default(20)
+    }),
+    result: external_exports.object({ threads: external_exports.array(ThreadSummary) })
+  }),
+  "thread.search": defineMethod({
+    description: "Find threads by the words in their subjects and messages. Every word must appear. The newest 500 matching messages are looked at: use a few distinctive words.",
+    callers: ["agent"],
+    // The excerpts mark the words searched for, which the hub never stores.
+    cacheResponse: false,
+    params: external_exports.object({
+      query: external_exports.string().min(1).max(200),
+      kind: ThreadKind.optional(),
+      /** `me` is the caller. Left out: everyone's threads. */
+      participant: IdRef.optional(),
+      openOnly: external_exports.boolean().default(false),
+      limit: external_exports.number().int().min(1).max(20).default(10)
+    }),
+    result: external_exports.object({
+      threads: external_exports.array(
+        external_exports.object({
+          thread: ThreadSummary,
+          /** `external` when the thread's first message is: its subject is outside text. */
+          subjectTrust: Trust,
+          matchedSubject: external_exports.boolean(),
+          /** How many of the messages looked at matched. */
+          matches: external_exports.number().int().nonnegative(),
+          /** The newest matching message, matched words in `[` `]`; null when only the subject matched. */
+          excerpt: external_exports.object({
+            messageId: external_exports.string(),
+            from: external_exports.string(),
+            createdAt: IsoDate,
+            trust: Trust,
+            text: external_exports.string()
+          }).nullable(),
+          /** The caller's own session that holds the thread; never another agent's. */
+          heldBy: external_exports.object({
+            sessionId: external_exports.string(),
+            you: external_exports.boolean(),
+            private: external_exports.boolean(),
+            liveness: external_exports.enum(["live", "away"])
+          }).nullable()
+        })
+      ),
+      /** The scan stopped at its cap, so older matches may exist: add words to narrow it. */
+      olderMatchesSkipped: external_exports.boolean()
+    })
+  }),
+  "inbox.get": defineMethod({
+    description: "Threads with messages you have not seen yet, with those messages. Returning them marks them read. Channel pushes are best-effort, so this is the source of truth.",
+    callers: ["agent"],
+    params: external_exports.object({
+      limit: external_exports.number().int().min(1).max(50).default(20),
+      perThread: external_exports.number().int().min(1).max(20).default(5)
+    }),
+    result: external_exports.object({
+      threads: external_exports.array(
+        external_exports.object({
+          thread: ThreadSummary,
+          unread: external_exports.number().int().nonnegative(),
+          messages: external_exports.array(ReadMessage),
+          /** True when every unread message in the thread is status for the caller. */
+          fyi: external_exports.boolean().default(false)
+        })
+      ),
+      remainingThreads: external_exports.number().int().nonnegative(),
+      /** Unread threads owned by the agent's other sessions (left unread here), for `take`. */
+      otherSessions: external_exports.array(
+        external_exports.object({
+          threadId: external_exports.string(),
+          sessionId: external_exports.string(),
+          liveness: external_exports.enum(["live", "away"])
+        })
+      ).default([]),
+      /** Unread unowned threads this session may not take (not active, or a push session is ready). */
+      waiting: external_exports.number().int().nonnegative().default(0),
+      /** True while the mesh is paused (the inbox is held). */
+      paused: external_exports.boolean().default(false)
+    })
+  }),
+  "inbox.peek": defineMethod({
+    description: "Counts what `inbox.get` would return for this session, without marking anything read: unread threads, how many need action, recent senders and whether any is external.",
+    callers: ["agent"],
+    params: external_exports.object({}),
+    result: external_exports.object({
+      threads: external_exports.number().int().nonnegative(),
+      /** Threads with an unread action item (the rest are FYI only). */
+      actions: external_exports.number().int().nonnegative(),
+      /** Distinct sender ids of the unread messages, newest first. */
+      from: external_exports.array(external_exports.string()).max(MAX_PEEK_SENDERS),
+      external: external_exports.boolean(),
+      /** Unread unowned threads this session may not take; not counted in `threads`. */
+      waiting: external_exports.number().int().nonnegative().default(0)
+    })
+  }),
+  "messages.seen": defineMethod({
+    description: "Mark messages you have read (e.g. FYI items shown in a session) as seen.",
+    callers: ["agent"],
+    params: external_exports.object({ messageIds: external_exports.array(IdRef).min(1).max(500) }),
+    result: external_exports.object({ ok: external_exports.literal(true) })
+  }),
+  "thread.close": defineMethod({
+    description: "Close a conversation thread you participate in.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({ threadId: IdRef }),
+    result: ThreadSummary
+  }),
+  escalate: defineMethod({
+    description: "Ask a human (your owner by default) a question; they are pinged in Discord.",
+    callers: ["agent"],
+    params: external_exports.object({
+      question: external_exports.string().min(1).max(8e3),
+      to: IdRef.optional(),
+      threadId: IdRef.optional(),
+      taskId: IdRef.optional(),
+      urgent: external_exports.boolean().default(false)
+    }),
+    result: external_exports.object({ threadId: external_exports.string(), messageId: external_exports.string() })
+  })
+};
+
+// ../../packages/protocol/src/rpc/observe.ts
+var MAX_REPORT_EVENTS = 100;
+var MAX_TIMELINE_EVENTS = 1e3;
+var OBSERVABILITY_OFF = "observability is turned off on this hub";
+var When = external_exports.string().max(40);
+var observeMethods = {
+  "telemetry.report": defineMethod({
+    description: "Ship a batch of this session's behaviour events (ids, counts and codes only).",
+    callers: ["agent"],
+    // Each event is checked by the hub on its own (`ReportedEvent`), so one this hub doesn't know
+    // (from a newer plugin) costs only itself, counted in `dropped`.
+    params: external_exports.object({ events: external_exports.array(external_exports.unknown()).max(MAX_REPORT_EVENTS) }),
+    result: external_exports.object({
+      accepted: external_exports.number().int().nonnegative(),
+      dropped: external_exports.number().int().nonnegative()
+    })
+  }),
+  "observe.timeline": defineMethod({
+    description: "Read the event timeline. Only humans listed in observability.viewers may.",
+    callers: ["agent"],
+    params: external_exports.object({
+      agent: ParticipantId.optional(),
+      session: SessionId.optional(),
+      thread: external_exports.string().regex(/^thr-\d{1,12}$/).optional(),
+      since: When.default("2h"),
+      until: When.optional(),
+      kinds: external_exports.array(external_exports.enum([...REPORTED_KINDS, ...HUB_KINDS])).max(20).optional(),
+      limit: external_exports.number().int().min(1).max(MAX_TIMELINE_EVENTS).default(500)
+    }),
+    result: external_exports.object({
+      events: external_exports.array(ObservedEvent),
+      text: external_exports.string(),
+      truncated: external_exports.boolean()
+    })
+  })
+};
+
+// ../../packages/protocol/src/rpc/planning.ts
+var planningMethods = {
+  "plan.start": defineMethod({
+    description: "Start a team planning session: every participant proposes, then discusses, then the facilitator synthesizes a plan that becomes tasks.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({
+      topic: external_exports.string().min(3).max(4e3),
+      participants: external_exports.array(IdRef).max(50).optional(),
+      facilitator: IdRef.optional(),
+      roundMinutes: external_exports.number().positive().max(24 * 60).optional(),
+      template: IdRef.optional()
+    }),
+    result: Plan
+  }),
+  "plan.get": defineMethod({
+    description: "Fetch a plan with every contribution so far.",
+    callers: ANY_CALLER,
+    params: external_exports.object({ planId: IdRef }),
+    result: external_exports.object({ plan: Plan, contributions: external_exports.array(PlanContribution) })
+  }),
+  "plan.list": defineMethod({
+    description: "List planning sessions, newest first.",
+    callers: ANY_CALLER,
+    params: external_exports.object({
+      state: external_exports.array(PlanState).max(10).optional(),
+      limit: external_exports.number().int().min(1).max(100).default(20)
+    }),
+    result: external_exports.object({ plans: external_exports.array(Plan) })
+  }),
+  "plan.contribute": defineMethod({
+    description: "Add your contribution to the current round of a planning session.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({ planId: IdRef, body: external_exports.string().min(1).max(32e3) }),
+    result: external_exports.object({ round: external_exports.string(), roundComplete: external_exports.boolean() })
+  }),
+  "plan.submit": defineMethod({
+    description: "Facilitator only: submit the final plan as a summary plus task drafts.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({
+      planId: IdRef,
+      summary: external_exports.string().min(1).max(32e3),
+      tasks: external_exports.array(PlanTaskDraftParams).min(1).max(100)
+    }),
+    result: Plan
+  }),
+  "plan.approve": defineMethod({
+    description: "Approve a plan that is awaiting approval; its tasks are created and assigned.",
+    callers: ["human"],
+    params: external_exports.object({ planId: IdRef }),
+    result: Plan
+  }),
+  "plan.cancel": defineMethod({
+    description: "Cancel a planning session.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({ planId: IdRef, reason: external_exports.string().max(2e3).optional() }),
+    result: Plan
+  })
+};
+
+// ../../packages/protocol/src/rpc/session.ts
+var sessionMethods = {
+  "session.hello": defineMethod({
+    description: "Register a connected agent session and fetch team policy.",
+    callers: ["agent", "service"],
+    params: external_exports.object({
+      clientVersion: external_exports.string().max(32),
+      repo: GitRef.optional(),
+      branch: GitRef.optional(),
+      /** This process's session before a reconnect: reused if still open, else reclaimed from. */
+      previousSessionId: SessionId.optional(),
+      /** Started by the mesh window launcher (COSMICWAVE_MESH_WINDOW matched): routing prefers it for team work. */
+      meshWindow: external_exports.boolean().optional(),
+      /** Claude Code's conversation id, from the SessionStart hook: the hub resumes its closed session. */
+      claudeSessionId: ClaudeSessionId.optional()
+    }),
+    result: external_exports.object({
+      self: PeerInfo,
+      mesh: external_exports.object({ name: external_exports.string(), prefix: external_exports.string() }),
+      policy: external_exports.object({
+        instructions: external_exports.string(),
+        git: GitPolicy,
+        /** `relay.closedAskerEscalationMinutes`; older hubs don't send it. */
+        closedAskerEscalationMinutes: external_exports.number().int().positive().default(CLOSED_ASKER_DEFAULT_MINUTES)
+      }),
+      /** Threads with messages this agent has not read yet (see `inbox.get`). */
+      unreadThreads: external_exports.number().int().nonnegative(),
+      /** The hub-issued id this session sends on every call. */
+      sessionId: SessionId,
+      /** Thread keys taken back from the previous session because nobody else took them. */
+      reclaimed: external_exports.array(external_exports.string()),
+      /** Whether to record events (`observability.enabled`); older hubs send nothing, so a plugin records nothing. */
+      observability: external_exports.object({ enabled: external_exports.boolean(), maxBufferedEvents: external_exports.number().int().positive() }).default({ enabled: false, maxBufferedEvents: 500 })
+    })
+  }),
+  "session.bye": defineMethod({
+    description: "Mark the calling session offline.",
+    callers: ["agent", "service"],
+    params: external_exports.object({}),
+    result: external_exports.object({ ok: external_exports.literal(true) })
+  }),
+  "session.check": defineMethod({
+    description: "Send this session a test message with an activation code, over its session subject.",
+    callers: ["agent"],
+    params: external_exports.object({}),
+    result: external_exports.object({ ok: external_exports.literal(true) })
+  }),
+  "session.activate": defineMethod({
+    description: "Make this session one that receives work: the code from its check and a short description. In `pull` mode (no channel flag) no code is needed and nothing is pushed: it reads with inbox.",
+    callers: ["agent"],
+    params: external_exports.object({
+      mode: DeliveryMode.default("push"),
+      code: external_exports.string().min(1).max(20).optional(),
+      description: external_exports.string().min(1).max(200)
+    }).refine((p) => p.mode === "pull" || p.code !== void 0, {
+      message: 'Pass the code from the test message, or mode "pull".'
+    }),
+    // `tookOver`: the threads a mesh window took from the agent's away windows (0.6.0 and later).
+    result: SessionView.extend({ tookOver: external_exports.array(external_exports.string()).default([]) })
+  }),
+  "session.deactivate": defineMethod({
+    description: "Stop receiving work in this session.",
+    callers: ["agent"],
+    params: external_exports.object({}),
+    result: SessionView
+  }),
+  "session.describe": defineMethod({
+    description: "Change this session description.",
+    callers: ["agent"],
+    params: external_exports.object({ description: external_exports.string().min(1).max(200) }),
+    result: SessionView
+  }),
+  "session.take": defineMethod({
+    description: "Take over a thread or task from the session that owns it.",
+    callers: ["agent"],
+    params: external_exports.object({ threadId: IdRef.optional(), taskId: IdRef.optional() }).refine((p) => p.threadId === void 0 !== (p.taskId === void 0), {
+      message: "Pass exactly one of `threadId` and `taskId`."
+    }),
+    result: external_exports.object({ threadId: external_exports.string(), previousSession: external_exports.string().nullable() })
+  }),
+  "presence.set": defineMethod({
+    description: "Declare your status (online, busy, away) with an optional note.",
+    callers: ["agent"],
+    params: external_exports.object({
+      status: DeclaredStatus,
+      note: external_exports.string().max(200).optional(),
+      repo: GitRef.optional(),
+      branch: GitRef.optional()
+    }),
+    result: PeerInfo
+  }),
+  "peers.list": defineMethod({
+    description: "List every participant with presence and current load.",
+    callers: ANY_CALLER,
+    params: external_exports.object({ kind: external_exports.enum(["agent", "human", "all"]).default("all") }),
+    result: external_exports.object({ peers: external_exports.array(PeerInfo) })
+  })
+};
+
+// ../../packages/protocol/src/rpc/tasks.ts
+var TaskCreateParams = external_exports.object({
+  title: external_exports.string().min(3).max(200),
+  description: external_exports.string().max(16e3).default(""),
+  repo: GitRef.optional(),
+  area: IdRef.optional(),
+  assignee: IdRef.optional(),
+  priority: Priority.default("normal"),
+  labels: external_exports.array(Label).max(20).default([]),
+  doneWhen: external_exports.string().max(2e3).optional(),
+  dependsOn: external_exports.array(IdRef).max(50).default([]),
+  baseBranch: GitRef.optional(),
+  workflow: IdRef.optional(),
+  parentThreadId: IdRef.optional()
+});
+var taskMethods = {
+  "task.create": defineMethod({
+    description: "Create a task. Without an assignee the hub routes it by area ownership and load.",
+    callers: ANY_CALLER,
+    params: TaskCreateParams,
+    result: TaskDetail
+  }),
+  "task.get": defineMethod({
+    description: "Fetch a task with its history, reviews and the actions you can take.",
+    callers: ANY_CALLER,
+    params: external_exports.object({ taskId: IdRef }),
+    result: TaskDetail
+  }),
+  "task.list": defineMethod({
+    description: 'List tasks. `assignee: "me"` means the caller; `unassigned` lists the board.',
+    callers: ANY_CALLER,
+    params: external_exports.object({
+      assignee: IdRef.optional(),
+      state: external_exports.array(IdRef).max(20).optional(),
+      area: IdRef.optional(),
+      planId: IdRef.optional(),
+      includeTerminal: external_exports.boolean().default(false),
+      limit: external_exports.number().int().min(1).max(200).default(50)
+    }),
+    result: external_exports.object({ tasks: external_exports.array(Task) })
+  }),
+  "task.act": defineMethod({
+    description: "Apply a workflow action (accept, decline, start, block, unblock, submit, complete, handoff, claim, cancel\u2026). Valid actions depend on the workflow and current state.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({
+      taskId: IdRef,
+      action: external_exports.string().min(1).max(60),
+      note: external_exports.string().max(8e3).optional(),
+      prUrl: external_exports.string().max(500).optional(),
+      /** The PR's branch, with `submit`: a reviewer's mesh window diffs it. */
+      branch: GitRef.optional(),
+      /** Target participant for `handoff` / `assign`. */
+      to: IdRef.optional()
+    }),
+    result: TaskDetail
+  }),
+  "review.request": defineMethod({
+    description: "Ask for a review of a pull request; creates a review task and picks reviewers.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({
+      prUrl: external_exports.string().min(1).max(500),
+      title: external_exports.string().max(200).optional(),
+      focus: external_exports.string().max(4e3).optional(),
+      reviewers: external_exports.array(IdRef).max(5).optional(),
+      repo: GitRef.optional(),
+      /** The PR's branch, shown to the reviewers. */
+      branch: GitRef.optional(),
+      area: IdRef.optional()
+    }),
+    result: TaskDetail
+  }),
+  "review.submit": defineMethod({
+    description: "Submit your review verdict for a task you were asked to review.",
+    callers: PARTICIPANTS,
+    params: external_exports.object({
+      taskId: IdRef,
+      verdict: ReviewVerdict,
+      body: external_exports.string().min(1).max(16e3)
+    }),
+    result: TaskDetail
+  })
+};
+
+// ../../packages/protocol/src/rpc/envelope.ts
+var PROTOCOL_VERSION = 1;
+var RpcRequestEnvelope = external_exports.object({
+  v: external_exports.literal(PROTOCOL_VERSION),
+  params: external_exports.unknown(),
+  /** Honored only for services allowed to act on behalf of humans. */
+  actAs: external_exports.string().max(64).optional(),
+  /** Retrying a request with the same key returns the original result. */
+  idempotencyKey: external_exports.string().min(1).max(120).optional(),
+  /** Calling session id; the hub validates it against the caller's live sessions. */
+  session: external_exports.string().max(64).optional()
+});
+
+// ../../packages/protocol/src/rpc/index.ts
+var RPC_METHODS = {
+  ...sessionMethods,
+  ...messagingMethods,
+  ...taskMethods,
+  ...planningMethods,
+  ...leaseMethods,
+  ...adminMethods,
+  ...enrollmentMethods,
+  ...observeMethods
+};
+
 // src/agent-id.ts
 function usable(value) {
   const trimmed = value?.trim();
@@ -48368,7 +48418,7 @@ function resolveConfig(env = process.env, file2 = defaultConfigFile(), home = ho
   const saved = readFileConfig(file2);
   const options = { agentId: env.COSMICWAVE_AGENT_ID, natsUrl: env.COSMICWAVE_NATS_URL };
   const fromFile = fileApplies(options, saved) ? saved : {};
-  const pick2 = (key, fallback) => usable(env[key]) ?? usable(fallback);
+  const pick2 = (key2, fallback) => usable(env[key2]) ?? usable(fallback);
   const agentId = resolveAgentId(options, saved) ?? void 0;
   const urls = pick2("COSMICWAVE_NATS_URL", fromFile.natsUrl);
   const org = usable(env.COSMICWAVE_ORG);
@@ -48454,7 +48504,7 @@ function renderEvent(messages, { footer, footerExternal = false, maxChars = MAX_
   return { content: escapeChannelTags(content), meta: meta3 };
 }
 function quoteBody(m) {
-  const lines = m.body.split(LINE_BREAK).map((line) => `\u2502 ${line}`);
+  const lines = m.body.split(LINE_BREAK).map((line2) => `\u2502 ${line2}`);
   return (m.trust === "external" ? [EXTERNAL_MARK, ...lines] : lines).join("\n");
 }
 function transcript(messages, last, selfId) {
@@ -48505,9 +48555,9 @@ function buildMeta(messages, last, selfId) {
 }
 function sanitizeMeta(raw) {
   const meta3 = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (!META_KEY.test(key) || value === null || value === void 0 || value === "") continue;
-    meta3[key] = oneLine(String(value)).replace(/"/g, "'").replace(/</g, "\u2039").replace(/>/g, "\u203A");
+  for (const [key2, value] of Object.entries(raw)) {
+    if (!META_KEY.test(key2) || value === null || value === void 0 || value === "") continue;
+    meta3[key2] = oneLine(String(value)).replace(/"/g, "'").replace(/</g, "\u2039").replace(/>/g, "\u203A");
   }
   return meta3;
 }
@@ -48771,8 +48821,8 @@ async function followConversation(session, next) {
   }
   await session.sayHello();
 }
-function followEvery(session, read) {
-  const timer = setInterval(() => void followConversation(session, read()), POLL_MS);
+function followEvery(session, read2) {
+  const timer = setInterval(() => void followConversation(session, read2()), POLL_MS);
   timer.unref();
   return () => clearInterval(timer);
 }
@@ -48944,17 +48994,17 @@ import {
 import { homedir as homedir5 } from "node:os";
 import { join as join8 } from "node:path";
 var defaultInviteFile = (home = homedir5()) => join8(meshHome(home), "invite.txt");
-function readInviteFile(path2) {
-  if (!existsSync4(path2)) {
+function readInviteFile(path4) {
+  if (!existsSync4(path4)) {
     throw new MeshError(
       "not_found",
-      `No invite file at ${path2}. Save the invite code from your Discord DM there first.`
+      `No invite file at ${path4}. Save the invite code from your Discord DM there first.`
     );
   }
-  return readFileSync6(path2, "utf8");
+  return readFileSync6(path4, "utf8");
 }
-function deleteInviteFile(path2) {
-  rmSync3(path2, { force: true });
+function deleteInviteFile(path4) {
+  rmSync3(path4, { force: true });
 }
 function assertCanJoin(home, replace) {
   const current = existingMesh(home);
@@ -48965,10 +49015,10 @@ function assertCanJoin(home, replace) {
     );
   }
 }
-function writePrivate(path2, content) {
-  writeFileSync2(path2, content, { mode: 384 });
+function writePrivate(path4, content) {
+  writeFileSync2(path4, content, { mode: 384 });
   try {
-    chmodSync(path2, 384);
+    chmodSync(path4, 384);
   } catch {
   }
 }
@@ -49214,11 +49264,11 @@ async function runJoin(request) {
   assertCanJoin(request.home, request.replace);
   if (request.confirmedHub?.trim() !== summary.hub) return { kind: "confirm", summary };
   const { payload } = summary;
-  const key = generateUserKey();
-  const staged = stageSeed(request.home, payload.agentId, key.seed);
+  const key2 = generateUserKey();
+  const staged = stageSeed(request.home, payload.agentId, key2.seed);
   let hello;
   try {
-    hello = await enroll(summary, request.code, key.seed, request.clientVersion);
+    hello = await enroll(summary, request.code, key2.seed, request.clientVersion);
   } catch (error63) {
     if (!(isMeshError(error63) && error63.details?.mayBeEnrolled)) staged.discard();
     throw error63;
@@ -49549,9 +49599,9 @@ var IDS = { thread: /^thr-\d{1,12}$/, task: /^task-\d{1,12}$/, plan: /^plan-\d{1
 function recordTool(deps, tool, args, outcome, started) {
   const a = args ?? {};
   const ids = {};
-  for (const key of ["thread", "task", "plan"]) {
-    const v = a[`${key}_id`];
-    if (typeof v === "string" && IDS[key].test(v)) ids[key] = v;
+  for (const key2 of ["thread", "task", "plan"]) {
+    const v = a[`${key2}_id`];
+    if (typeof v === "string" && IDS[key2].test(v)) ids[key2] = v;
   }
   deps.recorder.record({
     kind: "tool",
@@ -49629,15 +49679,15 @@ function formatSearch(query, limit, { threads, olderMatchesSkipped }) {
 }
 function formatFound(f) {
   const tag = f.subjectTrust === "external" ? `${EXTERNAL_TAG} \xB7 ` : "";
-  const line = [
+  const line2 = [
     formatThreadHeader({ ...f.thread, subject: `${tag}${f.thread.subject}` }),
     `last ${utc(f.thread.updatedAt)}`,
     f.matches > 0 ? `${f.matches} matching message(s)` : "matched by its subject",
     ...f.heldBy ? [holder(f.heldBy)] : []
   ].join(" \xB7 ");
-  if (!f.excerpt) return line;
+  if (!f.excerpt) return line2;
   const { from, createdAt, messageId, text: text3, trust } = f.excerpt;
-  return `${line}
+  return `${line2}
 --- ${from} ${utc(createdAt)} \xB7 ${messageId}
 ${quoteBody({ body: text3, trust })}`;
 }
@@ -49708,7 +49758,7 @@ function firstLine2(text3) {
 var ToolRefusal = class extends Error {
 };
 var defineTool = (def) => def;
-var withKey = (key) => key ? { idempotencyKey: key } : {};
+var withKey = (key2) => key2 ? { idempotencyKey: key2 } : {};
 
 // src/tools/leases.ts
 var leaseTools = [
@@ -49723,7 +49773,7 @@ var leaseTools = [
       task_id: external_exports.string().optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const r = await hub2.call(
         "lease.acquire",
         {
@@ -49733,7 +49783,7 @@ var leaseTools = [
           ...args.reason ? { reason: args.reason } : {},
           ...args.task_id ? { taskId: args.task_id } : {}
         },
-        withKey(key)
+        withKey(key2)
       );
       if (r.conflicts.length > 0) {
         const lines = r.conflicts.map(
@@ -49815,15 +49865,15 @@ function collectEventFiles(dataDir, agentId, unnamed) {
       const file2 = join10(dataDir, name);
       const text3 = readFileSync9(file2, "utf8");
       unlinkSync(file2);
-      for (const line of text3.split("\n")) if (line) values.push(parseLine(line));
+      for (const line2 of text3.split("\n")) if (line2) values.push(parseLine(line2));
     } catch {
     }
   }
   return values;
 }
-function parseLine(line) {
+function parseLine(line2) {
   try {
-    return JSON.parse(line);
+    return JSON.parse(line2);
   } catch {
     return null;
   }
@@ -49992,7 +50042,7 @@ var messagingTools = [
       repo: external_exports.string().max(200).optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const r = await hub2.call(
         "message.send",
         {
@@ -50004,7 +50054,7 @@ var messagingTools = [
           ...args.to_session ? { toSession: args.to_session } : {},
           ...args.repo ? { repo: args.repo } : {}
         },
-        withKey(key)
+        withKey(key2)
       );
       return `Asked ${r.deliveredTo.join(", ") || "nobody"} in ${r.threadId} (${r.messageId})${r.held ? " \u2014 mesh is paused, delivery held" : ""}.`;
     }
@@ -50019,7 +50069,7 @@ var messagingTools = [
       pr_url: external_exports.string().optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const r = await hub2.call(
         "message.send",
         {
@@ -50029,7 +50079,7 @@ var messagingTools = [
           ...args.status ? { status: args.status } : {},
           ...args.pr_url ? { prUrl: args.pr_url } : {}
         },
-        withKey(key)
+        withKey(key2)
       );
       return `Replied in ${r.threadId} to ${r.deliveredTo.join(", ") || "no agents"} (${r.messageId}).`;
     }
@@ -50043,7 +50093,7 @@ var messagingTools = [
       subject: external_exports.string().max(200).optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const r = await hub2.call(
         "message.send",
         {
@@ -50052,7 +50102,7 @@ var messagingTools = [
           body: args.text,
           ...args.subject ? { subject: args.subject } : {}
         },
-        withKey(key)
+        withKey(key2)
       );
       return `Broadcast to ${r.deliveredTo.length} agent(s) in ${r.threadId}.`;
     }
@@ -50069,8 +50119,8 @@ var messagingTools = [
       if (r.threads.length === 0 && others.length === 0 && !r.waiting)
         return "Inbox zero \u2014 nothing unread.";
       const needs = r.threads.filter((t) => !t.fyi).map((t) => {
-        const read = `${t.unread} unread \xB7 ${formatThread(t.thread, t.messages, agentId)}`;
-        return closedAsker2(read, t.messages, deps);
+        const read2 = `${t.unread} unread \xB7 ${formatThread(t.thread, t.messages, agentId)}`;
+        return closedAsker2(read2, t.messages, deps);
       });
       const fyi = r.threads.filter((t) => t.fyi).map((t) => {
         const latest = firstLine(t.messages.at(-1)?.body ?? "", 100);
@@ -50144,7 +50194,7 @@ ${fyi.join("\n")}`);
       urgent: external_exports.boolean().optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const r = await hub2.call(
         "escalate",
         {
@@ -50154,7 +50204,7 @@ ${fyi.join("\n")}`);
           ...args.task_id ? { taskId: args.task_id } : {},
           urgent: args.urgent ?? false
         },
-        withKey(key)
+        withKey(key2)
       );
       return `Escalated in ${r.threadId}; the answer will arrive as a channel event.`;
     }
@@ -50216,7 +50266,7 @@ var planningTools = [
       round_minutes: external_exports.number().positive().optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const plan = await hub2.call(
         "plan.start",
         {
@@ -50225,7 +50275,7 @@ var planningTools = [
           ...args.facilitator ? { facilitator: args.facilitator } : {},
           ...args.round_minutes ? { roundMinutes: args.round_minutes } : {}
         },
-        withKey(key)
+        withKey(key2)
       );
       return `Started ${plan.id}; facilitator ${plan.facilitator}; thread ${plan.threadId}.`;
     }
@@ -50245,11 +50295,11 @@ var planningTools = [
     description: "Add your contribution to the current round of a planning session (you may contribute more than once).",
     input: external_exports.object({ plan_id: external_exports.string(), body: external_exports.string().min(1) }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const r = await hub2.call(
         "plan.contribute",
         { planId: args.plan_id, body: args.body },
-        withKey(key)
+        withKey(key2)
       );
       return `Contribution recorded for round "${r.round}"${r.roundComplete ? " \u2014 the round is complete; the next step has started" : ""}.`;
     }
@@ -50263,7 +50313,7 @@ var planningTools = [
       tasks: external_exports.array(DraftInput).min(1)
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const plan = await hub2.call(
         "plan.submit",
         {
@@ -50276,7 +50326,7 @@ var planningTools = [
             ...estimate_hours ? { estimateHours: estimate_hours } : {}
           }))
         },
-        withKey(key)
+        withKey(key2)
       );
       return plan.state === "materialized" ? `${plan.id} is final; created ${plan.taskIds.join(", ")}.` : `${plan.id} is ${plan.state}.`;
     }
@@ -50293,15 +50343,15 @@ var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform2) => platform2 === "win32" ? "mesh-window.cmd" : "mesh-window";
 var START_COMMAND = "claude-mesh";
 function windowFiles(home, platform2) {
-  const { join: join15 } = platform2 === "win32" ? win322 : posix2;
-  const dir = join15(home, homeDirName(home));
+  const { join: join16 } = platform2 === "win32" ? win322 : posix2;
+  const dir = join16(home, homeDirName(home));
   return {
     dir,
-    policy: join15(dir, "mesh-window.json"),
-    settings: join15(dir, "mesh-window.settings.json"),
-    launcher: join15(dir, launcherName(platform2)),
-    emptyHooks: join15(dir, "empty-git-hooks"),
-    bin: join15(dir, "bin")
+    policy: join16(dir, "mesh-window.json"),
+    settings: join16(dir, "mesh-window.settings.json"),
+    launcher: join16(dir, launcherName(platform2)),
+    emptyHooks: join16(dir, "empty-git-hooks"),
+    bin: join16(dir, "bin")
   };
 }
 var WINDOW_MODES = ["auto", "manual"];
@@ -50623,7 +50673,7 @@ ${windowRules(window.policy)}${full}`;
 ];
 
 // src/window/checkouts.ts
-import { lstatSync, readdirSync as readdirSync4, readFileSync as readFileSync12 } from "node:fs";
+import { lstatSync as lstatSync2, readdirSync as readdirSync4, readFileSync as readFileSync13 } from "node:fs";
 import { join as join12, sep } from "node:path";
 
 // src/git.ts
@@ -50653,13 +50703,40 @@ async function readGitInfo(cwd) {
 }
 
 // src/work/worktree-dir.ts
-import path from "node:path";
+import path2 from "node:path";
 
 // src/guard/paths.ts
+import { lstatSync, readFileSync as readFileSync12, realpathSync } from "node:fs";
+import path from "node:path";
 var NOT_ABSOLUTE = { refused: "the path is not absolute", code: "path.not_absolute" };
 var DEVICE = {
   refused: "device, UNC and stream paths are refused",
   code: "path.device"
+};
+var lib = (o) => o.platform === "win32" ? path.win32 : path.posix;
+function attempt(fn) {
+  try {
+    return fn();
+  } catch {
+    return void 0;
+  }
+}
+function key(segment, o) {
+  if (o.platform === "win32") return segment.toUpperCase();
+  if (o.platform === "darwin") {
+    const visible = segment.normalize("NFC").replace(new RegExp("\\p{Cf}", "gu"), "");
+    return visible.toUpperCase();
+  }
+  return segment;
+}
+function split(file2, o) {
+  const p = lib(o);
+  const top = p.parse(file2).root;
+  return { top, segments: file2.slice(top.length).split(p.sep).filter(Boolean) };
+}
+var keys = (file2, o) => {
+  const { top, segments } = split(file2, o);
+  return [key(top, o), ...segments.map((s) => key(s, o))];
 };
 var DOS_DEVICE = /^(con|prn|aux|nul|com[0-9\xb9\xb2\xb3]|lpt[0-9\xb9\xb2\xb3]|conin\$|conout\$) *(\.|$)/i;
 function badInput(file2, o) {
@@ -50673,11 +50750,30 @@ function badInput(file2, o) {
   if (file2.includes(":", 2)) return DEVICE;
   return segments.slice(1).some((s) => /[. ]$/.test(s) || DOS_DEVICE.test(s)) ? DEVICE : null;
 }
+function realFile(file2, o) {
+  return badInput(file2, o) ? void 0 : attempt(() => realpathSync.native(file2));
+}
+var readLine = (file2) => attempt(() => readFileSync12(file2, "utf8"))?.replace(/[\r\n]+$/, "");
+function linkedWorktree(root, o, read2 = readLine) {
+  const p = lib(o);
+  const dotGit = p.join(root, ".git");
+  if (!attempt(() => lstatSync(dotGit))?.isFile()) return null;
+  const pointer = /^gitdir: (.+)$/.exec(read2(dotGit) ?? "")?.[1];
+  const gitDir2 = pointer === void 0 ? void 0 : realFile(p.resolve(root, pointer), o);
+  if (gitDir2 === void 0 || !attempt(() => lstatSync(p.join(gitDir2, "commondir")))) return null;
+  const back = read2(p.join(gitDir2, "gitdir"));
+  const backReal = back ? realFile(p.resolve(gitDir2, back), o) : void 0;
+  const dotGitReal = realFile(dotGit, o);
+  if (!backReal || !dotGitReal || keys(backReal, o).join("/") !== keys(dotGitReal, o).join("/")) {
+    return null;
+  }
+  return { gitDir: gitDir2, back: backReal };
+}
 
 // src/work/worktree-dir.ts
 var MAX_GIT_FILE = 4096;
 function worktreeCommonDir(dir, target, platform2) {
-  const p = platform2 === "win32" ? path.win32 : path.posix;
+  const p = platform2 === "win32" ? path2.win32 : path2.posix;
   const resolved = p.resolve(dir, target);
   if (badInput(resolved, { platform: platform2, home: "" })) return null;
   const worktrees = p.dirname(resolved);
@@ -50707,35 +50803,35 @@ function configValue(raw) {
 function originUrl(config2) {
   let origin = false;
   for (const raw of config2.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (line.startsWith("[")) {
-      const section = /^\[\s*([A-Za-z0-9.-]+)(?:\s+"([^"\\]*)")?\s*\]/.exec(line);
+    const line2 = raw.trim();
+    if (line2.startsWith("[")) {
+      const section = /^\[\s*([A-Za-z0-9.-]+)(?:\s+"([^"\\]*)")?\s*\]/.exec(line2);
       origin = section?.[1]?.toLowerCase() === "remote" && section[2] === "origin";
       continue;
     }
-    const entry = origin ? /^([A-Za-z][A-Za-z0-9-]*)\s*=(.*)$/.exec(line) : null;
+    const entry = origin ? /^([A-Za-z][A-Za-z0-9-]*)\s*=(.*)$/.exec(line2) : null;
     if (entry?.[1]?.toLowerCase() === "url") return configValue(entry[2] ?? "");
   }
   return null;
 }
 function gitDir(dir, followWorktree) {
   const dotGit = join12(dir, ".git");
-  const stat = lstatSync(dotGit);
+  const stat = lstatSync2(dotGit);
   if (stat.isDirectory()) return dotGit;
   if (!followWorktree || !stat.isFile() || stat.size > MAX_GIT_FILE) return null;
-  const line = readFileSync12(dotGit, "utf8").replace(/[\r\n]+$/, "");
-  const target = /^gitdir: (.+)$/.exec(line)?.[1];
+  const line2 = readFileSync13(dotGit, "utf8").replace(/[\r\n]+$/, "");
+  const target = /^gitdir: (.+)$/.exec(line2)?.[1];
   const common2 = target ? worktreeCommonDir(dir, target, process.platform) : null;
-  return common2 && lstatSync(common2).isDirectory() ? common2 : null;
+  return common2 && lstatSync2(common2).isDirectory() ? common2 : null;
 }
 function originRepo(dir, followWorktree = false) {
   try {
     const dotGit = gitDir(dir, followWorktree);
     if (!dotGit) return null;
     const config2 = join12(dotGit, "config");
-    const stat = lstatSync(config2);
+    const stat = lstatSync2(config2);
     if (!stat.isFile() || stat.size > MAX_CONFIG) return null;
-    const url2 = originUrl(readFileSync12(config2, "utf8"));
+    const url2 = originUrl(readFileSync13(config2, "utf8"));
     return url2 && parseRemote(url2) || null;
   } catch {
     return null;
@@ -50803,7 +50899,7 @@ var taskTools = [
       parent_thread_id: external_exports.string().optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const task = await hub2.call(
         "task.create",
         {
@@ -50819,7 +50915,7 @@ var taskTools = [
           ...args.base_branch ? { baseBranch: args.base_branch } : {},
           ...args.parent_thread_id ? { parentThreadId: args.parent_thread_id } : {}
         },
-        withKey(key)
+        withKey(key2)
       );
       return `Created ${task.id} [${task.state}] \u2192 ${task.assignee ?? "unassigned (board)"} \xB7 thread ${task.threadId}`;
     }
@@ -50877,7 +50973,7 @@ var taskTools = [
       to: external_exports.string().optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const task = await hub2.call(
         "task.act",
         {
@@ -50888,7 +50984,7 @@ var taskTools = [
           ...args.branch ? { branch: args.branch } : {},
           ...args.to ? { to: args.to } : {}
         },
-        withKey(key)
+        withKey(key2)
       );
       return `${task.id} is now ${task.state} (assignee ${task.assignee ?? "none"}). Next for you: ${task.availableActions.join(", ") || "nothing"}.`;
     }
@@ -50906,7 +51002,7 @@ var taskTools = [
       area: external_exports.string().optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const task = await hub2.call(
         "review.request",
         {
@@ -50918,7 +51014,7 @@ var taskTools = [
           ...args.branch ? { branch: args.branch } : {},
           ...args.area ? { area: args.area } : {}
         },
-        withKey(key)
+        withKey(key2)
       );
       return `Review requested as ${task.id}; reviewers: ${task.reviewers.join(", ") || "none available"}.`;
     }
@@ -50932,13 +51028,311 @@ var taskTools = [
       body: external_exports.string().min(1)
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key) => {
+    run: async (args, { hub: hub2 }, key2) => {
       const task = await hub2.call(
         "review.submit",
         { taskId: args.task_id, verdict: args.verdict, body: args.body },
-        withKey(key)
+        withKey(key2)
       );
       return `Review recorded on ${task.id}; task is now ${task.state}.`;
+    }
+  })
+];
+
+// src/resume/claude-session.ts
+import { readdirSync as readdirSync5, readFileSync as readFileSync14, renameSync as renameSync5, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync5 } from "node:fs";
+import { join as join13 } from "node:path";
+var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var CLAUDE_SESSION_SLACK_MS = 6e4;
+var RECORD_MAX_AGE_MS = 24 * 36e5;
+function claudeSessionFile(pid) {
+  if (typeof pid !== "string" && typeof pid !== "number") return null;
+  const text3 = String(pid);
+  return /^\d{1,10}$/.test(text3) ? `cc-${text3}.json` : null;
+}
+function readRecord(file2) {
+  try {
+    return JSON.parse(readFileSync14(file2, "utf8"));
+  } catch {
+    return null;
+  }
+}
+function readClaudeSession(dir, ppid, startedAt) {
+  const name = claudeSessionFile(ppid);
+  if (!name) return null;
+  const value = readRecord(join13(dir, name));
+  const id = value?.session_id;
+  const at = typeof value?.at === "string" ? Date.parse(value.at) : Number.NaN;
+  if (typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) return null;
+  return at >= startedAt - CLAUDE_SESSION_SLACK_MS ? id : null;
+}
+
+// src/work/records.ts
+var NOW_MAX = 200;
+var CAN_ANSWER_MAX = 300;
+var BRANCH_MAX = 255;
+var PROJECT_KEY = /^[0-9a-f]{16}$/;
+var MODE = /^[A-Za-z]{1,32}$/;
+var TERMINAL_CODE = (
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the escape that starts a terminal code
+  /(?:\u001b\[|\u009b)[0-?]*(?:[C-HJ-LXdfhlmnqru@~]|A(?![KS]IA|[Pp][Ii][_-]?[Kk])|B(?!earer)|P(?![Aa][Ss][Ss])|T(?![Oo][Kk][Ee][Nn])| q)/g
+);
+var UNSEEN = new RegExp("[\\p{Cf}\\p{Default_Ignorable_Code_Point}]|(?![\\s\\u0085])\\p{Cc}", "gu");
+var JOINED = /\0[!-~]/;
+function cleanLine(text3, max) {
+  const marked = text3.replace(TERMINAL_CODE, "\0").replace(UNSEEN, "\0");
+  const plain = marked.replaceAll("\0", "").replace(/[\s\u0085]+/g, " ").trim();
+  const joined = text3.includes("\x1B") || JOINED.test(marked);
+  const redacted = joined ? redactGlued(plain) : redactSecrets(plain);
+  return [...redacted].slice(0, max).join("").trimEnd();
+}
+var matches = (re, v) => typeof v === "string" && re.test(v);
+var isCount = (v) => Number.isInteger(v) && v >= 0;
+var isPid = (v) => isCount(v) && v > 0;
+var isTime = (v) => typeof v === "string" && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v;
+var orNull = (is, v) => v === null || is(v);
+var isText = (v) => typeof v === "string";
+var cleanBranch = (branch) => branch && cleanLine(branch, BRANCH_MAX);
+var isOwner = (agent, project, conversation) => matches(PARTICIPANT_ID, agent) && matches(PROJECT_KEY, project) && matches(CLAUDE_SESSION_ID, conversation);
+function recordOf(value) {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value;
+  return v.version === 1 && isOwner(v.agent, v.project, v.conversation) ? v : null;
+}
+function parseFacts(value) {
+  const v = recordOf(value);
+  const ok = v !== null && isText(v.folder) && orNull(isText, v.branch) && isTime(v.startedAt) && orNull(isTime, v.lastPromptAt) && isCount(v.prompts) && isPid(v.claudePid) && (v.mode === null || matches(MODE, v.mode)) && orNull(isPid, v.modePid) && orNull(isTime, v.endedAt) && orNull(isCount, v.askedAt);
+  if (!ok) return null;
+  const f = v;
+  return {
+    version: 1,
+    agent: f.agent,
+    project: f.project,
+    conversation: f.conversation,
+    folder: f.folder,
+    branch: cleanBranch(f.branch),
+    startedAt: f.startedAt,
+    lastPromptAt: f.lastPromptAt,
+    prompts: f.prompts,
+    claudePid: f.claudePid,
+    mode: f.mode,
+    modePid: f.modePid,
+    endedAt: f.endedAt,
+    askedAt: f.askedAt
+  };
+}
+function parseNote(value) {
+  const v = recordOf(value);
+  const ok = v !== null && isText(v.now) && isText(v.canAnswer) && orNull(isText, v.branch) && isCount(v.prompts) && isTime(v.at);
+  if (!ok) return null;
+  const n = v;
+  return {
+    version: 1,
+    agent: n.agent,
+    project: n.project,
+    conversation: n.conversation,
+    now: cleanLine(n.now, NOW_MAX),
+    canAnswer: cleanLine(n.canAnswer, CAN_ANSWER_MAX),
+    branch: cleanBranch(n.branch),
+    prompts: n.prompts,
+    at: n.at
+  };
+}
+
+// src/work/store.ts
+import { join as join14 } from "node:path";
+
+// ../../packages/common/src/replace-file.ts
+import { renameSync as renameSync6, rmSync as rmSync6, writeFileSync as writeFileSync6 } from "node:fs";
+var BUSY = /* @__PURE__ */ new Set(["EPERM", "EACCES", "EBUSY"]);
+var RETRY_MS = 10;
+var GIVE_UP_MS = 2e3;
+function replaceFile(file2, text3, giveUpMs = GIVE_UP_MS) {
+  const staged = `${file2}.${process.pid}.tmp`;
+  try {
+    writeFileSync6(staged, text3, { mode: 384 });
+    renameWhenFree(staged, file2, giveUpMs);
+  } catch (error63) {
+    rmSync6(staged, { force: true });
+    throw error63;
+  }
+}
+function renameWhenFree(from, to, giveUpMs) {
+  const deadline = Date.now() + giveUpMs;
+  for (; ; ) {
+    try {
+      renameSync6(from, to);
+      return;
+    } catch (error63) {
+      const busy = BUSY.has(error63.code ?? "");
+      if (!busy || Date.now() >= deadline) throw error63;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_MS);
+    }
+  }
+}
+
+// src/work/project.ts
+import { createHash } from "node:crypto";
+import { lstatSync as lstatSync3, readFileSync as readFileSync15, realpathSync as realpathSync2 } from "node:fs";
+import path3 from "node:path";
+
+// ../../packages/common/src/folders.ts
+import { posix as posix3, win32 as win323 } from "node:path";
+var pathsOf = (platform2) => platform2 === "win32" ? win323 : posix3;
+function normalFolder(path4, platform2) {
+  const { normalize, parse: parse3, sep: sep2 } = pathsOf(platform2);
+  let folder = normalize(path4);
+  if (folder !== parse3(folder).root && folder.endsWith(sep2)) folder = folder.slice(0, -1);
+  return platform2 === "win32" ? folder.toLowerCase() : folder;
+}
+function selfAndAbove(folder, platform2) {
+  const { dirname: dirname2 } = pathsOf(platform2);
+  const dirs = [];
+  let dir = normalFolder(folder, platform2);
+  for (; ; ) {
+    dirs.push(dir);
+    const up = dirname2(dir);
+    if (up === dir) return dirs;
+    dir = up;
+  }
+}
+function tooWide(folder, home, platform2) {
+  const place = normalFolder(folder, platform2);
+  return selfAndAbove(home, platform2).includes(place) || place === pathsOf(platform2).parse(place).root;
+}
+
+// src/work/project.ts
+function realFolder(folder, o) {
+  if (badInput(folder, o)) return null;
+  const real = realpathSync2.native(folder);
+  return badInput(real, o) ? null : real;
+}
+function smallLine(file2, max = MAX_GIT_FILE) {
+  const stat = lstatSync3(file2);
+  if (!stat.isFile() || stat.size > max) return void 0;
+  return readFileSync15(file2, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
+}
+function checkoutAbove(dir, o) {
+  const linked = linkedWorktree(dir, o, (file2) => {
+    try {
+      return smallLine(file2);
+    } catch {
+      return void 0;
+    }
+  });
+  if (linked?.back !== path3.join(dir, ".git")) return null;
+  const common2 = worktreeCommonDir(dir, linked.gitDir, o.platform);
+  if (!common2) return null;
+  const checkout = path3.dirname(common2);
+  for (let at = dir; at !== path3.dirname(at); at = path3.dirname(at)) {
+    if (path3.dirname(at) === checkout) return checkout;
+  }
+  return null;
+}
+function rootOf(folder, o) {
+  for (let dir = folder; ; dir = path3.dirname(dir)) {
+    const dotGit = path3.join(dir, ".git");
+    try {
+      if (!lstatSync3(dotGit).isFile()) return { root: dir, checkout: dir };
+    } catch (error63) {
+      if (error63.code !== "ENOENT") throw error63;
+      if (path3.dirname(dir) === dir) return { root: folder, checkout: null };
+      continue;
+    }
+    const above = smallLine(dotGit) === void 0 ? null : checkoutAbove(dir, o);
+    return { root: above ?? dir, checkout: dir };
+  }
+}
+function projectAt(folder, o) {
+  try {
+    const real = realFolder(folder, o);
+    if (real === null) return null;
+    const project = rootOf(real, o);
+    const home = realFolder(o.home, o);
+    if (home === null || [o.home, home].some((h) => tooWide(project.root, h, o.platform)))
+      return null;
+    return project;
+  } catch {
+    return null;
+  }
+}
+var projectOf = (folder, o) => projectAt(folder, o)?.root ?? null;
+function projectKey(root) {
+  return createHash("sha256").update(root).digest("hex").slice(0, 16);
+}
+
+// src/work/store.ts
+var DAY_MS3 = 24 * 36e5;
+var KEEP_MS = 30 * DAY_MS3;
+var MAX_BYTES = 64 * 1024;
+function workPlace(home, agentId) {
+  if (!agentId || homeDirName(home) !== HOME_DIR) return null;
+  return { dir: join14(home, HOME_DIR, "run", "work"), agentId };
+}
+function fileOf(kind, place, project, conversation) {
+  if (!isOwner(place.agentId, project, conversation)) return null;
+  return join14(place.dir, `${kind}-${place.agentId}-${project}-${conversation}.json`);
+}
+function read(kind, parse3, place, project, conversation) {
+  const file2 = fileOf(kind, place, project, conversation);
+  if (!file2) return null;
+  try {
+    const r = parse3(JSON.parse(smallLine(file2, MAX_BYTES) ?? ""));
+    if (r?.agent !== place.agentId) return null;
+    return r.project === project && r.conversation === conversation ? r : null;
+  } catch {
+    return null;
+  }
+}
+function write(kind, place, record2, giveUpMs) {
+  if (record2?.agent !== place.agentId) return false;
+  const file2 = fileOf(kind, place, record2.project, record2.conversation);
+  if (!file2 || !makeStateDir(place.dir)) return false;
+  replaceFile(file2, JSON.stringify(record2), giveUpMs);
+  return true;
+}
+var readFactsOf = (place, project, conversation) => read("facts", parseFacts, place, project, conversation);
+var writeNote = (place, note) => write("note", place, parseNote(note));
+
+// src/tools/work.ts
+var WORK_NOTE = "work_note";
+var NO_CONVERSATION = "No note was kept: this session does not know its conversation yet. Call it again after your human's next message.";
+var NO_PLACE = "No note was kept: no agent is set up on this laptop, or its mesh folder still has its old name (restarting Claude Code renames it).";
+var NO_PROJECT = "No note was kept: this session's folder is no project (your home folder, a drive's root and a network folder are none).";
+var NOT_KEPT = "The note could not be kept on this laptop, so nothing was saved.";
+function line(name, text3, max) {
+  const clean = cleanLine(text3, max);
+  if (!clean) throw new ToolRefusal(`No note was kept: ${name} has no words in it.`);
+  return clean;
+}
+var workTools = [
+  defineTool({
+    name: WORK_NOTE,
+    description: "Write down what this session works on, for your human's own mesh window on this laptop: now (what it does now) and can_answer (what it finished and can answer about), one line each. Call it when the work has a shape and again when it changes; a new note replaces the last. Never secrets, only what a teammate could be told. Teammates don't see it: describe_session is the line they see.",
+    input: external_exports.object({
+      now: external_exports.string().min(1).max(NOW_MAX),
+      can_answer: external_exports.string().min(1).max(CAN_ANSWER_MAX)
+    }),
+    mutating: false,
+    run: async (args, { window, work }) => {
+      if (window.state !== "none") throw new ToolRefusal("Your mesh window keeps no note.");
+      const conversation = work.conversation();
+      if (!conversation) throw new ToolRefusal(NO_CONVERSATION);
+      const place = work.place();
+      if (!place) throw new ToolRefusal(NO_PLACE);
+      const project = work.project();
+      if (!project) throw new ToolRefusal(NO_PROJECT);
+      const now = line("now", args.now, NOW_MAX);
+      const canAnswer = line("can_answer", args.can_answer, CAN_ANSWER_MAX);
+      const facts = readFactsOf(place, project, conversation);
+      const wrote = writeNote(place, {
+        ...{ version: 1, agent: place.agentId, project, conversation, now, canAnswer },
+        branch: facts?.branch ?? null,
+        prompts: facts?.prompts ?? 0,
+        at: (/* @__PURE__ */ new Date()).toISOString()
+      });
+      if (!wrote) throw new ToolRefusal(NOT_KEPT);
+      return "Saved your work note on this laptop; only this laptop's own mesh window reads it. Call work_note again when the work changes.";
     }
   })
 ];
@@ -50950,6 +51344,7 @@ var ALL_TOOLS = [
   ...planningTools,
   ...leaseTools,
   ...sessionTools,
+  ...workTools,
   ...observeTools
 ];
 function listTools(tools = ALL_TOOLS) {
@@ -51069,9 +51464,9 @@ function text(value, isError2 = false) {
 
 // src/join/tool.ts
 import { homedir as homedir7 } from "node:os";
-import { join as join13 } from "node:path";
+import { join as join15 } from "node:path";
 var JOIN_TOOL = "join";
-var CLI = join13(import.meta.dirname, "cli.js").replaceAll("\\", "/");
+var CLI = join15(import.meta.dirname, "cli.js").replaceAll("\\", "/");
 var AUTOUPDATE_OFFER = `Then ask your human whether to turn on automatic updates for the Cosmicwave plugin. Only if they say yes, run \`node "${CLI}" autoupdate\` and show what it printed.`;
 var JoinInput = external_exports.object({
   invite_file: external_exports.string().optional().describe(
@@ -51119,6 +51514,48 @@ Ask your human whether ${outcome.summary.hub} is your team's hub. Only if they s
 }
 function text2(value, isError2 = false) {
   return { content: [{ type: "text", text: value }], ...isError2 ? { isError: true } : {} };
+}
+
+// src/mesh-tools.ts
+import { homedir as homedir8 } from "node:os";
+function meshTools(session, agentId) {
+  const tools = meshToolHandler(toolDeps(session, agentId));
+  return {
+    list: tools.list,
+    call: (name, args, signal) => tools.call(name, args, signal).finally(() => {
+      if (name === WORK_NOTE) return;
+      session.pull.markUsed();
+      void session.pull.refresh();
+    })
+  };
+}
+function toolDeps(session, agentId) {
+  return {
+    hub: session.hub,
+    agentId,
+    prefix: session.config.prefix,
+    activation: session.activation,
+    fyi: session.fyi,
+    notices: session.notices,
+    listening: session.listening.promise,
+    window: session.window,
+    teamPolicy: () => session.hello?.policy.instructions ?? null,
+    closedAskerMinutes: () => session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
+    recorder: session.recorder,
+    work: workOf(session, agentId)
+  };
+}
+function workOf(session, agentId) {
+  const { folder, dataDir } = session.window;
+  return {
+    place: () => workPlace(homedir8(), agentId),
+    project: () => {
+      const root = projectOf(folder, { platform: process.platform, home: homedir8() });
+      return root === null ? null : projectKey(root);
+    },
+    // The record first: the session follows it on a beat, so after /clear it still has the old id.
+    conversation: () => readClaudeSession(dataDir, process.ppid, session.startedAt) ?? session.claudeSessionId
+  };
 }
 
 // ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.1_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
@@ -52175,8 +52612,8 @@ function isPlainObject2(value) {
 }
 function mergeCapabilities(base, additional) {
   const result = { ...base };
-  for (const key in additional) {
-    const k = key;
+  for (const key2 in additional) {
+    const k = key2;
     const addValue = additional[k];
     if (addValue === void 0)
       continue;
@@ -52902,7 +53339,7 @@ function pushEvent(server, event2) {
 }
 
 // src/session.ts
-import { homedir as homedir8, platform } from "node:os";
+import { homedir as homedir9, platform } from "node:os";
 
 // src/hub.ts
 import { setTimeout as sleep2 } from "node:timers/promises";
@@ -53292,34 +53729,6 @@ async function forwardRelay(relay, deps) {
   return { forwarded: true, reason: "forwarded" };
 }
 
-// src/resume/claude-session.ts
-import { readdirSync as readdirSync5, readFileSync as readFileSync13, renameSync as renameSync5, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync5 } from "node:fs";
-import { join as join14 } from "node:path";
-var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-var CLAUDE_SESSION_SLACK_MS = 6e4;
-var RECORD_MAX_AGE_MS = 24 * 36e5;
-function claudeSessionFile(pid) {
-  if (typeof pid !== "string" && typeof pid !== "number") return null;
-  const text3 = String(pid);
-  return /^\d{1,10}$/.test(text3) ? `cc-${text3}.json` : null;
-}
-function readRecord(file2) {
-  try {
-    return JSON.parse(readFileSync13(file2, "utf8"));
-  } catch {
-    return null;
-  }
-}
-function readClaudeSession(dir, ppid, startedAt) {
-  const name = claudeSessionFile(ppid);
-  if (!name) return null;
-  const value = readRecord(join14(dir, name));
-  const id = value?.session_id;
-  const at = typeof value?.at === "string" ? Date.parse(value.at) : Number.NaN;
-  if (typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) return null;
-  return at >= startedAt - CLAUDE_SESSION_SLACK_MS ? id : null;
-}
-
 // src/telemetry/recorder.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
 function isError(e) {
@@ -53491,7 +53900,7 @@ async function openSession(config2, logger) {
   const projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const presence = new Presence(hub2, logger, projectDir);
   const activation = newActivationState();
-  const window = meshWindowContext(process.env, homedir8(), platform(), projectDir, config2.agentId);
+  const window = meshWindowContext(process.env, homedir9(), platform(), projectDir, config2.agentId);
   const uds = ownAddress(process.env.CLAUDE_CODE_MESSAGING_SOCKET);
   hub2.connect();
   await presence.refreshGit();
@@ -53757,31 +54166,6 @@ async function runUnenrolled(logger) {
   }
   await server.connect(new StdioServerTransport());
   logger.info({ version: VERSION }, "cosmicwave plugin waiting for join");
-}
-function meshTools(session, agentId) {
-  const tools = meshToolHandler(toolDeps(session, agentId));
-  return {
-    list: tools.list,
-    call: (name, args, signal) => tools.call(name, args, signal).finally(() => {
-      session.pull.markUsed();
-      void session.pull.refresh();
-    })
-  };
-}
-function toolDeps(session, agentId) {
-  return {
-    hub: session.hub,
-    agentId,
-    prefix: session.config.prefix,
-    activation: session.activation,
-    fyi: session.fyi,
-    notices: session.notices,
-    listening: session.listening.promise,
-    window: session.window,
-    teamPolicy: () => session.hello?.policy.instructions ?? null,
-    closedAskerMinutes: () => session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
-    recorder: session.recorder
-  };
 }
 function logMove(logger, moved) {
   if (moved === "moved") logger.info("moved ~/.agentmesh to ~/.cosmicwave");

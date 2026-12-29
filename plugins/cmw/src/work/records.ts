@@ -49,8 +49,8 @@ export interface Note extends Owner {
   at: string;
 }
 
-const NOW_MAX = 200;
-const CAN_ANSWER_MAX = 300;
+export const NOW_MAX = 200;
+export const CAN_ANSWER_MAX = 300;
 /** The longest a file system lets one part of a branch's name be. */
 const BRANCH_MAX = 255;
 

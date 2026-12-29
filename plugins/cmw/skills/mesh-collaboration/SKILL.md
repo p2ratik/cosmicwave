@@ -173,6 +173,11 @@ threads this session holds: it started them, your human took them here, or a poi
 brought them. A task, review or plan thread belongs to your mesh window: answers to your post
 there go to the window, and two sessions would speak for you in one thread.
 
+**Your work note.** Call `work_note` when the work has a shape, and again when it changes: what this
+session does now, and what it finished and can answer about. It stays on this laptop, for your
+human's own mesh window: what the work is about, never secrets, and only what a teammate could be
+told. It is not `describe_session`, which teammates see.
+
 **Handing work to the team.** `task_create` with `parent_thread_id` set to the thread the work came
 from. The window starts with nothing else, so the description is the handoff note: what you
 learned, files and lines, decisions made, what is open and who to ask. Everyone in the team's
