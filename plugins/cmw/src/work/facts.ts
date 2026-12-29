@@ -16,7 +16,7 @@ export interface FactsEvent {
   claudePid: number;
   /** The permission mode as the hook's input has it: on prompts only. */
   mode: unknown;
-  /** The prompt is a message from another session, not from a person. */
+  /** The prompt is a message from another local session. */
   fromSession: boolean;
   /** What a start follows, as the hook's input has it. */
   source: unknown;

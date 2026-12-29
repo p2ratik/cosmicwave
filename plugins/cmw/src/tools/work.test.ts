@@ -22,27 +22,34 @@ beforeEach(() => {
   ({ base } = fixture());
   place = { dir: join(base, 'work'), agentId: AGENT };
   ({ deps, calls } = fakeHub({}));
-  deps.work = { place: () => place, project: () => PROJECT, conversation: () => CONVERSATION };
+  deps.work = {
+    ...{ place: () => place, project: () => PROJECT, conversation: () => CONVERSATION },
+    branch: () => 'feature/x',
+  };
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
 const saved = () => readNote(place, PROJECT, CONVERSATION);
 
 describe('work_note', () => {
-  it('keeps both lines, with the branch and the prompt count of this conversation', async () => {
-    writeFacts(place, facts({ branch: 'feature/login', prompts: 7 }));
+  it('keeps both lines, with the branch of now and the prompt count of this conversation', async () => {
+    writeFacts(place, facts({ branch: 'main', prompts: 7 }));
     const before = Date.now();
     const result = await callTool('work_note', args, deps);
     expect(result.isError).toBeUndefined();
     const note = saved();
     expect(note).toMatchObject({ now: args.now, canAnswer: args.can_answer });
-    expect(note).toMatchObject({ branch: 'feature/login', prompts: 7 });
+    expect(note).toMatchObject({ branch: 'feature/x', prompts: 7 });
     expect(Date.parse(note?.at ?? '')).toBeGreaterThanOrEqual(before);
   });
 
-  it('knows no branch and no prompts without facts', async () => {
+  it('knows no prompts without facts, and no branch where none can be read', async () => {
     await callTool('work_note', args, deps);
-    expect(saved()).toMatchObject({ branch: null, prompts: 0 });
+    expect(saved()).toMatchObject({ branch: 'feature/x', prompts: 0 });
+    writeFacts(place, facts({ branch: 'main' }));
+    deps.work.branch = () => null;
+    await callTool('work_note', args, deps);
+    expect(saved()?.branch).toBeNull();
   });
 
   it('a second call replaces the first', async () => {

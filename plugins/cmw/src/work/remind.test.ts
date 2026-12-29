@@ -5,7 +5,7 @@ import { askForNote, noteState } from './remind';
 
 const HOUR = 3600_000;
 const line = (state: string) =>
-  `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; only your own mesh window on this laptop reads it.`;
+  `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; the note stays on this laptop, for your own mesh window.`;
 
 /** What a private session's prompt gets, on a laptop with a window set up. */
 const ask = (f: Partial<Facts>, n: Note | null, windowSetUp = () => true, marked = false) =>

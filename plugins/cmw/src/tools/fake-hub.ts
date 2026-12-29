@@ -37,7 +37,7 @@ export function fakeHub(answers: Record<string, unknown>, notes: Record<string, 
     teamPolicy: () => null,
     closedAskerMinutes: () => CLOSED_ASKER_DEFAULT_MINUTES,
     recorder: new Recorder({ max: () => 500, on: true }),
-    work: { place: () => null, project: () => null, conversation: () => null },
+    work: { place: () => null, project: () => null, branch: () => null, conversation: () => null },
   };
   return { deps, calls };
 }

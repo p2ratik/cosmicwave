@@ -565,8 +565,10 @@ Other hook events carry the session the hook ran in.
   first, each with `agent` and `receivedAt`. `text` is the timeline below. `truncated` says more
   matched than are shown.
 - **A reader older than the hub:** the caller checks the whole result against its own schemas, so
-  one event with a kind, note or code it doesn't know makes the call fail. Update that plugin or CLI,
-  or ask for a time range without the event.
+  one event with a kind, note or code it doesn't know makes the call fail. Update that plugin or CLI.
+  Until then, a caller of the RPC can leave the event's kind out with `kinds`, since the hub filters
+  before it answers. The `timeline` tool and `cmw timeline` have no option for that: there, ask for
+  a time range without the event.
 - **Reply size:** the reply carries both `events` and `text`, and NATS refuses a payload over its
   1 MB `max_payload`. So the hub keeps a reply under about 700 KB (`MAX_REPLY_BYTES`): past that it
   leaves out the oldest events and sets `truncated`.

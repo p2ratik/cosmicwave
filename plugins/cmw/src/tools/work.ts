@@ -41,11 +41,12 @@ export const workTools = [
       if (!project) throw new ToolRefusal(NO_PROJECT);
       const now = line('now', args.now, NOW_MAX);
       const canAnswer = line('can_answer', args.can_answer, CAN_ANSWER_MAX);
-      // What the hook knows now, so that it can tell later how far the work has moved on.
+      // The prompt count and the branch of now, so that the hook can tell later how far the work has
+      // moved on. Not the facts' branch: this turn may have changed it since its prompt.
       const facts = readFactsOf(place, project, conversation);
       const wrote = writeNote(place, {
         ...{ version: 1, agent: place.agentId, project, conversation, now, canAnswer },
-        branch: facts?.branch ?? null,
+        branch: work.branch(),
         prompts: facts?.prompts ?? 0,
         at: new Date().toISOString(),
       });

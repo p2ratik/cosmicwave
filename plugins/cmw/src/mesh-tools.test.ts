@@ -7,10 +7,12 @@ import type { Logger } from '@cosmicwave/common';
 import { HOME_DIR, LEGACY_HOME_DIR } from '@cosmicwave/common/mesh-home';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixture, put } from './guard/paths.fixture';
+import { setUpWindow } from './hook.fixture';
 import { meshTools } from './mesh-tools';
 import { writeClaudeSession } from './resume/claude-session';
 import { openSession } from './session';
 import { config, fakeHub } from './session.fixture';
+import { keepFacts } from './work/keep-facts';
 import { projectKey } from './work/project';
 import { CONVERSATION } from './work/records.fixture';
 import { readNote } from './work/store';
@@ -117,6 +119,22 @@ describe('work_note in a session', () => {
     for (const name of readdirSync(data)) rmSync(join(data, name));
     await tools.call('work_note', args);
     expect(noteOf(CONVERSATION)?.now).toBe(args.now);
+  });
+
+  // The facts are from when the prompt arrived, and the session may have changed branch since.
+  it('names the branch it was written on, so the next due prompt does not call it old', async () => {
+    setUpWindow(os.home, config.agentId);
+    const env = {
+      ...{ CLAUDE_PLUGIN_OPTION_AGENT_ID: config.agentId, CLAUDE_PID: String(process.ppid) },
+      CLAUDE_PROJECT_DIR: repo,
+    };
+    const input = { hook_event_name: 'UserPromptSubmit', session_id: CONVERSATION, prompt: 'go' };
+    const prompts = (n: number) => Array.from({ length: n }, () => keepFacts(input, env, os.home));
+    expect(prompts(3)).toEqual([null, null, expect.stringContaining('is missing')]);
+    put(join(repo, '.git', 'HEAD'), 'ref: refs/heads/feature/x\n');
+    await (await open()).tools.call('work_note', args);
+    expect(noteOf(CONVERSATION)).toMatchObject({ branch: 'feature/x', prompts: 3 });
+    expect(prompts(10)).toEqual(Array(10).fill(null));
   });
 
   it('refuses in the home folder, and while the mesh folder has its old name', async () => {

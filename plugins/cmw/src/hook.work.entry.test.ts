@@ -10,7 +10,7 @@ import { replyNote } from './relay/local-session';
 const AGENT = 'bob-agent';
 const SESSION = 's-aaaaaaaaaaaa';
 const MISSING =
-  'Cosmicwave: your work note is missing. Call work_note with what this session does now and what it can answer about; only your own mesh window on this laptop reads it.';
+  'Cosmicwave: your work note is missing. Call work_note with what this session does now and what it can answer about; the note stays on this laptop, for your own mesh window.';
 
 let base: string;
 let data: string;

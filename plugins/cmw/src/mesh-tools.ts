@@ -6,7 +6,8 @@ import type { Session } from './session';
 import { meshToolHandler } from './tools/registry';
 import type { ToolDeps } from './tools/types';
 import { WORK_NOTE } from './tools/work';
-import { projectKey, projectOf } from './work/project';
+import { branchOf } from './work/branch';
+import { projectAt, projectKey, projectOf } from './work/project';
 import { workPlace } from './work/store';
 
 /**
@@ -47,11 +48,16 @@ function toolDeps(session: Session, agentId: string): ToolDeps {
 
 function workOf(session: Session, agentId: string): ToolDeps['work'] {
   const { folder, dataDir } = session.window;
+  const options = () => ({ platform: process.platform, home: homedir() });
   return {
     place: () => workPlace(homedir(), agentId),
     project: () => {
-      const root = projectOf(folder, { platform: process.platform, home: homedir() });
+      const root = projectOf(folder, options());
       return root === null ? null : projectKey(root);
+    },
+    branch: () => {
+      const checkout = projectAt(folder, options())?.checkout;
+      return checkout ? branchOf(checkout, options()) : null;
     },
     // The record first: the session follows it on a beat, so after /clear it still has the old id.
     conversation: () =>

@@ -32,6 +32,8 @@ export interface ToolDeps {
     place(): Place | null;
     /** The `projectKey` of the session's folder, or null when that is no project. */
     project(): string | null;
+    /** The branch checked out there now, or null when none can be read. */
+    branch(): string | null;
     /** Claude Code's conversation id, or null while it is unknown. */
     conversation(): string | null;
   };

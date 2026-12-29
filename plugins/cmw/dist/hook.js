@@ -928,7 +928,7 @@ function askForNote({ facts, note, windowSetUp, marked, nowMs }) {
   if (askedAt !== null && prompts - askedAt < REPEAT_AFTER) return null;
   const state = noteState(facts, note, nowMs);
   if (state === "fine" || !windowSetUp()) return null;
-  return `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; only your own mesh window on this laptop reads it.`;
+  return `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; the note stays on this laptop, for your own mesh window.`;
 }
 
 // src/work/store.ts

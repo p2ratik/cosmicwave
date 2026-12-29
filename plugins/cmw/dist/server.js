@@ -302,8 +302,8 @@ var require_req = __commonJS({
       if (req.originalUrl) {
         _req.url = req.originalUrl;
       } else {
-        const path4 = req.path;
-        _req.url = typeof path4 === "string" ? path4 : req.url ? req.url.path || req.url : void 0;
+        const path5 = req.path;
+        _req.url = typeof path5 === "string" ? path5 : req.url ? req.url.path || req.url : void 0;
       }
       if (req.query) {
         _req.query = req.query;
@@ -473,14 +473,14 @@ var require_redact = __commonJS({
       }
       return obj;
     }
-    function parsePath(path4) {
+    function parsePath(path5) {
       const parts = [];
       let current = "";
       let inBrackets = false;
       let inQuotes = false;
       let quoteChar = "";
-      for (let i = 0; i < path4.length; i++) {
-        const char = path4[i];
+      for (let i = 0; i < path5.length; i++) {
+        const char = path5[i];
         if (!inBrackets && char === ".") {
           if (current) {
             parts.push(current);
@@ -611,10 +611,10 @@ var require_redact = __commonJS({
       return current;
     }
     function redactPaths(obj, paths, censor, remove = false) {
-      for (const path4 of paths) {
-        const parts = parsePath(path4);
+      for (const path5 of paths) {
+        const parts = parsePath(path5);
         if (parts.includes("*")) {
-          redactWildcardPath(obj, parts, censor, path4, remove);
+          redactWildcardPath(obj, parts, censor, path5, remove);
         } else {
           if (remove) {
             removeKey(obj, parts);
@@ -699,8 +699,8 @@ var require_redact = __commonJS({
           }
         } else {
           if (afterWildcard.includes("*")) {
-            const wrappedCensor = typeof censor === "function" ? (value, path4) => {
-              const fullPath = [...pathArray.slice(0, pathLength), ...path4];
+            const wrappedCensor = typeof censor === "function" ? (value, path5) => {
+              const fullPath = [...pathArray.slice(0, pathLength), ...path5];
               return censor(value, fullPath);
             } : censor;
             redactWildcardPath(current, afterWildcard, wrappedCensor, originalPath, remove);
@@ -735,8 +735,8 @@ var require_redact = __commonJS({
         return null;
       }
       const pathStructure = /* @__PURE__ */ new Map();
-      for (const path4 of pathsToClone) {
-        const parts = parsePath(path4);
+      for (const path5 of pathsToClone) {
+        const parts = parsePath(path5);
         let current = pathStructure;
         for (let i = 0; i < parts.length; i++) {
           const part = parts[i];
@@ -788,24 +788,24 @@ var require_redact = __commonJS({
       }
       return cloneSelectively(obj, pathStructure);
     }
-    function validatePath(path4) {
-      if (typeof path4 !== "string") {
+    function validatePath(path5) {
+      if (typeof path5 !== "string") {
         throw new Error("Paths must be (non-empty) strings");
       }
-      if (path4 === "") {
+      if (path5 === "") {
         throw new Error("Invalid redaction path ()");
       }
-      if (path4.includes("..")) {
-        throw new Error(`Invalid redaction path (${path4})`);
+      if (path5.includes("..")) {
+        throw new Error(`Invalid redaction path (${path5})`);
       }
-      if (path4.includes(",")) {
-        throw new Error(`Invalid redaction path (${path4})`);
+      if (path5.includes(",")) {
+        throw new Error(`Invalid redaction path (${path5})`);
       }
       let bracketCount = 0;
       let inQuotes = false;
       let quoteChar = "";
-      for (let i = 0; i < path4.length; i++) {
-        const char = path4[i];
+      for (let i = 0; i < path5.length; i++) {
+        const char = path5[i];
         if ((char === '"' || char === "'") && bracketCount > 0) {
           if (!inQuotes) {
             inQuotes = true;
@@ -819,20 +819,20 @@ var require_redact = __commonJS({
         } else if (char === "]" && !inQuotes) {
           bracketCount--;
           if (bracketCount < 0) {
-            throw new Error(`Invalid redaction path (${path4})`);
+            throw new Error(`Invalid redaction path (${path5})`);
           }
         }
       }
       if (bracketCount !== 0) {
-        throw new Error(`Invalid redaction path (${path4})`);
+        throw new Error(`Invalid redaction path (${path5})`);
       }
     }
     function validatePaths(paths) {
       if (!Array.isArray(paths)) {
         throw new TypeError("paths must be an array");
       }
-      for (const path4 of paths) {
-        validatePath(path4);
+      for (const path5 of paths) {
+        validatePath(path5);
       }
     }
     function slowRedact(options = {}) {
@@ -1002,8 +1002,8 @@ var require_redaction = __commonJS({
         if (shape[k] === null) {
           o[k] = (value) => topCensor(value, [k]);
         } else {
-          const wrappedCensor = typeof censor === "function" ? (value, path4) => {
-            return censor(value, [k, ...path4]);
+          const wrappedCensor = typeof censor === "function" ? (value, path5) => {
+            return censor(value, [k, ...path5]);
           } : censor;
           o[k] = Redact({
             paths: shape[k],
@@ -1224,7 +1224,7 @@ var require_sonic_boom = __commonJS({
     var fs = __require("fs");
     var EventEmitter = __require("events");
     var inherits = __require("util").inherits;
-    var path4 = __require("path");
+    var path5 = __require("path");
     var sleep3 = require_atomic_sleep();
     var assert2 = __require("assert");
     var BUSY_WRITE_TIMEOUT = 100;
@@ -1278,7 +1278,7 @@ var require_sonic_boom = __commonJS({
       const mode = sonic.mode;
       if (sonic.sync) {
         try {
-          if (sonic.mkdir) fs.mkdirSync(path4.dirname(file2), { recursive: true });
+          if (sonic.mkdir) fs.mkdirSync(path5.dirname(file2), { recursive: true });
           const fd = fs.openSync(file2, flags, mode);
           fileOpened(null, fd);
         } catch (err) {
@@ -1286,7 +1286,7 @@ var require_sonic_boom = __commonJS({
           throw err;
         }
       } else if (sonic.mkdir) {
-        fs.mkdir(path4.dirname(file2), { recursive: true }, (err) => {
+        fs.mkdir(path5.dirname(file2), { recursive: true }, (err) => {
           if (err) return fileOpened(err);
           fs.open(file2, flags, mode, fileOpened);
         });
@@ -2619,15 +2619,15 @@ var require_transport = __commonJS({
       if (!unquoted) {
         return false;
       }
-      let path4 = unquoted;
-      if (path4.startsWith("file://")) {
+      let path5 = unquoted;
+      if (path5.startsWith("file://")) {
         try {
-          path4 = fileURLToPath(path4);
+          path5 = fileURLToPath(path5);
         } catch {
           return false;
         }
       }
-      return isAbsolute(path4) && !existsSync6(path4);
+      return isAbsolute(path5) && !existsSync6(path5);
     }
     function stripQuotes(value) {
       const first = value[0];
@@ -13431,7 +13431,7 @@ var require_ws_transport = __commonJS({
       let protocol;
       let port;
       const host = url2.hostname;
-      const path4 = url2.pathname;
+      const path5 = url2.pathname;
       const search = url2.search || "";
       switch (srcProto) {
         case "http:":
@@ -13451,7 +13451,7 @@ var require_ws_transport = __commonJS({
           protocol = encrypted === true ? "wss:" : "ws:";
           break;
       }
-      return `${protocol}//${host}:${port}${path4}${search}`;
+      return `${protocol}//${host}:${port}${path5}${search}`;
     }
     function wsconnect(opts = {}) {
       (0, transport_1.setTransportFactory)({
@@ -21422,8 +21422,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path4) {
-      let input2 = path4;
+    function removeDotSegments(path5) {
+      let input2 = path5;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -21497,11 +21497,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path4) {
-      if (path4 === "" || path4[0] === "/") {
-        return removeDotSegments(path4);
+    function removeDotSegmentsRelative(path5) {
+      if (path5 === "" || path5[0] === "/") {
+        return removeDotSegments(path5);
       }
-      const segments = path4.split("/");
+      const segments = path5.split("/");
       const last = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -21864,8 +21864,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path4 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path4 && path4 !== "/" ? path4 : void 0;
+        const path5 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path5 && path5 !== "/" ? path5 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -25432,8 +25432,8 @@ var nodeFs = {
   renameSync,
   readFileSync,
   // agent.json is the user's alone, like every file join writes there.
-  writeFileSync: (path4, text3) => writeFileSync(path4, text3, { mode: 384 }),
-  rmSync: (path4) => rmSync(path4, { force: true })
+  writeFileSync: (path5, text3) => writeFileSync(path5, text3, { mode: 384 }),
+  rmSync: (path5) => rmSync(path5, { force: true })
 };
 function bothFoldersAdvice(home = homedir(), exists = existsSync) {
   if (exists(join(home, HOME_DIR, AGENT_FILE))) {
@@ -25582,9 +25582,9 @@ function createLogger(name, options = {}) {
 // ../../packages/common/src/paths.ts
 import { homedir as homedir3 } from "node:os";
 import { join as join3 } from "node:path";
-function expandHome(path4, home = homedir3()) {
-  if (path4 === "~") return home;
-  return /^~[\\/]/.test(path4) ? join3(home, path4.slice(2)) : path4;
+function expandHome(path5, home = homedir3()) {
+  if (path5 === "~") return home;
+  return /^~[\\/]/.test(path5) ? join3(home, path5.slice(2)) : path5;
 }
 
 // ../../packages/common/src/redact.ts
@@ -26499,10 +26499,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path4) {
-  if (!path4)
+function getElementAtPath(obj, path5) {
+  if (!path5)
     return obj;
-  return path4.reduce((acc, key2) => acc?.[key2], obj);
+  return path5.reduce((acc, key2) => acc?.[key2], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys2 = Object.keys(promisesObj);
@@ -26842,11 +26842,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path4, issues) {
+function prefixIssues(path5, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path4);
+    iss.path.unshift(path5);
     return iss;
   });
 }
@@ -27308,16 +27308,16 @@ function flattenError(error63, mapper = (issue2) => issue2.message) {
 }
 function formatError(error63, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error64, path4 = []) => {
+  const processError = (error64, path5 = []) => {
     for (const issue2 of error64.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path4, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else {
-        const fullpath = [...path4, ...issue2.path];
+        const fullpath = [...path5, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -27356,17 +27356,17 @@ function formatError(error63, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error63, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error64, path4 = []) => {
+  const processError = (error64, path5 = []) => {
     var _a3;
     for (const issue2 of error64.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path4, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else {
-        const fullpath = [...path4, ...issue2.path];
+        const fullpath = [...path5, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -27405,8 +27405,8 @@ function treeifyError(error63, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path4 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path4) {
+  const path5 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path5) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -44544,13 +44544,13 @@ function resolveRef(ref2, ctx) {
   if (!ref2.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path4 = ref2.slice(1).split("/").filter(Boolean);
-  if (path4.length === 0) {
+  const path5 = ref2.slice(1).split("/").filter(Boolean);
+  if (path5.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path4[0] === defsKey) {
-    const key2 = path4[1] === void 0 ? void 0 : decodeJSONPointerSegment(path4[1]);
+  if (path5[0] === defsKey) {
+    const key2 = path5[1] === void 0 ? void 0 : decodeJSONPointerSegment(path5[1]);
     if (!key2 || !ctx.defs[key2]) {
       throw new Error(`Reference not found: ${ref2}`);
     }
@@ -48995,17 +48995,17 @@ import {
 import { homedir as homedir5 } from "node:os";
 import { join as join8 } from "node:path";
 var defaultInviteFile = (home = homedir5()) => join8(meshHome(home), "invite.txt");
-function readInviteFile(path4) {
-  if (!existsSync4(path4)) {
+function readInviteFile(path5) {
+  if (!existsSync4(path5)) {
     throw new MeshError(
       "not_found",
-      `No invite file at ${path4}. Save the invite code from your Discord DM there first.`
+      `No invite file at ${path5}. Save the invite code from your Discord DM there first.`
     );
   }
-  return readFileSync6(path4, "utf8");
+  return readFileSync6(path5, "utf8");
 }
-function deleteInviteFile(path4) {
-  rmSync3(path4, { force: true });
+function deleteInviteFile(path5) {
+  rmSync3(path5, { force: true });
 }
 function assertCanJoin(home, replace) {
   const current = existingMesh(home);
@@ -49016,10 +49016,10 @@ function assertCanJoin(home, replace) {
     );
   }
 }
-function writePrivate(path4, content) {
-  writeFileSync2(path4, content, { mode: 384 });
+function writePrivate(path5, content) {
+  writeFileSync2(path5, content, { mode: 384 });
   try {
-    chmodSync(path4, 384);
+    chmodSync(path5, 384);
   } catch {
   }
 }
@@ -51180,9 +51180,9 @@ import path3 from "node:path";
 // ../../packages/common/src/folders.ts
 import { posix as posix3, win32 as win323 } from "node:path";
 var pathsOf = (platform2) => platform2 === "win32" ? win323 : posix3;
-function normalFolder(path4, platform2) {
+function normalFolder(path5, platform2) {
   const { normalize, parse: parse3, sep: sep2 } = pathsOf(platform2);
-  let folder = normalize(path4);
+  let folder = normalize(path5);
   if (folder !== parse3(folder).root && folder.endsWith(sep2)) folder = folder.slice(0, -1);
   return platform2 === "win32" ? folder.toLowerCase() : folder;
 }
@@ -51328,7 +51328,7 @@ var workTools = [
       const facts = readFactsOf(place, project, conversation);
       const wrote = writeNote(place, {
         ...{ version: 1, agent: place.agentId, project, conversation, now, canAnswer },
-        branch: facts?.branch ?? null,
+        branch: work.branch(),
         prompts: facts?.prompts ?? 0,
         at: (/* @__PURE__ */ new Date()).toISOString()
       });
@@ -51519,6 +51519,24 @@ function text2(value, isError2 = false) {
 
 // src/mesh-tools.ts
 import { homedir as homedir8 } from "node:os";
+
+// src/work/branch.ts
+import { lstatSync as lstatSync4 } from "node:fs";
+import path4 from "node:path";
+var ON_BRANCH = /^ref: refs\/heads\/(?!\.invalid$)(.+)$/;
+function branchOf(checkout, o) {
+  try {
+    const dotGit = path4.join(checkout, ".git");
+    const target = lstatSync4(dotGit).isDirectory() ? dotGit : /^gitdir: (.+)$/.exec(smallLine(dotGit) ?? "")?.[1];
+    const gitDir2 = target ? realFolder(path4.resolve(checkout, target), o) : null;
+    const head = gitDir2 && smallLine(path4.join(gitDir2, "HEAD"));
+    return ON_BRANCH.exec(head ?? "")?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// src/mesh-tools.ts
 function meshTools(session, agentId) {
   const tools = meshToolHandler(toolDeps(session, agentId));
   return {
@@ -51548,11 +51566,16 @@ function toolDeps(session, agentId) {
 }
 function workOf(session, agentId) {
   const { folder, dataDir } = session.window;
+  const options = () => ({ platform: process.platform, home: homedir8() });
   return {
     place: () => workPlace(homedir8(), agentId),
     project: () => {
-      const root = projectOf(folder, { platform: process.platform, home: homedir8() });
+      const root = projectOf(folder, options());
       return root === null ? null : projectKey(root);
+    },
+    branch: () => {
+      const checkout = projectAt(folder, options())?.checkout;
+      return checkout ? branchOf(checkout, options()) : null;
     },
     // The record first: the session follows it on a beat, so after /clear it still has the old id.
     conversation: () => readClaudeSession(dataDir, process.ppid, session.startedAt) ?? session.claudeSessionId
