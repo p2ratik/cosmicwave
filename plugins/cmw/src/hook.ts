@@ -23,6 +23,7 @@ import { anyFresh, isHeartbeatFile, windowAddresses } from './window/heartbeat';
 import { sessionStartOutput } from './window/session-start';
 import { windowStartState } from './window/start-state';
 import { keepFacts } from './work/keep-facts';
+import { setPin } from './work/set-pin';
 
 /**
  * The plugin's UserPromptSubmit / SessionStart / SessionEnd hook (dist/hook.js, ADR 0008):
@@ -32,8 +33,9 @@ import { keepFacts } from './work/keep-facts';
  * only the label of a verified pointer). Session start and each prompt record the conversation id
  * for the MCP server and session end deletes it. Each run also keeps a few facts about any session
  * but the mesh window in a file on the laptop (work/keep-facts.ts), never the prompt's text, and now
- * and then a prompt there gets a line that asks for the session's work note. It prints nothing
- * otherwise, never fails the prompt and always exits 0. Each line it adds leaves a timeline event
+ * and then a prompt there gets a line that asks for the session's work note. A prompt that is exactly
+ * `/cmw:hand-over off`, `answer` or `follow` sets this laptop's pin (work/pin.ts). It prints nothing
+ * otherwise, never fails the prompt and always exits 0. A line it adds leaves a timeline event
  * (which line and a count, never the prompt). Node built-ins only: it runs on every prompt.
  */
 
@@ -170,6 +172,12 @@ function pullLine(states: readonly PullState[], dirs: readonly string[]): string
   return line;
 }
 
+/** UserPromptSubmit: the line that answers a typed `/cmw:hand-over`, once its pin is written. */
+function pinLine(prompt: unknown, dirs: readonly string[]): Added | null {
+  const line = setPin(prompt, process.env, homedir());
+  return line && added(line, ownSession(dirs, Date.now()));
+}
+
 /** The line that asks a session for its work note. */
 function askLine(text: string | null, dirs: readonly string[]): Added | null {
   return text ? added({ text, note: 'work_note_asked' }, ownSession(dirs, Date.now())) : null;
@@ -188,6 +196,7 @@ function prompted(event: string, pull: string | null, all: readonly (Added | nul
   }
   for (const { line, session } of lines) {
     const { note, unread } = line;
+    if (!note) continue;
     leaveEvent('hook', session, () => ({ kind: 'hook', note, unread }));
   }
 }
@@ -219,6 +228,8 @@ async function main(): Promise<void> {
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (dir) recordConversation(event, dir, input);
+  // Before the work note's line, which a pin on `off` stops.
+  const pin = event === 'UserPromptSubmit' ? pinLine(input?.prompt, dirs) : null;
   const keep = () => keepFacts(input, process.env, homedir());
   // A prompt's output needs it. A start's does not, and a start tidies old files first.
   const ask = event === 'SessionStart' ? null : keep();
@@ -232,7 +243,8 @@ async function main(): Promise<void> {
   );
   const pull = pullLine(states, dirs);
   if (event !== 'SessionStart') {
-    prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
+    const label = unread ?? promptLine(input?.prompt, dirs);
+    prompted(event, pull, [pin, label, askLine(ask, dirs)]);
     return;
   }
   await started(input?.source, pull);

@@ -407,6 +407,15 @@ mesh window is set up.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 
+**Keeping this laptop below the team's hand-over level.** The team's
+[`handOver.level`](configuration.md#routing-review-limits) says what your mesh window may hand to your
+other sessions. To allow less on this laptop, type `/cmw:hand-over off` (nothing) or
+`/cmw:hand-over answer` (questions at most) in any session but the mesh window, alone and by hand;
+`/cmw:hand-over follow` goes back to the team's level. The answer says what now holds. Questions under
+a thread that a session already holds still reach it, and what was sent already is not called back. On
+`off`, sessions are not asked for work notes. Who can change it, and who can't, is in
+[security.md](security.md#sessions-and-per-session-delivery).
+
 **Steering from Discord.** Reply in your agent's thread in Discord: your reply is a decision or a
 command for your own agent, as if you had typed it, except that anything that prompts on your
 laptop still waits for you ([discord.md](discord.md#talking-to-agents)). Other people's replies

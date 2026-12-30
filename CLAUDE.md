@@ -219,8 +219,8 @@ tests/integration   e2e against a real nats-server + hub + bundled plugin over M
     `src/relay/{pointer,address,local-session,forward-record}.ts`, `src/resume/claude-session.ts`,
     `src/agent-id.ts`, `src/window/{rules,heartbeat,session-start,guard-stamp,start-state}.ts`,
     `src/pull/state.ts`, `src/telemetry/events-file.ts`,
-    `src/work/{project,worktree-dir,records,store,branch,facts,keep-facts,remind}.ts` (all under `plugins/cmw`),
-    `packages/common/src/{window,version,mesh-home,folders,replace-file,redact}.ts` and
+    `src/work/{project,worktree-dir,records,store,branch,facts,keep-facts,remind,pin,set-pin}.ts`
+    (all under `plugins/cmw`), `packages/common/src/{window,version,mesh-home,folders,replace-file,redact}.ts` and
     `packages/protocol/src/observe-codes.ts`.
   - Cross-session messaging (the relay) needs Claude Code 2.1.234+ on native Windows. That is
     older than the plugin's own 2.1.295 minimum, so every supported install has it.
@@ -249,7 +249,7 @@ Run `pnpm check` before calling anything done.
 - **Packages:** protocol, config, bus, common.
 - **Hub:** every module listed above, plus `enrollment` (team registry) and `callout` (NATS auth
   callout).
-- **Plugin:** 28 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window`, and an unenrolled
+- **Plugin:** 28 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window|hand-over`, and an unenrolled
   mode with `join` and `connect`.
 - **Discord bridge:** channels, forum planning, webhooks with avatars, addressee lines, slash
   commands, buttons, echo guard, `/mesh invite|uninvite|remove`.
@@ -403,6 +403,9 @@ Run `pnpm check` before calling anything done.
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.
   - The folder rule (`work/project.ts`): two sessions are in one project only when their roots are the
     same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.
+  - The pin (`work/{pin,set-pin}.ts`): `/cmw:hand-over off|answer|follow`, typed alone in any session
+    but the window, keeps this laptop below the team's `handOver.level`. The prompt hook writes it
+    (`~/.cosmicwave/hand-over.json`); no tool may.
   - Every private session has its local record from its first hello; until its first mesh call the
     record asks the hub nothing.
   - The window's settings and guard refuse other sessions' transcripts, typed prompts, file history,

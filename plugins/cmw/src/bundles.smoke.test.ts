@@ -245,6 +245,16 @@ describe('the built hook and guard bundles', () => {
     expect(context(third?.stdout ?? '')).toMatch(/^Cosmicwave: your work note is missing\. /);
   });
 
+  it('the hook sets the pin for a typed /cmw:hand-over, and for no other prompt', () => {
+    const pin = join(base, 'home', '.cosmicwave', 'hand-over.json');
+    const env = { CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
+    const type = (prompt: string) =>
+      run('hook', { hook_event_name: 'UserPromptSubmit', prompt }, env);
+    expect(context(type('/cmw:hand-over off').stdout)).toContain('hand-over pin is off');
+    expect(type('Type /cmw:hand-over follow').stdout).toBe('');
+    expect(JSON.parse(readFileSync(pin, 'utf8'))).toEqual({ version: 1, level: 'off' });
+  });
+
   it('the hook writes cc-<CLAUDE_PID>.json at session start and deletes it at its end', () => {
     const id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
     const other = '7d1e0c3a-2b4f-4e6a-8c9d-1a2b3c4d5e6f';

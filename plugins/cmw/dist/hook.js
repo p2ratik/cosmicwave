@@ -3,7 +3,7 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 // src/hook.ts
 import { existsSync as existsSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { join as join7 } from "node:path";
+import { join as join8 } from "node:path";
 
 // ../../packages/common/src/mesh-home.ts
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -386,15 +386,15 @@ var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform) => platform === "win32" ? "mesh-window.cmd" : "mesh-window";
 var START_COMMAND = "claude-mesh";
 function windowFiles(home, platform) {
-  const { join: join8 } = platform === "win32" ? win322 : posix2;
-  const dir = join8(home, homeDirName(home));
+  const { join: join9 } = platform === "win32" ? win322 : posix2;
+  const dir = join9(home, homeDirName(home));
   return {
     dir,
-    policy: join8(dir, "mesh-window.json"),
-    settings: join8(dir, "mesh-window.settings.json"),
-    launcher: join8(dir, launcherName(platform)),
-    emptyHooks: join8(dir, "empty-git-hooks"),
-    bin: join8(dir, "bin")
+    policy: join9(dir, "mesh-window.json"),
+    settings: join9(dir, "mesh-window.settings.json"),
+    launcher: join9(dir, launcherName(platform)),
+    emptyHooks: join9(dir, "empty-git-hooks"),
+    bin: join9(dir, "bin")
   };
 }
 var WINDOW_MODES = ["auto", "manual"];
@@ -915,28 +915,8 @@ function nextFacts(old, event, at) {
   };
 }
 
-// src/work/remind.ts
-var FIRST_AT = 3;
-var REPEAT_AFTER = 10;
-var OLD_PROMPTS = 20;
-var OLD_MS = 2 * 36e5;
-function noteState(facts, note, nowMs) {
-  if (!note) return "missing";
-  if (facts.branch && note.branch && facts.branch !== note.branch) return "old";
-  const aged = facts.prompts - note.prompts >= OLD_PROMPTS && nowMs - Date.parse(note.at) >= OLD_MS;
-  return aged ? "old" : "fine";
-}
-function askForNote({ facts, note, windowSetUp, nowMs }) {
-  const { prompts, askedAt } = facts;
-  if (prompts < FIRST_AT) return null;
-  if (askedAt !== null && prompts - askedAt < REPEAT_AFTER) return null;
-  const state = noteState(facts, note, nowMs);
-  if (state === "fine" || !windowSetUp()) return null;
-  return `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; the note stays on this laptop, for your own mesh window.`;
-}
-
-// src/work/store.ts
-import { lstatSync as lstatSync4, readdirSync as readdirSync4, rmSync as rmSync4 } from "node:fs";
+// src/work/pin.ts
+import { rmSync as rmSync4 } from "node:fs";
 import { join as join6 } from "node:path";
 
 // ../../packages/common/src/replace-file.ts
@@ -968,26 +948,76 @@ function renameWhenFree(from, to, giveUpMs) {
   }
 }
 
+// src/work/pin.ts
+var COMMAND = /^\/cmw:hand-over (off|answer|follow)[ \r\n]*$/;
+var MAX_BYTES = 1024;
+var GIVE_UP_MS2 = 500;
+function pinCommand(prompt) {
+  const word = typeof prompt === "string" ? COMMAND.exec(prompt)?.[1] : void 0;
+  return word ?? null;
+}
+var fileIn = (dir) => join6(dir, "hand-over.json");
+function readPin(dir) {
+  try {
+    const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES) ?? "");
+    return pin.version === 1 && pin.level === "answer" ? "answer" : "off";
+  } catch (error) {
+    return error.code === "ENOENT" ? null : "off";
+  }
+}
+function writePin(dir, command) {
+  const file = fileIn(dir);
+  if (command === "follow") {
+    rmSync4(file, { force: true });
+    return;
+  }
+  makeStateDir(dir);
+  replaceFile(file, `${JSON.stringify({ version: 1, level: command })}
+`, GIVE_UP_MS2);
+}
+
+// src/work/remind.ts
+var FIRST_AT = 3;
+var REPEAT_AFTER = 10;
+var OLD_PROMPTS = 20;
+var OLD_MS = 2 * 36e5;
+function noteState(facts, note, nowMs) {
+  if (!note) return "missing";
+  if (facts.branch && note.branch && facts.branch !== note.branch) return "old";
+  const aged = facts.prompts - note.prompts >= OLD_PROMPTS && nowMs - Date.parse(note.at) >= OLD_MS;
+  return aged ? "old" : "fine";
+}
+function askForNote({ facts, note, windowSetUp, pin, nowMs }) {
+  const { prompts, askedAt } = facts;
+  if (prompts < FIRST_AT) return null;
+  if (askedAt !== null && prompts - askedAt < REPEAT_AFTER) return null;
+  const state = noteState(facts, note, nowMs);
+  if (state === "fine" || !windowSetUp() || pin() === "off") return null;
+  return `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; the note stays on this laptop, for your own mesh window.`;
+}
+
 // src/work/store.ts
+import { lstatSync as lstatSync4, readdirSync as readdirSync4, rmSync as rmSync5 } from "node:fs";
+import { join as join7 } from "node:path";
 var DAY_MS = 24 * 36e5;
 var KEEP_MS = 30 * DAY_MS;
 var STAGED_MS = DAY_MS;
-var MAX_BYTES = 64 * 1024;
+var MAX_BYTES2 = 64 * 1024;
 var FACTS_GIVE_UP_MS = 200;
 var PRUNE_GIVE_UP_MS = 500;
 function workPlace(home, agentId) {
   if (!agentId || homeDirName(home) !== HOME_DIR) return null;
-  return { dir: join6(home, HOME_DIR, "run", "work"), agentId };
+  return { dir: join7(home, HOME_DIR, "run", "work"), agentId };
 }
 function fileOf(kind, place, project, conversation) {
   if (!isOwner(place.agentId, project, conversation)) return null;
-  return join6(place.dir, `${kind}-${place.agentId}-${project}-${conversation}.json`);
+  return join7(place.dir, `${kind}-${place.agentId}-${project}-${conversation}.json`);
 }
 function read(kind, parse2, place, project, conversation) {
   const file = fileOf(kind, place, project, conversation);
   if (!file) return null;
   try {
-    const r = parse2(JSON.parse(smallLine(file, MAX_BYTES) ?? ""));
+    const r = parse2(JSON.parse(smallLine(file, MAX_BYTES2) ?? ""));
     if (r?.agent !== place.agentId) return null;
     return r.project === project && r.conversation === conversation ? r : null;
   } catch {
@@ -1015,7 +1045,7 @@ function list(place) {
   return names.flatMap((name) => {
     const { kind, agent, project = "", conversation = "", staged } = NAME.exec(name)?.groups ?? {};
     if (agent !== place.agentId || !isOwner(agent, project, conversation)) return [];
-    const file = join6(place.dir, name);
+    const file = join7(place.dir, name);
     return [{ file, kind, project, conversation, staged: staged !== void 0 }];
   });
 }
@@ -1040,7 +1070,7 @@ function pruneWork(place, nowMs) {
   });
   for (const { file } of old) {
     try {
-      rmSync4(file, { force: true });
+      rmSync5(file, { force: true });
     } catch {
     }
   }
@@ -1086,6 +1116,7 @@ function keep(input, env, home) {
     facts,
     note: readNote(place, project, conversation),
     windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
+    pin: () => readPin(meshHome(home)),
     nowMs: now.getTime()
   }) : null;
   const wrote = writeFacts(place, line ? { ...facts, askedAt: facts.prompts } : facts);
@@ -1097,6 +1128,36 @@ function keepFacts(input, env, home) {
   } catch {
     return null;
   }
+}
+
+// src/work/set-pin.ts
+var SAME = "Questions under a thread that a session already holds still reach it, and what was sent already is not called back.";
+function holds(pin) {
+  if (pin === "off")
+    return `this laptop's hand-over pin is off: your mesh window hands no teammate's question or task to your other sessions. ${SAME}`;
+  if (pin === "answer")
+    return `this laptop's hand-over pin is answer: your mesh window hands your other sessions questions at most, and only if the team's level allows it. ${SAME}`;
+  return "this laptop has no hand-over pin: the team's level decides what your mesh window hands to your other sessions.";
+}
+var unchanged = (why) => ({
+  text: `Cosmicwave: this laptop's hand-over pin was not changed: ${why}`,
+  note: null
+});
+function setPin(prompt, env, home) {
+  const command = pinCommand(prompt);
+  if (!command) return null;
+  if (env.COSMICWAVE_MESH_WINDOW)
+    return unchanged("the mesh window can't change it. Type the command in another session.");
+  const name = homeDirName(home);
+  if (name !== HOME_DIR) return unchanged(`its folder is still ~/${name}, not ~/${HOME_DIR}.`);
+  if (!hookAgentId(env, home)) return unchanged("no agent is set up here.");
+  const dir = meshHome(home);
+  try {
+    writePin(dir, command);
+  } catch {
+    return unchanged(`its file could not be changed. What still holds: ${holds(readPin(dir))}`);
+  }
+  return { text: `Cosmicwave: ${holds(readPin(dir))}`, note: "pin_set" };
 }
 
 // src/hook.ts
@@ -1142,7 +1203,7 @@ function sessionStart(source) {
     source: typeof source === "string" ? source : void 0,
     marked: !!env.COSMICWAVE_MESH_WINDOW,
     policy,
-    enrolled: existsSync2(join7(meshHome(home), "agent.json")) || !!env.CLAUDE_PLUGIN_OPTION_AGENT_ID,
+    enrolled: existsSync2(join8(meshHome(home), "agent.json")) || !!env.CLAUDE_PLUGIN_OPTION_AGENT_ID,
     hintOff: env.COSMICWAVE_MESH_WINDOW_HINT === "off",
     listening: !!dir && anyFresh(readJsonFiles(dir, isHeartbeatFile), Date.now()),
     setUp,
@@ -1190,6 +1251,10 @@ function pullLine(states, dirs) {
   leaveEvent("hook", session, () => ({ kind: "hook", note: "pull_shown", unread }));
   return line;
 }
+function pinLine(prompt, dirs) {
+  const line = setPin(prompt, process.env, homedir3());
+  return line && added(line, ownSession(dirs, Date.now()));
+}
 function askLine(text, dirs) {
   return text ? added({ text, note: "work_note_asked" }, ownSession(dirs, Date.now())) : null;
 }
@@ -1205,6 +1270,7 @@ function prompted(event, pull, all) {
   }
   for (const { line, session } of lines) {
     const { note, unread } = line;
+    if (!note) continue;
     leaveEvent("hook", session, () => ({ kind: "hook", note, unread }));
   }
 }
@@ -1230,6 +1296,7 @@ async function main() {
   if (typeof event !== "string" || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (dir) recordConversation(event, dir, input);
+  const pin = event === "UserPromptSubmit" ? pinLine(input?.prompt, dirs) : null;
   const keep2 = () => keepFacts(input, process.env, homedir3());
   const ask = event === "SessionStart" ? null : keep2();
   if (event === "SessionEnd") return;
@@ -1242,7 +1309,8 @@ async function main() {
   );
   const pull = pullLine(states, dirs);
   if (event !== "SessionStart") {
-    prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
+    const label = unread ?? promptLine(input?.prompt, dirs);
+    prompted(event, pull, [pin, label, askLine(ask, dirs)]);
     return;
   }
   await started(input?.source, pull);

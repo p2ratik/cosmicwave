@@ -162,6 +162,7 @@ by hand takes team work while no mesh window runs.
 | `/cmw:activate` | Turn this session on, so teammates' messages and tasks reach it. The mesh window does this itself. |
 | `/cmw:deactivate` | Turn this session off and hand back the work it owns. |
 | `/cmw:take <task or thread>` | Move work to the session you type it in. |
+| `/cmw:hand-over off\|answer\|follow` | Keep this laptop below the team's level for what your mesh window may hand to your other sessions, or follow the team's again. |
 | `/cmw:autoupdate [off]` | Keep the plugin up to date automatically. |
 
 After that, just talk to Claude: *"ask bob-agent to review my PR"*, *"what's in my inbox?"*,

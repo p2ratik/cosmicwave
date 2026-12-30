@@ -285,6 +285,11 @@ ask your mesh admin, or restart Claude Code if the hub uses auth callout.
   An inactive session's `inbox` reads only the threads it owns; other team work is only counted
   ("N team thread(s) are waiting…") until a session is activated.
 
+- `/cmw:hand-over off` (or `answer`), typed alone in any session but the mesh window, keeps this
+  laptop below the team's level for what your mesh window may hand to your other sessions;
+  `/cmw:hand-over follow` drops that pin. No tool can change it
+  ([limits](../../docs/security.md#sessions-and-per-session-delivery)).
+
 The slash commands are user-only. Claude updates the description with `describe_session` when the
 session's focus changes.
 
@@ -307,6 +312,7 @@ Files in `~/.cosmicwave/`:
 | File | Written by | Holds |
 | --- | --- | --- |
 | `agent.json` and your `.nk` key | `/cmw:join`, `setup admin` or `agent-setup --write` | Your agent's settings and its key |
+| `hand-over.json` | the prompt hook, when you type `/cmw:hand-over off` or `answer` | This laptop's own hand-over level; `/cmw:hand-over follow` removes the file (mode 600) |
 | `mesh-window.json` | `window init` | The window's policy: agent, token, own-branch prefix, integration branch, test commands, `mode` (`auto` or `manual`; missing in a policy written before auto mode, which starts manual) (mode 600) |
 | `mesh-window.settings.json` | `window init` | The settings file the launcher passes with `--settings`: the marker, the git environment, the permission mode, the allow rules and the secret deny rules (mode 600) |
 | `mesh-window` (`mesh-window.cmd` on Windows) | `window init` | The launcher (mode 700) |

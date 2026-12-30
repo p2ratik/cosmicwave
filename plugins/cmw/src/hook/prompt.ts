@@ -3,10 +3,11 @@ import type { HOOK_NOTES } from '@cosmicwave/protocol/observe-codes';
 import { type LocalSession, replyNote } from '../relay/local-session';
 import { parsePointer } from '../relay/pointer';
 
-/** A line the hook adds, and what the timeline keeps of it: its note and a count, never text. */
+/** A line the hook adds, and what the timeline keeps of it: its note and a count, never text. With
+ * no note it keeps nothing. */
 export interface PromptLine {
   text: string;
-  note: Exclude<(typeof HOOK_NOTES)[number], 'error' | 'pull_shown'>;
+  note: Exclude<(typeof HOOK_NOTES)[number], 'error' | 'pull_shown'> | null;
   /** For the reply note: how many unread replies it names. */
   unread?: number;
 }

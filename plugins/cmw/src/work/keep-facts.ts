@@ -1,10 +1,12 @@
 // The hook's part of what a laptop keeps about a conversation. Built-ins only: the hook's bundle
 // imports this.
+import { meshHome } from '@cosmicwave/common/mesh-home';
 import { hookAgentId } from '../agent-id';
 import { tagged } from '../hook/prompt';
 import { windowStartState } from '../window/start-state';
 import { branchOf } from './branch';
 import { type FactsEvent, nextFacts } from './facts';
+import { readPin } from './pin';
 import { projectAt, projectKey } from './project';
 import { askForNote } from './remind';
 import { pruneWork, readFactsOf, readNote, workPlace, writeFacts } from './store';
@@ -66,6 +68,7 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string
           facts,
           note: readNote(place, project, conversation),
           windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
+          pin: () => readPin(meshHome(home)),
           nowMs: now.getTime(),
         })
       : null;
