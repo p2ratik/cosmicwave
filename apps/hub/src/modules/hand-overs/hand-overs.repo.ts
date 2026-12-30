@@ -166,6 +166,15 @@ export class HandOversRepo {
     );
   }
 
+  /** The closed rows of one session become another's, marked as by `stop`. */
+  move(agentId: string, from: string, to: string): void {
+    this.#db.run(
+      `UPDATE hand_overs SET session_id = $to, stopped = 1
+       WHERE agent_id = $agentId AND session_id = $from AND ended_at IS NOT NULL`,
+      { agentId, from, to },
+    );
+  }
+
   /** Closed rows whose pointer the window (of this agent, or of any) must still drop, oldest first. */
   toWithdraw(agentId: string | null = null): HandOverRow[] {
     return this.#db.all<HandOverRow>(

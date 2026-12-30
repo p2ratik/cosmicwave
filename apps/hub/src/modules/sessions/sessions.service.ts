@@ -59,7 +59,7 @@ export class SessionsServiceImpl implements SessionsService {
   /** Reuses an open previous session; after a closed one, reclaims what nobody took since. */
   open(agentId: string, input: OpenInput): { session: SessionRecord; reclaimed: number[] } {
     const { sessionId, reclaimed } = this.#changing(() =>
-      openSession(this.#ctx, this.repo, this.orphans, agentId, input),
+      openSession(this.#ctx, this.repo, this.orphans, this.#deps.handOvers?.(), agentId, input),
     );
     return { session: this.verify(agentId, sessionId), reclaimed };
   }

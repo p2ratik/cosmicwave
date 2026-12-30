@@ -23,6 +23,10 @@ export interface ReaderFacts {
 /** Outside text to this agent. `asks` leaves it out: nobody asks, but its words can still steer. */
 const steers = (m: Said): boolean => m.external && !m.mine && m.toMe && m.action;
 
+/** Whether it can be bound at all: a private session, in a thread that is not its own. */
+export const isBound = ({ session, owns }: Pick<ReaderFacts, 'session' | 'owns'>): boolean =>
+  session !== undefined && !session.active && !session.meshWindow && !owns;
+
 /**
  * True while words of anybody but the owner wait there for this agent's answer. It does not matter
  * how the hand-over ended: its pointer can be read late. Nor that the thread was closed, which
@@ -30,7 +34,7 @@ const steers = (m: Said): boolean => m.external && !m.mine && m.toMe && m.action
  */
 export function answerOnly(facts: ReaderFacts): boolean {
   const { session, said, rows } = facts;
-  if (!session || session.active || session.meshWindow || facts.owns) return false;
+  if (!session || !isBound(facts)) return false;
   const given = rows.filter((r) => r.session_id === session.id);
   if (given.length === 0 && !facts.underOwn) return false;
   const upTo = answeredTo(said, rows);

@@ -36,6 +36,12 @@ export interface HandOvers {
    */
   sessionsChanged(): void;
   /**
+   * The agent's private session `from` closed and is back as `to`, in the transaction that opened
+   * it: it knows the words it was given, so what was handed to it stays its own. Nothing more
+   * follows to it by that: the window chooses anew.
+   */
+  resumed(agentId: string, from: string, to: string): void;
+  /**
    * Whether the session may only answer in the thread and do nothing else for it, because a
    * teammate's words wait there. Ask before a read is noted.
    */

@@ -1,19 +1,18 @@
 import { MeshError, MINUTE_MS } from '@cosmicwave/common';
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type { HandOverEnding, RpcResult, SessionDelivery } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
 import type { Below, HandOvers, Said } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
 import type { RouteSession } from '../sessions/routing';
-import { answerOnly } from './answer-only';
 import { leftOpen, noAnswerYet, passedOn, type Side, tellAgent, tellOthers } from './endings';
+import { type HandOverCall, handOverFacts } from './facts';
 import { FollowUps } from './follow-ups';
 import { type HandOverRow, HandOversRepo, type PassedBy } from './hand-overs.repo';
 import { leavesNoGap } from './pages';
 import { messageOf, Pointers, type PointersDeps, pointerOf } from './pointers';
 import { effectOf } from './posted';
-import { readerFacts } from './reader';
+import { readerAnswersOnly } from './reader';
 import {
   endOf,
   gone,
@@ -28,17 +27,6 @@ import {
 import { answeredUpTo } from './waiting';
 
 export type HandOversDeps = PointersDeps;
-
-/** What `session.hand_over` asks, with the ids the router verified. */
-export interface HandOverCall {
-  agentId: string;
-  /** The calling session. */
-  callerId: string;
-  threadId: number;
-  /** The session it names, if any. */
-  targetId: string | null;
-  atMost: HandOverLevel | undefined;
-}
 
 type Passed = RpcResult<'session.hand_over'>['passed'];
 
@@ -77,7 +65,8 @@ export class HandOversService implements HandOvers {
   /** Null when no session was named and the thread may be handed over; throws why it may not. */
   pass(call: HandOverCall): Passed {
     return this.#ctx.db.transaction(() => {
-      const facts = this.#facts(call);
+      const rows = this.#repo.of(call.agentId, call.threadId);
+      const facts = handOverFacts(this.#ctx, this.#deps, call, rows);
       // While its row is open, `refusal` would refuse the repeat of a call that did its work.
       const row = repeated(facts);
       const why = row ? refusedNow(facts) : refusal(facts);
@@ -184,8 +173,13 @@ export class HandOversService implements HandOvers {
   }
 
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean {
-    const rows = this.#repo.of(agentId, threadId);
-    return answerOnly(readerFacts(this.#deps, { agentId, threadId }, sessionId, rows));
+    return readerAnswersOnly(this.#deps, this.#repo, { agentId, threadId }, sessionId);
+  }
+
+  resumed(agentId: string, from: string, to: string): void {
+    // Moved while open, a row would go on with a session that has not been told.
+    this.sessionsChanged();
+    this.#repo.move(agentId, from, to);
   }
 
   prepare(agentId: string, waiting: readonly SessionDelivery[]) {
@@ -228,22 +222,6 @@ export class HandOversService implements HandOvers {
     if (open) tellOthers(this.#ctx, this.#deps, side, noAnswerYet);
     this.#note(row, ended);
     this.#ctx.outbox.kick();
-  }
-
-  #facts(call: HandOverCall): HandOverFacts {
-    const { messaging, sessions, control } = this.#deps;
-    const { agentId, threadId } = call;
-    return {
-      ...call,
-      thread: messaging.thread(threadId),
-      opening: messaging.opening(threadId),
-      sessions: sessions.openSessions(agentId),
-      holder: sessions.effectiveOwner(threadId, agentId),
-      level: this.#ctx.loaded.config.handOver.level,
-      paused: control.isPaused(),
-      said: messaging.said(threadId, agentId),
-      rows: this.#repo.of(agentId, threadId),
-    };
   }
 
   #insert(side: Side, sessionId: string, message: Said, passedBy: PassedBy): HandOverRow | null {

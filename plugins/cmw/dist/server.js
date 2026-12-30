@@ -48048,7 +48048,10 @@ var messagingMethods = {
     result: external_exports.object({
       thread: ThreadSummary,
       messages: external_exports.array(ReadMessage),
-      /** The thread was handed to the calling session: it answers there, and does nothing else for it. */
+      /**
+       * Somebody else's words wait in a thread that was handed to the calling session, or in a
+       * teammate's question under a thread it owns: it answers there, and does nothing else for it.
+       */
       answerOnly: external_exports.literal(true).optional()
     })
   }),

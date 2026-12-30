@@ -1,23 +1,25 @@
 import { newSessionId } from '@cosmicwave/common';
 import type { HubContext } from '../../context';
-import type { OpenInput } from '../../contracts';
+import type { HandOvers, OpenInput } from '../../contracts';
 import { recordHub } from '../observe/hub-event';
 import { evictStalest } from './liveness';
 import type { OrphanDecisions } from './orphans';
 import { reclaimReleased } from './ownership';
-import { learnClaudeSession } from './resume';
+import { learnClaudeSession, resumeHandOvers } from './resume';
 import type { SessionsRepo } from './sessions.repo';
 
 /**
  * `session.hello`: reuses this process's open previous session; after a closed one, a new session
  * reclaims what nobody took since. The first conversation id the session reports takes back what
- * that conversation's closed or away session released (resume.ts). Returns the session's id and
+ * that conversation's closed or away session released (resume.ts). Either way, what was handed to
+ * the former session is the new one's. Returns the session's id and
  * the reclaimed thread ids.
  */
 export function openSession(
   ctx: HubContext,
   repo: SessionsRepo,
   orphans: OrphanDecisions,
+  handOvers: Pick<HandOvers, 'resumed'> | null | undefined,
   agentId: string,
   input: OpenInput,
 ): { sessionId: string; reclaimed: number[] } {
@@ -42,10 +44,13 @@ export function openSession(
       sessionId = newSessionId();
       evicted = evictStalest(ctx, repo, agentId, at);
       repo.insert({ id: sessionId, agentId, clientVersion, meshWindow, ...git, at });
-      if (mine) reclaimed = reclaimReleased(repo, mine, sessionId, at);
+      if (mine) {
+        reclaimed = reclaimReleased(repo, mine, sessionId, at);
+        resumeHandOvers(repo, handOvers, mine, sessionId);
+      }
     }
     const s = { agentId, sessionId, claudeSessionId, at };
-    reclaimed.push(...learnClaudeSession(ctx, repo, orphans, s));
+    reclaimed.push(...learnClaudeSession(ctx, repo, orphans, handOvers, s));
     return { sessionId, reclaimed, evicted, back, reused: !!mine && mine.liveness !== 'closed' };
   });
   const { sessionId, reclaimed, evicted, back, reused } = result;
