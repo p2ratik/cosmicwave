@@ -17,7 +17,9 @@ export function mayTakeUnowned(
 /**
  * The participant's unread threads this session may read: its own and the unowned
  * ones it may take (the rest only count as `waiting`), in `unreadThreads` order. Threads owned by the agent's other sessions are
- * only named (`otherSessions`) and stay unread. Without a session, every thread. `questions`: the
+ * only named (`otherSessions`) and stay unread. Without a session, every thread. A thread handed to a
+ * private session waits for that session's answer: nobody gets it here, that session's own inbox
+ * leaves it out altogether (a pointer brings it), and the others only name it. `questions`: the
  * selected threads this session holds only as a teammate's question, which its read leaves unread.
  */
 function selectUnread(
@@ -36,10 +38,10 @@ function selectUnread(
   const mayTake = mayTakeUnowned(messaging, participantId, sessionId);
   const unread = messaging.reads.unreadThreads(participantId).filter((entry) => {
     const owner = messaging.ownerOf(entry.threadId, participantId);
-    if (sessionId === null) return true;
+    if (sessionId === null && !owner?.handedOver) return true;
     if (owner?.sessionId === sessionId) {
       if (owner.question) questions.add(entry.threadId);
-      return true;
+      return !owner.handedOver;
     }
     if (owner === null) {
       if (mayTake) return true;

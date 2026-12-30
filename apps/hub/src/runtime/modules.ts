@@ -114,6 +114,7 @@ export function buildModules(
     control: control.service,
   });
   handOverService = handOvers.service;
+  messaging.service.setPageReader((...page) => handOvers.service.read(...page));
   const leases = createLeaseModule(ctx);
   const taskModule = createTaskModule(ctx, {
     messaging: messaging.service,

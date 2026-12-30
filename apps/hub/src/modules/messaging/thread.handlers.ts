@@ -39,13 +39,44 @@ function readMessages(
   return released ? messages.map((m) => ({ ...m, released })) : messages;
 }
 
+/**
+ * A session only marks what it owns, and never while paused; anyone else just looks. Nobody marks a
+ * thread this agent handed to a private session: its messages wait for that session's answer.
+ */
+function mayMark(
+  messaging: MessagingServiceImpl,
+  call: CallContext,
+  threadId: number,
+  paused: boolean,
+): boolean {
+  const owner = messaging.ownerOf(threadId, call.actor.id);
+  if (owner?.handedOver) return false;
+  return call.session === null || (owner?.sessionId === call.session && !owner.question && !paused);
+}
+
+/** Tells the hand-overs what this session was shown, and whether messages lie below it. */
+function notePage(
+  messaging: MessagingServiceImpl,
+  { actor, session }: CallContext,
+  threadId: number,
+  rows: MessageRow[],
+): void {
+  const [first, last] = [rows[0], rows.at(-1)];
+  if (session === null || !first || !last) return;
+  const seq = messaging.messages.recent(threadId, 1, first.seq)[0]?.seq;
+  const cursor = messaging.reads.cursor(threadId, actor.id) ?? 0;
+  const below = seq === undefined ? undefined : { seq, read: seq <= cursor };
+  messaging.pageRead(actor.id, session, threadId, last.seq, below);
+}
+
 export function threadHandlers(messaging: MessagingServiceImpl): ThreadHandlers {
   return {
     /**
      * The team is trusted: anyone may read any thread. A call without a session marks it
      * read; a session does so only for a thread it owns, and not while the mesh is paused. A
      * private session holding a teammate's question marks it by replying, so a question read and
-     * left still reaches the mesh window once that session goes.
+     * left still reaches the mesh window once that session goes. How far a session read is noted for
+     * the thread's hand-over to it, if there is one, paused or not.
      * A closed asker's thread read by the mesh window is marked as in `inbox.get`.
      */
     'thread.get': (params, call) => {
@@ -60,13 +91,12 @@ export function threadHandlers(messaging: MessagingServiceImpl): ThreadHandlers 
       }
       const rows = messaging.messages.recent(thread.id, params.limit, beforeSeq);
       const last = rows.at(-1);
-      // A session only marks what it owns, and never while paused; anyone else just looks.
-      const owner = messaging.ownerOf(thread.id, call.actor.id);
       const paused = call.session !== null && messaging.deps.control.isPaused();
       if (paused) call.notes.push(PAUSED_NOTE);
-      const mine = owner?.sessionId === call.session && !owner.question;
-      const mayMarkRead = call.session === null || (mine && !paused);
+      const mayMarkRead = mayMark(messaging, call, thread.id, paused);
       const messages = readMessages(messaging, call, thread.id, rows, paused);
+      // Before the cursor moves: it tells which messages below the page this agent had read.
+      notePage(messaging, call, thread.id, rows);
       if (last && mayMarkRead) messaging.reads.advance(thread.id, call.actor.id, last.seq);
       return { thread: messaging.summary(thread.id), messages };
     },

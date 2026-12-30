@@ -122,6 +122,7 @@ export function createDispatchHarness(): DispatchHarness {
     control: h.control,
   }).service;
   handOverService = handOvers;
+  h.messaging.setPageReader((...page) => handOvers.read(...page));
   h.presence.setReadyReader((id) => sessions.reach(id));
   h.messaging.setOwnerReader(ownerReader(sessions));
   h.messaging.setReleasedReader((...read) => sessions.readReleased(...read));

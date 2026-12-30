@@ -3,6 +3,7 @@ import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type { MeshMessage, RpcResult } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
 import type {
+  Below,
   ControlService,
   HandOvers,
   MessagingService,
@@ -12,6 +13,7 @@ import type {
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
 import { type HandOverRow, HandOversRepo } from './hand-overs.repo';
+import { leavesNoGap } from './pages';
 import {
   endOf,
   type HandOverFacts,
@@ -100,10 +102,14 @@ export class HandOversService implements HandOvers {
   /**
    * Noted on the session's last row there, ended or not: it may read late, and still answer. Never
    * once a word of this agent is on the row: that would seem to answer what was read only after it.
+   * Nor when messages below the page were not shown to it (`leavesNoGap`).
    */
-  read(agentId: string, sessionId: string, threadId: number, seq: number): void {
-    const row = this.#repo.of(agentId, threadId).findLast((r) => r.session_id === sessionId);
-    if (row?.answer_seq === null) this.#repo.setRead(row.id, seq);
+  read(agentId: string, sessionId: string, threadId: number, seq: number, below?: Below): void {
+    const rows = this.#repo.of(agentId, threadId);
+    const row = rows.findLast((r) => r.session_id === sessionId);
+    if (row?.answer_seq !== null) return;
+    const said = this.#deps.messaging.said(threadId, agentId);
+    if (leavesNoGap(below, row, said, rows)) this.#repo.setRead(row.id, seq);
   }
 
   posted(): void {}

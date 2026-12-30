@@ -10,6 +10,7 @@ import type { HubContext } from '../../context';
 import type {
   ControlService,
   CreateThreadInput,
+  HandOvers,
   MessagingService,
   PostInput,
   PostResult,
@@ -52,6 +53,8 @@ export class MessagingServiceImpl implements MessagingService {
   readonly #post: PostContext;
   #ownerOf: (threadId: number, agentId: string) => ThreadOwner | null = () => null;
   #releasedRead: ReleasedReader = () => null;
+  /** Told each page of a thread a session was shown; wired once the hand-overs module exists. */
+  pageRead: HandOvers['read'] = () => {};
 
   constructor(ctx: HubContext, deps: MessagingDeps) {
     this.ctx = ctx;
@@ -188,10 +191,12 @@ export class MessagingServiceImpl implements MessagingService {
   /**
    * The plugin reports these ids, so only messages addressed to the agent move its cursors.
    * A cursor never passes an unread action: the dispatcher would count it as read and never
-   * push it. Status items above that cap stay unread and ride along again.
+   * push it. Status items above that cap stay unread and ride along again. In a thread handed to a
+   * private session nothing moves: a status item may be waiting there below the one reported.
    */
   markSeen(agentId: string, messageIds: string[]): void {
     for (const { threadId, seq } of this.messages.latestAddressedTo(agentId, messageIds)) {
+      if (this.ownerOf(threadId, agentId)?.handedOver) continue;
       const action = this.reads.oldestUnreadAction(threadId, agentId);
       this.reads.advance(threadId, agentId, action === null ? seq : Math.min(seq, action - 1));
     }
@@ -228,6 +233,10 @@ export class MessagingServiceImpl implements MessagingService {
 
   setReleasedReader(reader: ReleasedReader): void {
     this.#releasedRead = reader;
+  }
+
+  setPageReader(reader: HandOvers['read']): void {
+    this.pageRead = reader;
   }
 
   /**

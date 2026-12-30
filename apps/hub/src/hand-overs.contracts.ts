@@ -1,14 +1,24 @@
 /** The hand-overs module's contract (re-exported from `contracts.ts`). */
 import type { ReplyStatus, SessionDelivery } from '@cosmicwave/protocol';
 
+/** The newest message under a page of a thread. */
+export interface Below {
+  seq: number;
+  /** The agent has read as far. */
+  read: boolean;
+}
+
 /** Threads an agent's mesh window handed to one of the agent's private sessions. */
 export interface HandOvers {
   /** The session the thread is handed to now, or null. */
   open(agentId: string, threadId: number): { sessionId: string } | null;
   /** Whether the thread was ever handed over, however that ended. */
   ever(agentId: string, threadId: number): boolean;
-  /** The session was shown the thread up to the message at `seq`. */
-  read(agentId: string, sessionId: string, threadId: number, seq: number): void;
+  /**
+   * The session was shown a page of the thread that ends with the message at `seq`. `below` is left
+   * out only when the page begins with the thread's first message. Noted only when it leaves no gap.
+   */
+  read(agentId: string, sessionId: string, threadId: number, seq: number, below?: Below): void;
   /** The session posted in the thread. */
   posted(
     agentId: string,
