@@ -1,0 +1,232 @@
+/**
+ * What the mesh window may hand to a private session of the same agent, what counts as an answer,
+ * what follows to that session, and when a hand-over ends. Pure: no I/O, and the clock comes in.
+ */
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
+import { HAND_OVER_MIN_VERSION, isAtLeast } from '@cosmicwave/common/version';
+import type { HandOverEnding, MeshMessage } from '@cosmicwave/protocol';
+import type { Said, ThreadRecord } from '../../contracts';
+import { heldQuestion } from '../sessions/held-question';
+import { type RouteSession, ready } from '../sessions/routing';
+import type { HandOverRow } from './hand-overs.repo';
+
+/** After this long without a word, the window decides anew who should answer. */
+export const QUIET_MS = 2 * 3_600_000;
+
+/** What the agent said that can answer something: no progress report, no question to its human. */
+const isAnswer = (m: Said): boolean =>
+  m.mine && m.messageKind !== 'escalation' && m.status !== 'working' && m.status !== 'info';
+
+/** How far the message that closed a row answers; 0 when none did, or when it answers nothing. */
+function reach(row: HandOverRow): number {
+  if (row.answer_seq === null) return 0;
+  // A read noted after the answer must not stretch it over what came later.
+  if (row.ended === 'answered') return Math.min(row.read_seq, row.answer_seq);
+  // The window chose that session for this one message. What the hub passed on, no window has seen.
+  if (row.ended === 'declined') return row.passed_by === 'window' ? row.message_seq : 0;
+  return row.answer_seq;
+}
+
+/**
+ * Whether the agent wrote `m` while the row was open. By place, not by the row's own time: a row is
+ * made for a message nobody has answered, so a word written just before the row did not answer it.
+ */
+const during = (row: HandOverRow, m: Said): boolean =>
+  m.seq > row.message_seq &&
+  (row.answer_seq !== null
+    ? m.seq < row.answer_seq
+    : row.ended_at === null || Date.parse(m.at) < Date.parse(row.ended_at));
+
+/**
+ * The place in the thread up to which this agent has answered; 0 for nowhere. A message that closed
+ * a row reaches as far as `reach` says. One written while a row was open, and that did not close it,
+ * is an afterthought and answers nothing. Any other answer reaches its own place.
+ *
+ * Known limit: for that last kind the hub cannot tell what its writer had seen. When the window
+ * answers one question and has not noticed the next, both count as answered.
+ */
+export function answeredTo(said: readonly Said[], rows: readonly HandOverRow[]): number {
+  const closing = new Set(rows.map((r) => r.answer_seq));
+  const free = said.filter(
+    (m) => isAnswer(m) && !closing.has(m.seq) && !rows.some((r) => during(r, m)),
+  );
+  return Math.max(0, ...rows.map(reach), ...free.map((m) => m.seq));
+}
+
+/** An agent or a human asks this agent for something. Never the hub's own lines, nor outside text. */
+const asks = (m: Said): boolean =>
+  !m.mine && m.toMe && m.action && !m.external && (m.kind === 'agent' || m.kind === 'human');
+
+/** What still waits for this agent's answer, oldest first; its owner's own word is among it. */
+export function unanswered(said: readonly Said[], rows: readonly HandOverRow[]): Said[] {
+  const upTo = answeredTo(said, rows);
+  return said.filter((m) => asks(m) && m.seq > upTo);
+}
+
+export interface QuestionFacts {
+  /** The agent whose window and sessions these are. */
+  agentId: string;
+  thread: Pick<ThreadRecord, 'kind' | 'status'>;
+  /** The thread's first message. */
+  opening: Pick<MeshMessage, 'kind' | 'from' | 'trust'> | null;
+}
+
+/** Why the thread is not an open question to this agent, or null. */
+function notAQuestion({ agentId, thread, opening }: QuestionFacts): string | null {
+  if (thread.status === 'closed') {
+    return 'This thread is closed, so there is nothing left to hand over.';
+  }
+  if (!opening || !heldQuestion(thread, opening)) {
+    return 'Only a question from a teammate can be handed over, and this thread is not one.';
+  }
+  // The session that asked waits for this answer, and a closed one has its own way back to the window.
+  if (opening.from.id === agentId) {
+    return 'You opened this thread, so its answer belongs to the session that asked and is not handed over.';
+  }
+  return null;
+}
+
+/** A session a thread can go to: its human's own, open and reachable, and taking no team work. */
+const isPrivate = (s: RouteSession): boolean => !s.meshWindow && !s.active && s.liveness === 'live';
+
+export interface HandOverFacts extends QuestionFacts {
+  /** The session that calls. */
+  callerId: string;
+  /** The session it names; null when it only asks whether the thread may be handed over. */
+  targetId: string | null;
+  /** The agent's own sessions that are not closed: an id of anybody else's is not among them. */
+  sessions: readonly RouteSession[];
+  /** The session that holds the thread for this agent, itself or through its parent. */
+  holder: string | null;
+  /** The team's level. */
+  level: HandOverLevel;
+  /** The most the caller's laptop allows, when it says. */
+  atMost: HandOverLevel | undefined;
+  paused: boolean;
+  /** The thread as this agent sees it, and this agent's rows there; both oldest first. */
+  said: readonly Said[];
+  rows: readonly HandOverRow[];
+}
+
+/**
+ * Why the window may not hand this over, as the sentence its model reads; null when it may. What the
+ * caller can do least about comes first, so that nobody clears one hurdle only to meet a fixed one.
+ * A repeat of a call that already made a row is the caller's to recognise before it asks this.
+ */
+export function refusal(facts: HandOverFacts): string | null {
+  const { sessions, holder, said, rows } = facts;
+  const caller = sessions.find((s) => s.id === facts.callerId);
+  if (!caller?.active || !caller.meshWindow) {
+    return 'Only the active mesh window can hand a thread over, so answer here or ask your human.';
+  }
+  if (facts.level === 'off') {
+    return 'Handing over is turned off for this team, so answer yourself or ask your human.';
+  }
+  if (facts.atMost === 'off') {
+    return 'Handing over is turned off on this laptop, so answer yourself or ask your human.';
+  }
+  const thread = notAQuestion(facts);
+  if (thread) return thread;
+  if (rows.some((r) => r.ended_at === null)) {
+    return 'This thread is already handed over and still waits for its answer, so post nothing there.';
+  }
+  if (holder !== null && holder !== caller.id) {
+    return 'Another open session of your human holds this thread, so leave the answer to that session.';
+  }
+  const newest = unanswered(said, rows).at(-1);
+  if (!newest) {
+    return 'No message here still waits for your answer, so there is nothing to hand over.';
+  }
+  if (rows.some((r) => r.passed_by === 'window' && r.message_seq === newest.seq)) {
+    return 'You already handed over this message once, so now answer it yourself or ask your human.';
+  }
+  if (!isAtLeast(caller.clientVersion, HAND_OVER_MIN_VERSION)) {
+    return "This window's plugin is too old to hand over, so ask your human to update it and restart the window.";
+  }
+  if (facts.paused) {
+    return 'The mesh is paused, so nothing can be handed over until a human resumes it.';
+  }
+  return facts.targetId === null ? null : badTarget(sessions.find((s) => s.id === facts.targetId));
+}
+
+function badTarget(target: RouteSession | undefined): string | null {
+  if (!target) {
+    return 'No open session of your human has that id, so look at the list again and choose one from it.';
+  }
+  if (isPrivate(target)) return null;
+  if (target.meshWindow) {
+    return 'A mesh window cannot be handed a thread, so choose a private session.';
+  }
+  return target.active
+    ? 'That session is active on the mesh, so choose a private one.'
+    : 'That session cannot be reached now, so choose another or ask your human.';
+}
+
+export interface FollowUpFacts extends QuestionFacts {
+  /** The thread's newest row for this agent. */
+  last: HandOverRow;
+  /** What waits for delivery to this agent in the thread now, oldest first. */
+  batch: readonly Said[];
+  /**
+   * Something in the batch is a decision of this agent's owner, by the mark it was stored with.
+   * `Said.owner` says who owns the agent today, which may be somebody else by now.
+   */
+  ownerWaiting: boolean;
+  /** Anything external was posted after `last`'s message, delivered or still waiting. */
+  externalSince: boolean;
+  /** The agent's own sessions that are not closed. */
+  sessions: readonly RouteSession[];
+  /** The session that holds the thread for this agent, itself or through its parent. */
+  holder: string | null;
+  /** The team's level. */
+  level: HandOverLevel;
+}
+
+/**
+ * The message a new row is for when what waits goes to the session that answered last (the newest of
+ * them; the row covers the rest); null when it goes to the window. Every doubt means the window.
+ */
+export function followUp(facts: FollowUpFacts): Said | null {
+  const { last, sessions, holder } = facts;
+  if (last.ended !== 'answered' || last.ended_at === null || last.stopped) return null;
+  if (facts.level === 'off' || facts.ownerWaiting || facts.externalSince) return null;
+  if (notAQuestion(facts)) return null;
+  if (!sessions.some((s) => s.id === last.session_id && isPrivate(s))) return null;
+  // A window that can carry the pointer and drop it again, and that holds the thread if anyone does.
+  const carrier = sessions.some(
+    (s) =>
+      s.meshWindow &&
+      ready(s) &&
+      isAtLeast(s.clientVersion, HAND_OVER_MIN_VERSION) &&
+      (holder === null || holder === s.id),
+  );
+  if (!carrier) return null;
+
+  const open = facts.batch.filter((m) => asks(m) && m.seq > reach(last));
+  const [oldest] = open;
+  if (!oldest) return null;
+  // At exactly QUIET_MS it still follows.
+  if (Date.parse(oldest.at) - Date.parse(last.ended_at) > QUIET_MS) return null;
+  return open.at(-1) ?? null;
+}
+
+export interface EndFacts {
+  now: string;
+  thread: Pick<ThreadRecord, 'status'>;
+  /** The agent's own sessions that are not closed. */
+  sessions: readonly RouteSession[];
+  /** The team's level. */
+  level: HandOverLevel;
+}
+
+/**
+ * How an open row ends when nobody wrote anything; null while it goes on. At exactly its due time it
+ * ends. Of several, the closed thread wins, because then nobody is told; then the ending that says
+ * most about why no answer came: the team's decision, the session, and last the clock.
+ */
+export function endOf(row: HandOverRow, facts: EndFacts): HandOverEnding | null {
+  if (facts.thread.status === 'closed') return 'over';
+  if (facts.level === 'off') return 'level';
+  if (!facts.sessions.some((s) => s.id === row.session_id && isPrivate(s))) return 'gone';
+  return Date.parse(facts.now) >= Date.parse(row.due_at) ? 'returned' : null;
+}
