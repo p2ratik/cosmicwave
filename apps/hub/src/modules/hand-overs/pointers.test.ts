@@ -189,12 +189,16 @@ describe('a hand-over that ends while its pointer is on the way', () => {
     const { promise, resolve } = Promise.withResolvers<RelayAnswer>();
     h.transport.relayAnswer = () => promise;
     await h.tick();
+    const waits = h.reply(t);
     h.undo(t);
-    expect(h.row(t)).toMatchObject({ ended: 'refused', withdraw: 0 });
+    await h.kicked();
+    expect(h.row(t)).toMatchObject({ ended: 'refused', withdraw: 1 });
+    expect(h.withdrawn()).toEqual([]);
+    expect(h.waiting()).toEqual([waits.id]);
     resolve({ forwarded: true, reason: 'forwarded' });
     await h.kicked();
-    await h.tick();
     expect(h.withdrawn()).toEqual([[q.id]]);
+    expect(h.pushedTo(h.w)).toContain(waits.id);
   });
 
   it.each([

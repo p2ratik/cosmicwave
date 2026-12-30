@@ -86,7 +86,10 @@ export class HandOversService implements HandOvers {
     if (!isWindow(caller)) throw new MeshError('forbidden', NOT_THE_WINDOW);
     this.#ctx.db.transaction(() => {
       const row = this.#repo.open(agentId, threadId);
-      if (row?.passed_by === 'window') this.#end(row, 'refused');
+      if (row?.passed_by !== 'window') return;
+      this.#end(row, 'refused');
+      // The hub may have sent the window the pointer again since, after a pause or a restart.
+      this.#repo.oweWithdrawal(row.id);
     });
   }
 

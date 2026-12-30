@@ -410,7 +410,8 @@ When a hand-over ends, the hub has that window drop its pointer, so that a sessi
 question that is closed. It asks at each tick (also while the mesh is paused) and before it delivers
 anything to the agent, naming up to 100 messages at a time, until the window confirms:
 - After `withdrawn: false` it asks for each message alone. A thread whose pointer is not confirmed
-  gets no delivery and no other pointer; the agent's other threads do.
+  gets no delivery and no other pointer until the hub asks again, at the next tick; the agent's
+  other threads do.
 - With no answer in the time a delivery has, the window counts as away, as after a failed delivery.
 - A window before 0.10.0 is not asked, and nothing waits for it or for a window that isn't running.
   The next newer window is asked first, before anything is delivered to it.

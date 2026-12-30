@@ -167,9 +167,10 @@ export class SqliteOutbox implements Outbox {
   async #flushDeliveries(): Promise<void> {
     const rows = this.#db.all<DeliveryRow>(PENDING_DELIVERIES);
     const byRecipient = Map.groupBy(rows, (row) => row.recipient_id);
-    // ponytail: a flush ends with its slowest recipient, so rows enqueued meanwhile wait up to
-    // one transport timeout (the dead session is then away and skipped); per-recipient loops
-    // if that ever matters.
+    // ponytail: a flush ends with its slowest recipient, so rows enqueued meanwhile wait: one
+    // transport timeout for a dead session (then away and skipped); for one that answers late, up
+    // to one for each request in turn (its window drops pointers first, then takes the delivery).
+    // Per-recipient loops if that ever matters.
     const results = await Promise.allSettled(
       [...byRecipient].map(([recipientId, batch]) => this.#deliverTo(recipientId, batch)),
     );

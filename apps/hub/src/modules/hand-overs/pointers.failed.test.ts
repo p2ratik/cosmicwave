@@ -78,6 +78,43 @@ describe('a window that never answers', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it.each([
+    [1, 1],
+    // All three at once, then each alone.
+    [3, 2],
+  ])(
+    'one that answers late, and no (%i threads), holds up another agent by that request and one delivery',
+    async (n, asks) => {
+      const h = createHandOverDispatch();
+      await h.returned(n);
+      h.ask(h.thread());
+      const c = h.sessions.open('carol-agent', { clientVersion: '0.10.0' }).session.id;
+      h.sessions.activate('carol-agent', c, 'security');
+      const late = <T>(value: T) =>
+        new Promise<T>((done) => setTimeout(() => done(value), LIMIT - 100));
+      h.transport.withdrawAnswer = () => late(false);
+      h.transport.respond.set(h.w, (batch) => late(batch.map((m) => m.id)));
+      await h.tick();
+      void h.outbox.flush();
+      await h.kicked();
+      const t = h.messaging.createThread({
+        kind: 'conversation',
+        subject: 'x',
+        createdBy: 'alice-agent',
+        participants: ['carol-agent'],
+      }).id;
+      const m = h.ask(t);
+      let waited = 0;
+      while (!h.pushedTo(c).includes(m.id) && waited < 60_000) {
+        await vi.advanceTimersByTimeAsync(100);
+        await h.kicked();
+        waited += 100;
+      }
+      expect(waited).toBe((asks + 1) * (LIMIT - 100));
+      expect(h.waiting()).toHaveLength(n);
+    },
+  );
+
   it('the tick waits for none of them', async () => {
     const h = createHandOverDispatch();
     const { t } = await h.handed();

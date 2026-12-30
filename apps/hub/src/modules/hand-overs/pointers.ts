@@ -61,6 +61,8 @@ export class Pointers {
   readonly #record: RecordHub;
   /** Rows whose pointer is on its way: neither sent again nor withdrawn before that settles. */
   readonly #sending = new Set<number>();
+  /** Rows whose pointer the window could not drop: only the next tick asks again, not every flush. */
+  readonly #inUse = new Set<number>();
   /** The withdrawal on its way to each agent's window. */
   readonly #asking = new Map<string, Promise<boolean>>();
 
@@ -83,8 +85,9 @@ export class Pointers {
    * stops the pointers, not the withdrawals: taking one back starts nothing, and leaving it would.
    */
   tick(): void {
-    for (const agentId of new Set(this.#repo.toWithdraw().map((r) => r.agent_id))) {
-      if (this.#asking.has(agentId)) continue;
+    const due = this.#repo.toWithdraw().filter((r) => !this.#asking.has(r.agent_id));
+    for (const row of due) this.#inUse.delete(row.id);
+    for (const agentId of new Set(due.map((r) => r.agent_id))) {
       void this.#withdraw(agentId).then((dropped) => {
         if (dropped) this.#ctx.outbox.kick();
       });
@@ -146,7 +149,9 @@ export class Pointers {
 
   /** All batches at once, so a window that is gone costs one timeout. */
   async #ask(agentId: string): Promise<boolean> {
-    const rows = this.#repo.toWithdraw(agentId).filter((r) => !this.#sending.has(r.id));
+    const rows = this.#repo
+      .toWithdraw(agentId)
+      .filter((r) => !this.#sending.has(r.id) && !this.#inUse.has(r.id));
     const window = this.#window(agentId);
     const { transport, messaging, sessions } = this.#deps;
     if (!window || !transport) return false;
@@ -169,7 +174,11 @@ export class Pointers {
         this.#repo.withdrawn(batch.map((r) => r.id));
         return true;
       }
-      if (silent || batch.length === 1) return false;
+      if (silent) return false;
+      if (batch.length === 1) {
+        for (const row of batch) this.#inUse.add(row.id);
+        return false;
+      }
       // The answer does not say which file was in use, and the other threads need not wait for it.
       return (await Promise.all(batch.map((r) => drop([r])))).includes(true);
     };

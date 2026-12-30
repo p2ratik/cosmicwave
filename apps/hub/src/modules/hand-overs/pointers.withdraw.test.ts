@@ -26,6 +26,27 @@ describe("taking a hand-over's pointer back", () => {
     expect(h.withdrawn()).toEqual([[q.id]]);
   });
 
+  it('the window called it off after the hub had sent the pointer again: withdrawn', async () => {
+    const h = createHandOverDispatch();
+    const { t, q } = await h.handed();
+    h.control.pause('alice', null);
+    await h.tick();
+    h.control.resume('alice');
+    await h.tick();
+    expect(h.transport.relays).toHaveLength(1);
+    const waits = h.reply(t);
+    let sends = -1;
+    h.transport.withdrawAnswer = async () => {
+      sends = h.pushedTo(h.w).length;
+      return true;
+    };
+    h.undo(t);
+    await h.kicked();
+    expect(h.withdrawn()).toEqual([[q.id]]);
+    expect(sends).toBe(1);
+    expect(h.pushedTo(h.w)).toEqual([q.id, waits.id]);
+  });
+
   it('goes during a pause too', async () => {
     const h = createHandOverDispatch();
     const { t, q } = await h.handed();
@@ -88,6 +109,20 @@ describe("taking a hand-over's pointer back", () => {
     await h.tick();
     expect(h.waiting()).toEqual([]);
     expect(h.pushedTo(h.w)).toContain(a.waits);
+  });
+
+  it('a file in use is asked about again at the next tick, not by every flush', async () => {
+    const h = createHandOverDispatch();
+    const [{ waits }] = (await h.returned()) as [Ended];
+    h.transport.withdrawAnswer = false;
+    await h.outbox.flush();
+    const other = h.ask(h.thread());
+    await h.outbox.flush();
+    expect(h.withdrawn()).toHaveLength(1);
+    expect(h.waiting()).toEqual([waits]);
+    expect(h.pushedTo(h.w)).toContain(other.id);
+    await h.tick();
+    expect(h.withdrawn()).toHaveLength(2);
   });
 
   it('a 0.9.0 window delays nothing; the next newer one is asked first', async () => {

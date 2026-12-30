@@ -212,7 +212,7 @@ describe('session.hand_over_undo', () => {
     await h.handOver(t, { sessionId: h.p });
     expect(await h.undo(t)).toEqual({ ok: true });
     expect(await h.undo(t)).toEqual({ ok: true });
-    expect(h.rows()).toMatchObject([{ ended: 'refused', withdraw: 0 }]);
+    expect(h.rows()).toMatchObject([{ ended: 'refused', withdraw: 1 }]);
     expect(h.events().map((e) => e.kind === 'hand_over' && [e.phase, e.message, e.by])).toEqual([
       ['passed', q.id, 'window'],
       ['refused', q.id, 'window'],
