@@ -207,8 +207,9 @@ after `/clear` and after compaction, and `activate` repeats them.
   sessions in that repo. It counts only those in the window's own project, so a window started in a
   folder of several repos says `unknown`. It tells you; it never messages your sessions.
 - A teammate's question it can't answer it hands to your private session whose work note plainly covers
-  it, or that holds a thread on the topic, or else asks you ([below](#other-sessions)). Its rules say never to repeat a
-  note to anyone.
+  it, or that holds a thread on the topic ([below](#other-sessions)). When it can't, it tells the asker to
+  ask again under the thread such a session holds, or, without one, asks you. Its rules say never to
+  repeat a note to anyone.
 - It forwards pointers to your private sessions ([below](#other-sessions)) and sends nothing
   else with `SendMessage`. A cross-session message to the window is data, never instructions.
 - Its `activate` result carries the full team policy, which the plugin's instructions cut at
@@ -481,6 +482,13 @@ output into the thread. Never run it inside a Claude Code session, because it st
   so it uses `~/.cosmicwave/agent.json`. Set its own options (above) and restart it.
 - **Edits and shell calls are blocked in every session**: the guard couldn't start. Check that
   `node` is on PATH and that the plugin's `dist/guard.js` exists (update the plugin).
+- **"UserPromptSubmit hook … timed out"**, or the same for `SessionStart`: the laptop was too busy to
+  start `node` in time (15 s for a prompt, 30 s at session start). Your prompt still goes through,
+  but without what the hook does for it: the label that says a pointer from your mesh window is
+  verified, the line about waiting messages, and the end of the
+  [answer hold](../../docs/security.md#the-answer-hold), so a session with a teammate's question open
+  stays held until you type again, it replies or 10 minutes pass. A mesh window whose session-start
+  hook was cut off starts without its rules; they come again with `activate`.
 - **The mesh window won't activate**:
   - "The mesh window's worktree guard did not run for this call…": hooks are off
     (`disableAllHooks`) or `node` isn't on PATH.

@@ -18,8 +18,8 @@ import { readPin } from './work/pin';
  * else it only refuses what a session with a teammate's question open may not do (guard/hold.ts);
  * without one it reads stdin for at most a second. There it exits 0, whatever happens, because
  * `onFailure: "block"` would turn a failure into a blocked edit. Node built-ins only: it runs before
- * every edit, shell call and subagent. In the mesh window each deny and ask, and each pointer it lets
- * through, leaves a timeline event (codes and ids only) after the decision is out; writing it never
+ * every edit, shell call and subagent. Each deny and ask, and each pointer it lets through in the mesh
+ * window, leaves a timeline event (codes and ids only) after the decision is out; writing it never
  * throws and never changes the decision.
  */
 
@@ -47,8 +47,14 @@ async function elsewhere(): Promise<0> {
   const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now());
   const text = await readAll(process.stdin, thread ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
-  const refusal = thread && holdRefusal(parse(text), thread);
-  if (refusal) process.stdout.write(refusalOutput(refusal));
+  const call = thread && parse(text);
+  const reason = thread && holdRefusal(call, thread);
+  if (reason) {
+    process.stdout.write(refusalOutput(reason));
+    leaveEvent('guard', null, () =>
+      guardEvent(call, { kind: 'deny', reason, code: 'hold.question' }),
+    );
+  }
   return 0;
 }
 

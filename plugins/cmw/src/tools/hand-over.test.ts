@@ -34,8 +34,10 @@ const notesOpened = () => vi.mocked(store.readNote).mock.calls.length;
 const old = new MeshError('not_found', `Unknown method "${ASK}"`);
 const unreadable = new SyntaxError('Unexpected token MARK in JSON');
 const HUMAN = 'ask your human';
+const INSTEAD =
+  'If thread_search named a live private session as the holder of a thread on this topic';
 const AGAIN =
-  'Call hand_over again with the same session: that is safe. If that does not help, the thread comes back to you by itself; ask your human as before.';
+  'Call hand_over again with the same session: that is safe. If that does not help, the thread comes back to you by itself; until then ask your human.';
 
 // The relay runs on Windows only, and so does the tool.
 describe.skipIf(!win32)('hand_over with a thread alone', () => {
@@ -186,16 +188,17 @@ describe.skipIf(!win32)('hand_over with a session', () => {
     expect(l.pushed).toEqual([]);
   });
 
-  it('the same call twice pushes one pointer', async () => {
+  it('the same call again pushes the pointer again until it was forwarded', async () => {
     const w = handOverWindow(l, { [ASK]: passed() });
-    await w.give();
     const words = await w.give();
-    expect(words).toContain('nothing was pushed again');
-    expect(words).toContain('no longer have it (the window restarted), ask your human');
-    expect(l.pushed).toHaveLength(1);
-    expect(claimForward(l.dataDir, NAME)).toBe(true);
     expect(await w.give()).toBe(words);
-    expect(l.pushed).toHaveLength(1);
+    expect(l.pushed).toHaveLength(2);
+    expect(claimForward(l.dataDir, NAME)).toBe(true);
+    const already = await w.give();
+    expect(already).toContain('its pointer was forwarded before, so nothing was pushed again');
+    expect(already).toContain('Post nothing in the thread');
+    expect(already).not.toContain('do it now');
+    expect(l.pushed).toHaveLength(2);
     expect(w.methods()).not.toContain(UNDO);
   });
 
@@ -214,7 +217,7 @@ describe.skipIf(!win32)('hand_over with a session', () => {
     w.set({ push: broken });
     const words = await w.give();
     expect(words).toContain('Nothing was handed over');
-    expect(words).toContain('The thread is back with you');
+    expect(words).toContain(`The thread is back with you. ${INSTEAD}`);
     expect(w.calls.at(-1)).toMatchObject({ method: UNDO, params: { threadId: THREAD } });
     expect(readdirSync(l.dataDir).filter((f) => f.startsWith('hand-'))).toEqual([]);
   });
@@ -246,8 +249,8 @@ describe.skipIf(!win32)('hand_over with a session', () => {
 describe.skipIf(!win32)('a hub that does not say yes', () => {
   it('an older hub: ask your human as before', async () => {
     const w = handOverWindow(l, { [ASK]: old });
-    const words = 'This hub cannot hand over yet; ask your human as before.';
-    expect(await w.ask()).toBe(words);
+    const words = await w.ask();
+    expect(words).toContain(`This hub cannot hand over yet. ${INSTEAD}`);
     expect(await w.give()).toBe(words);
     expect(w.methods()).toEqual([ASK, ASK]);
     expect(l.pushed).toEqual([]);

@@ -9,6 +9,7 @@ import { claimForward } from '../relay/forward-record';
 import { NAME } from '../relay/hand-over.fixture';
 import { type Laptop, laptop, SESSION } from '../relay/hand-over-relay.fixture';
 import { NO_WINDOW } from '../window/context';
+import { INSTEAD } from '../work/list';
 import { checkout } from '../work/project.fixture';
 import * as store from '../work/store';
 import { ASK, handOverWindow, passed, silent, THREAD, UNDO } from './hand-over.fixture';
@@ -50,7 +51,11 @@ describe('hand_over is refused before the hub is asked', () => {
     // The window's folder is no project either: what cannot be changed here is said first.
     const w = handOverWindow(l, { [ASK]: passed() });
     w.set({ platform: 'win32', ...change() });
-    for (const said of [await w.ask(), await w.give()]) expect(said).toContain(words);
+    for (const said of [await w.ask(), await w.give()]) {
+      expect(said).toContain(words);
+      // The window alone talks to the asker.
+      expect(said.includes(INSTEAD)).toBe(!words.startsWith('Only your mesh window'));
+    }
     expect(w.calls).toEqual([]);
     expect(notesOpened()).toBe(0);
   });
@@ -69,7 +74,11 @@ describe('hand_over is refused before the hub is asked', () => {
     const change = arrange();
     const w = handOverWindow(l, { [ASK]: passed() });
     if (change && typeof change === 'object') w.set(change);
-    for (const said of [await w.ask(), await w.give()]) expect(said).toContain(words);
+    for (const said of [await w.ask(), await w.give()]) {
+      expect(said).toContain(words);
+      expect(said).toContain(INSTEAD);
+      expect(said).not.toContain('answer yourself');
+    }
     expect(w.calls).toEqual([]);
     expect(notesOpened()).toBe(0);
   });

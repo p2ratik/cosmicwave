@@ -183,13 +183,15 @@ describe.skipIf(!win32)('a hand-over on this laptop', () => {
     expect(JSON.stringify(l.logged)).not.toMatch(/MARK|cc-msg|settings/);
   });
 
-  it('sent twice, or sent again after the guard passed it, it is pushed once', async () => {
+  it('sent twice at once it is pushed twice, and the guard passes it once; then not again', async () => {
+    const both = await Promise.all([forwardRelay(RELAY, l.deps()), forwardRelay(RELAY, l.deps())]);
+    expect(both).toEqual([FORWARDED, FORWARDED]);
+    expect(l.pushed).toHaveLength(2);
+    const sends = [1, 2].map(() => sendPointer(l.dataDir, { pin: () => null }).kind);
+    expect(sends).toEqual(['pass', 'deny']);
     const again = { forwarded: true, reason: 'already forwarded' };
-    expect(await forwardRelay(RELAY, l.deps())).toEqual(FORWARDED);
     expect(await forwardRelay(RELAY, l.deps())).toEqual(again);
-    expect(claimForward(l.dataDir, NAME)).toBe(true);
-    expect(await forwardRelay(RELAY, l.deps())).toEqual(again);
-    expect(l.pushed).toHaveLength(1);
+    expect(l.pushed).toHaveLength(2);
   });
 
   // A hub that starts again sends every open pointer once more, and a refusal gives the question back.

@@ -228,10 +228,20 @@ export function handedOverBefore(dir: string, messageId: string): boolean {
   }
 }
 
-/** Whether this pointer was pushed already: its record was claimed, or is still unexpired. */
-export function forwardedBefore(dir: string, hex: string, name: string, now: number): boolean {
-  if (existsSync(join(dir, `${name}${CLAIMED}`))) return true;
-  return readForwards(dir, hex, now).some((c) => c.name === name);
+/**
+ * Where a pointer that may have been pushed before stands: `forwarded` once the guard passed it,
+ * `waiting` while its record still lets the guard pass it. The record is read first: a guard that
+ * takes it in between has made its marker by then.
+ */
+export function forwardState(
+  dir: string,
+  hex: string,
+  name: string,
+  now: number,
+): 'forwarded' | 'waiting' | null {
+  const waiting = readForwards(dir, hex, now).some((c) => c.name === name);
+  if (existsSync(join(dir, `${name}${CLAIMED}`))) return 'forwarded';
+  return waiting ? 'waiting' : null;
 }
 
 /** Drops the window's claim markers older than the TTL, best effort: no live record needs them. */

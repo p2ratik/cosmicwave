@@ -1057,6 +1057,9 @@ function holdRefusal(input2, thread) {
   if (!isObject2(input2) || typeof input2.tool_name !== "string") return null;
   const { tool_name: tool, tool_input: args } = input2;
   if (!HELD_TOOLS.includes(tool) && !sideDoor(tool, isObject2(args) ? args : {})) return null;
+  if (typeof input2.agent_id === "string" && input2.agent_id !== "") {
+    return `Cosmicwave: a teammate's question is open, and the main session has to answer it first (${thread}). Do not reply there yourself: stop and report back to the main session.`;
+  }
   return `Cosmicwave: this session has a teammate's question open (${thread}). Answer it with reply, or say it is not yours, then carry on.`;
 }
 
@@ -1235,8 +1238,16 @@ async function elsewhere() {
   const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now());
   const text = await readAll(process.stdin, thread ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
-  const refusal = thread && holdRefusal(parse(text), thread);
-  if (refusal) process.stdout.write(refusalOutput(refusal));
+  const call = thread && parse(text);
+  const reason = thread && holdRefusal(call, thread);
+  if (reason) {
+    process.stdout.write(refusalOutput(reason));
+    leaveEvent(
+      "guard",
+      null,
+      () => guardEvent(call, { kind: "deny", reason, code: "hold.question" })
+    );
+  }
   return 0;
 }
 async function inWindow() {

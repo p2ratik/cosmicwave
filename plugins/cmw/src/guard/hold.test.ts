@@ -208,6 +208,19 @@ describe('what a held session is refused', () => {
         expect(holdRefusal(call(tool, {}, mode), 'thr-41'), tool).toBeNull();
   });
 
+  // It must not answer the teammate in the main session's place.
+  it('a subagent is refused the same, and sent back to the main session', () => {
+    const inside = { ...call('Bash'), agent_id: 'agent-1', agent_type: 'Explore' };
+    const words = holdRefusal(inside, 'thr-41');
+    expect(words).toContain('the main session has to answer it first (thr-41)');
+    expect(words).toContain('Do not reply there yourself: stop and report back');
+    expect(words).not.toContain('Answer it with reply');
+    expect(holdRefusal({ ...inside, tool_name: 'Read' }, 'thr-41')).toBeNull();
+    // A main session started with --agent has a type and no id.
+    for (const main of [{ agent_type: 'Explore' }, { agent_id: '' }, { agent_id: null }])
+      expect(holdRefusal({ ...call('Bash'), ...main }, 'thr-41')).toBe(REASON);
+  });
+
   it('a call it cannot read passes', () => {
     for (const input of [null, 'x', [], {}, { tool_name: 5 }])
       expect(holdRefusal(input, 'thr-41')).toBeNull();

@@ -8,8 +8,8 @@ import type { MeshWindowContext } from '../window/context';
 import { relayPlatform, udsHex } from './address';
 import {
   FORWARD_TTL_MS,
-  forwardedBefore,
   forwardFile,
+  forwardState,
   handedOverBefore,
   removeForward,
   writeForward,
@@ -46,7 +46,7 @@ const NO_RECORD = 'no record for that session';
 /** All the hub hears when a hand-over fails here: which check it was would tell of the session. */
 const NOT_ALLOWED = 'not allowed on this laptop';
 
-/** The pointer was pushed before, so nothing new was. */
+/** The guard passed the pointer before, so nothing new was pushed. */
 export const ALREADY: RelayAnswer = { forwarded: true, reason: 'already forwarded' };
 
 const no = (reason: string): RelayAnswer => ({ forwarded: false, reason });
@@ -112,15 +112,17 @@ async function forwardToSession(relay: SessionRelay, deps: WindowRelayDeps): Pro
   const text = pointerText(fields);
   const name = forwardFile(hex, relay.messageId, !!handOver);
   if (!text || !name) return no('the pointer fields are invalid');
-  // A resend (a hub restart, a slow ack) pushes nothing new; the ack stops the hub sending it.
-  if (forwardedBefore(window.dataDir, hex, name, now)) {
-    return ALREADY;
-  }
-  try {
-    const life = Math.min((handOver?.returnMinutes ?? Infinity) * 60_000, FORWARD_TTL_MS);
-    writeForward(window.dataDir, hex, fields, now + life, handOver);
-  } catch {
-    return no('could not write the guard record');
+  const state = forwardState(window.dataDir, hex, name, now);
+  if (state === 'forwarded') return ALREADY;
+  // One still waiting is pushed again, because a window that restarted never saw it. It keeps its
+  // record and that record's end, and the guard passes it once however often it was pushed.
+  if (state === null) {
+    try {
+      const life = Math.min((handOver?.returnMinutes ?? Infinity) * 60_000, FORWARD_TTL_MS);
+      writeForward(window.dataDir, hex, fields, now + life, handOver);
+    } catch {
+      return no('could not write the guard record');
+    }
   }
   const meta = { kind: 'relay', thread_id: relay.threadId, message_id: relay.messageId };
   try {

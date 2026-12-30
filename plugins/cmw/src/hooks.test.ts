@@ -42,10 +42,13 @@ describe('hooks.json', () => {
     expect(hooks.description).toContain("sets or removes this laptop's hand-over pin");
   });
 
-  it('runs the prompt and session hook on prompts, session start and session end', () => {
-    for (const event of ['UserPromptSubmit', 'SessionStart', 'SessionEnd']) {
-      const hook = { type: 'command', command: 'node', args: [`${ROOT}/dist/hook.js`], timeout: 5 };
-      expect(hooks.hooks[event]).toEqual([{ hooks: [hook] }]);
-    }
+  // On a busy laptop node alone took 2 to 3 s to start, and once over 5.
+  it.each([
+    ['UserPromptSubmit', 15],
+    ['SessionStart', 30],
+    ['SessionEnd', 5],
+  ])('runs the prompt and session hook on %s, for at most %i s', (event, timeout) => {
+    const hook = { type: 'command', command: 'node', args: [`${ROOT}/dist/hook.js`], timeout };
+    expect(hooks.hooks[event]).toEqual([{ hooks: [hook] }]);
   });
 });

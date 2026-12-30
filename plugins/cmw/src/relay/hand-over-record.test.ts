@@ -16,8 +16,8 @@ import { SEND_DENIED } from '../guard/send';
 import { readPin, writePin } from '../work/pin';
 import {
   FORWARD_TTL_MS,
-  forwardedBefore,
   forwardFile,
+  forwardState,
   sweepExpired,
   withdrawForwards,
   writeForward,
@@ -196,9 +196,9 @@ describe('withdrawForwards', () => {
     for (const sentBefore of [false, true]) {
       handOver();
       if (sentBefore) expect(send()).toEqual(PASSED);
-      expect(forwardedBefore(dir, HEX, NAME, Date.now())).toBe(true);
+      expect(forwardState(dir, HEX, NAME, Date.now())).toBe(sentBefore ? 'forwarded' : 'waiting');
       expect(withdrawForwards(dir, [ID])).toBe(true);
-      expect(forwardedBefore(dir, HEX, NAME, Date.now())).toBe(false);
+      expect(forwardState(dir, HEX, NAME, Date.now())).toBeNull();
       handOver();
       expect(send()).toEqual(PASSED);
       expect(send()).toEqual(denied('send.no_record'));

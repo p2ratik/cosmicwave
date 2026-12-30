@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   openSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -96,9 +97,33 @@ describe('a session with a teammate’s question open', () => {
       expect(guard(call(tool)), tool).toEqual(QUIET);
     const answering = call('Skill', { skill: 'cmw:mesh-collaboration' });
     expect(guard(answering, OWN, SIDE)).toEqual(QUIET);
-    // it leaves no event: an older hub refuses reason codes it does not know
-    expect(readdirSync(data())).toEqual(['hold-4242.json']);
     expect(existsSync(home())).toBe(false);
+  }, 60_000);
+
+  it('leaves an event for each refusal, with the tool and the code only, and none for what passes', () => {
+    const events = () =>
+      readdirSync(data())
+        .filter((name) => name.startsWith('events-'))
+        .flatMap((name) => readFileSync(join(data(), name), 'utf8').trim().split('\n'))
+        .map((line) => JSON.parse(line));
+    guard(call('Bash', { command: 'MARK' }));
+    expect(existsSync(data())).toBe(false);
+    hold();
+    guard(call('Read', { file_path: 'MARK' }));
+    expect(events()).toEqual([]);
+    refused(guard(call('Bash', { command: 'MARK' })));
+    expect(events()).toEqual([
+      {
+        id: expect.any(String),
+        at: expect.any(String),
+        session: null,
+        source: 'guard',
+        kind: 'guard',
+        tool: 'Bash',
+        decision: 'deny',
+        reason: 'hold.question',
+      },
+    ]);
   }, 60_000);
 
   it('is refused a 5 MB Write', () => {

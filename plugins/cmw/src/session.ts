@@ -219,7 +219,7 @@ export function startSession(
   setTimeout(startPushes, pushDelayMs).unref();
   return async () => {
     stopFollowing();
-    session.pull.stop();
+    const cleared = session.pull.stop();
     abort.abort();
     clearInterval(retry);
     hub.onSessionLost = null;
@@ -227,7 +227,7 @@ export function startSession(
     presence.stop();
     await stopShipping(); // its last report needs the live session, so before the bye
     await byeQuietly(hub, hub.sessionId, SHUTDOWN_MS - FLUSH_MS);
-    await hub.close(SHUTDOWN_MS);
+    await Promise.all([hub.close(SHUTDOWN_MS), cleared]);
   };
 }
 

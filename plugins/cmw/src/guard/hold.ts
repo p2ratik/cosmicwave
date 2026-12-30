@@ -112,10 +112,14 @@ export function heldThread(dir: string, pid: unknown, nowMs: number): string | n
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** Why a session held for `thread` may not make this call, or null when it may. The mode plays no
- * part: bypass is held as any other. */
+ * part: bypass is held as any other. Claude Code gives `agent_id` for a call inside a subagent only;
+ * that one shares the hold but must not answer in the main session's place. */
 export function holdRefusal(input: unknown, thread: string): string | null {
   if (!isObject(input) || typeof input.tool_name !== 'string') return null;
   const { tool_name: tool, tool_input: args } = input;
   if (!HELD_TOOLS.includes(tool) && !sideDoor(tool, isObject(args) ? args : {})) return null;
+  if (typeof input.agent_id === 'string' && input.agent_id !== '') {
+    return `Cosmicwave: a teammate's question is open, and the main session has to answer it first (${thread}). Do not reply there yourself: stop and report back to the main session.`;
+  }
   return `Cosmicwave: this session has a teammate's question open (${thread}). Answer it with reply, or say it is not yours, then carry on.`;
 }

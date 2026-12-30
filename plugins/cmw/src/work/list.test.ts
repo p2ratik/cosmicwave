@@ -229,7 +229,7 @@ describe('the text of the list', () => {
       '│ now: Now.',
       '│ can answer: That.',
       '',
-      'Pick one only if its note plainly covers the question, or if thread_search named it as the live private holder of a thread on this topic; if two fit, the one whose note is closest to the question, and if they are equal the one with the newest prompt. Call hand_over again with the same thread_id and that id as session. If none fits, hand nothing over and ask your human as before. If one without an id covers it, tell your human which one, and answer nothing from its note.',
+      'Pick one only if its note plainly covers the question, or if thread_search named it as the live private holder of a thread on this topic; if two fit, the one whose note is closest to the question, and if they are equal the one with the newest prompt. Call hand_over again with the same thread_id and that id as session. If none fits, hand nothing over. If thread_search named a live private session as the holder of a thread on this topic, tell the asker once to ask again with parent_thread_id: <that thread>; if not, ask your human and tell the asker once, with status "info", that it waits for them. If one without an id covers it, tell your human which one, and answer nothing from its note.',
     ]);
   });
 
@@ -239,7 +239,9 @@ describe('the text of the list', () => {
     expect(lines[2]).toBe(
       `closed · last prompt 1 min ago · no work note · claude --resume ${conversation(1)}`,
     );
-    expect(lines.at(-1)).toMatch(/^None of them can be asked now, so hand nothing over/);
+    expect(lines.at(-1)).toMatch(
+      /^None of them can be asked now, so hand nothing over\. If thread_search named/,
+    );
     expect(lines).toHaveLength(5);
   });
 

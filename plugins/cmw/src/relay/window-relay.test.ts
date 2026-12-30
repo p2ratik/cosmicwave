@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLogger, type Logger } from '@cosmicwave/common';
@@ -10,7 +10,7 @@ import { newActivationState } from '../tools/activation';
 import { fakeHub } from '../tools/fake-hub';
 import { callTool } from '../tools/registry';
 import { GUARD_STAMP } from '../window/guard-stamp';
-import { FORWARD_TTL_MS, readForwards, sweepExpired } from './forward-record';
+import { claimForward, FORWARD_TTL_MS, readForwards, sweepExpired } from './forward-record';
 import type { LocalSession } from './local-session';
 import { pointerText } from './pointer';
 import { forwardRelay, type WindowRelayDeps } from './window-relay';
@@ -169,16 +169,22 @@ describe('the mesh window forwarding a relay', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain(HEX);
   });
 
-  // Final review M1: a hub restart or a slow ack resends the relay; the window pushes it once.
-  it('pushes a pointer once: a fresh or claimed record answers already forwarded', async () => {
+  // A window that restarted never saw the first push. The guard passes the pointer once all the same.
+  it('pushes a pointer again until the guard passed it, on the record it has', async () => {
+    const FORWARDED = { forwarded: true, reason: 'forwarded' };
+    const name = `fwd-${HEX}-${ID}.json`;
+    expect(await forwardRelay(RELAY, deps())).toEqual(FORWARDED);
+    const record = readFileSync(join(dataDir, name), 'utf8');
+    expect(await forwardRelay(RELAY, deps({ now: now + 1000 }))).toEqual(FORWARDED);
+    expect(pushed).toHaveLength(2);
+    expect(pushed[1]).toEqual(pushed[0]);
+    // It lives no longer for being pushed again.
+    expect(readFileSync(join(dataDir, name), 'utf8')).toBe(record);
+    expect([claimForward(dataDir, name), claimForward(dataDir, name)]).toEqual([true, false]);
     const again = { forwarded: true, reason: 'already forwarded' };
-    expect(await forwardRelay(RELAY, deps())).toEqual({ forwarded: true, reason: 'forwarded' });
     expect(await forwardRelay(RELAY, deps())).toEqual(again);
-    writeFileSync(join(dataDir, `fwd-${HEX}-${ID}.json.claimed`), '');
-    rmSync(join(dataDir, `fwd-${HEX}-${ID}.json`));
-    expect(await forwardRelay(RELAY, deps())).toEqual(again);
-    expect(pushed).toHaveLength(1);
-    expect(forwards()).toEqual([`fwd-${HEX}-${ID}.json.claimed`]);
+    expect(pushed).toHaveLength(2);
+    expect(forwards()).toEqual([`${name}.claimed`]);
   });
 
   it('pushes again once the unclaimed record has expired', async () => {
