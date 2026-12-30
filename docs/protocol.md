@@ -146,8 +146,8 @@ pending until the plugin acks. Why: [ADR 0006](adr/0006-per-session-delivery.md)
   `{p}.ack.{agent}.<token>`. It keeps only ids it sent, and a malformed reply counts as a failure.
   A relay's ack is `{ delivered: [], forwarded, reason }` (`reason` up to 200
   characters). A withdrawal's is `{ delivered: [], withdrawn }`. Only `withdrawn: true` means done:
-  `false` (a pointer's file was in use), an ack without the field, or one the hub can't read means
-  the hub asks again.
+  `false` (a pointer's file was in use, or the window failed at it), an ack without the field, or
+  one the hub can't read means the hub asks again.
 - **Released:** a `SessionDelivery` to a mesh window on 0.6.0 or later may carry
   `released: { bySession, closedAt, claudeSessionId }`: the thread's private asker has closed (see
   [Closed askers](#closed-askers)). `claudeSessionId` is null when the hub never learned it.
@@ -421,6 +421,13 @@ hub sends it, at its next tick, to the longest-active ready push window on 0.10.
 owed one: after a pause or a hub restart, every open hand-over is. While the session isn't live, or
 the mesh is paused, it waits. `forwarded: false` ends the hand-over as `refused`; with no answer the
 hub tries again at the next tick.
+
+Before it pushes one, the window's plugin also checks what only its laptop knows: the pin, that the
+session is in the window's project, that it is still there, and its permission mode
+([security.md](security.md#reply-pointers-the-relay)). When any of that fails, or the pointer can't
+be written down or pushed, the reason is always `not allowed on this laptop`, so the hub learns
+nothing about the session. A window whose guard is older than 0.10.0 refuses every hand-over, saying
+so, and still forwards ordinary pointers.
 
 After the session answered, the hub passes a teammate's next messages in that thread to it as well
 (`apps/hub/src/modules/hand-overs/follow-ups.ts`): a new hand-over, `by: "hub"`, for all that waits

@@ -2035,7 +2035,7 @@ var require_thread_stream = __commonJS({
     var { version: version2 } = require_package();
     var { EventEmitter } = __require("events");
     var { Worker } = __require("worker_threads");
-    var { join: join16 } = __require("path");
+    var { join: join19 } = __require("path");
     var { pathToFileURL } = __require("url");
     var { wait } = require_wait();
     var {
@@ -2086,7 +2086,7 @@ var require_thread_stream = __commonJS({
     function createWorker(stream, opts) {
       const { filename, workerData } = opts;
       const bundlerOverrides = "__bundlerPathsOverrides" in globalThis ? globalThis.__bundlerPathsOverrides : {};
-      const toExecute = bundlerOverrides["thread-stream-worker"] || join16(__dirname, "lib", "worker.js");
+      const toExecute = bundlerOverrides["thread-stream-worker"] || join19(__dirname, "lib", "worker.js");
       const worker = new Worker(toExecute, {
         ...opts.workerOpts,
         name: opts.workerOpts?.name || "thread-stream",
@@ -2554,7 +2554,7 @@ var require_transport = __commonJS({
     var { createRequire } = __require("module");
     var { existsSync: existsSync6 } = __require("node:fs");
     var getCallers = require_caller();
-    var { join: join16, isAbsolute, sep: sep2 } = __require("node:path");
+    var { join: join19, isAbsolute, sep: sep2 } = __require("node:path");
     var { fileURLToPath } = __require("node:url");
     var sleep3 = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
@@ -2709,7 +2709,7 @@ var require_transport = __commonJS({
         throw new Error("only one of target or targets can be specified");
       }
       if (targets) {
-        target = bundlerOverrides["pino-worker"] || join16(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join19(__dirname, "worker.js");
         options.targets = targets.filter((dest) => dest.target).map((dest) => {
           return {
             ...dest,
@@ -2730,7 +2730,7 @@ var require_transport = __commonJS({
         const pipelinesHaveLevel = options.pipelines.some((p) => p.some((t) => t.level != null));
         usesMultistream = options.targets.length + options.pipelines.length > 1 || targetsHaveLevel || pipelinesHaveLevel;
       } else if (pipeline) {
-        target = bundlerOverrides["pino-worker"] || join16(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join19(__dirname, "worker.js");
         options.pipelines = [pipeline.map((dest) => {
           return {
             ...dest,
@@ -2757,7 +2757,7 @@ var require_transport = __commonJS({
           return origin;
         }
         if (origin === "pino/file") {
-          return join16(__dirname, "..", "file.js");
+          return join19(__dirname, "..", "file.js");
         }
         let fixTarget2;
         for (const filePath of callers) {
@@ -3738,7 +3738,7 @@ var require_safe_stable_stringify = __commonJS({
               return circularValue;
             }
             let res = "";
-            let join16 = ",";
+            let join19 = ",";
             const originalIndentation = indentation;
             if (Array.isArray(value)) {
               if (value.length === 0) {
@@ -3752,7 +3752,7 @@ var require_safe_stable_stringify = __commonJS({
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join16 = `,
+                join19 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -3760,13 +3760,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join16;
+                res += join19;
               }
               const tmp = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join16}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join19}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -3787,7 +3787,7 @@ ${originalIndentation}`;
             let separator = "";
             if (spacer !== "") {
               indentation += spacer;
-              join16 = `,
+              join19 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -3801,13 +3801,13 @@ ${indentation}`;
               const tmp = stringifyFnReplacer(key3, value, stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key3)}:${whitespace}${tmp}`;
-                separator = join16;
+                separator = join19;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...":${whitespace}"${getItemCount(removedKeys)} not stringified"`;
-              separator = join16;
+              separator = join19;
             }
             if (spacer !== "" && separator.length > 1) {
               res = `
@@ -3848,7 +3848,7 @@ ${originalIndentation}`;
             }
             const originalIndentation = indentation;
             let res = "";
-            let join16 = ",";
+            let join19 = ",";
             if (Array.isArray(value)) {
               if (value.length === 0) {
                 return "[]";
@@ -3861,7 +3861,7 @@ ${originalIndentation}`;
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join16 = `,
+                join19 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -3869,13 +3869,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join16;
+                res += join19;
               }
               const tmp = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join16}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join19}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -3888,7 +3888,7 @@ ${originalIndentation}`;
             let whitespace = "";
             if (spacer !== "") {
               indentation += spacer;
-              join16 = `,
+              join19 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -3897,7 +3897,7 @@ ${indentation}`;
               const tmp = stringifyArrayReplacer(key3, value[key3], stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key3)}:${whitespace}${tmp}`;
-                separator = join16;
+                separator = join19;
               }
             }
             if (spacer !== "" && separator.length > 1) {
@@ -3955,20 +3955,20 @@ ${originalIndentation}`;
               indentation += spacer;
               let res2 = `
 ${indentation}`;
-              const join17 = `,
+              const join20 = `,
 ${indentation}`;
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
               let i = 0;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyIndent(String(i), value[i], stack, spacer, indentation);
                 res2 += tmp2 !== void 0 ? tmp2 : "null";
-                res2 += join17;
+                res2 += join20;
               }
               const tmp = stringifyIndent(String(i), value[i], stack, spacer, indentation);
               res2 += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res2 += `${join17}"... ${getItemCount(removedKeys)} not stringified"`;
+                res2 += `${join20}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               res2 += `
 ${originalIndentation}`;
@@ -3984,16 +3984,16 @@ ${originalIndentation}`;
               return '"[Object]"';
             }
             indentation += spacer;
-            const join16 = `,
+            const join19 = `,
 ${indentation}`;
             let res = "";
             let separator = "";
             let maximumPropertiesToStringify = Math.min(keyLength, maximumBreadth);
             if (isTypedArrayWithEntries(value)) {
-              res += stringifyTypedArray(value, join16, maximumBreadth);
+              res += stringifyTypedArray(value, join19, maximumBreadth);
               keys2 = keys2.slice(value.length);
               maximumPropertiesToStringify -= value.length;
-              separator = join16;
+              separator = join19;
             }
             if (deterministic) {
               keys2 = sort(keys2, comparator);
@@ -4004,13 +4004,13 @@ ${indentation}`;
               const tmp = stringifyIndent(key3, value[key3], stack, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key3)}: ${tmp}`;
-                separator = join16;
+                separator = join19;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...": "${getItemCount(removedKeys)} not stringified"`;
-              separator = join16;
+              separator = join19;
             }
             if (separator !== "") {
               res = `
@@ -25667,6 +25667,7 @@ var redactGlued = (text3) => mask(redactSecrets(text3), GLUED_PATTERNS, GLUED_BE
 // ../../packages/common/src/version.ts
 var VERSION = "0.10.0";
 var RELAY_MIN_VERSION = "0.6.0";
+var HAND_OVER_MIN_VERSION = "0.10.0";
 var DOTTED = /^\d+(\.\d+)*$/;
 function isAtLeast(version2, min) {
   if (!DOTTED.test(version2) || !DOTTED.test(min)) return false;
@@ -49803,6 +49804,31 @@ function deleted(file2) {
     return error63.code === "ENOENT" ? "before" : "busy";
   }
 }
+function withdrawForwards(dir, messageIds) {
+  const ids = new Set(messageIds.filter((id) => MESSAGE_ID.test(id)));
+  let names;
+  try {
+    names = readdirSync2(dir);
+  } catch (error63) {
+    return error63.code === "ENOENT";
+  }
+  const records = new Set(
+    names.map((n) => n.endsWith(CLAIMED) ? n.slice(0, -CLAIMED.length) : n).filter((n) => {
+      const [, kind, , id = ""] = RECORD.exec(n) ?? [];
+      return kind === HAND_OVER && ids.has(id);
+    })
+  );
+  let gone = true;
+  for (const name of records) {
+    const busy = deleted(join9(dir, name)) === "busy" && !expired(dir, name);
+    if (busy || deleted(join9(dir, `${name}${CLAIMED}`)) === "busy") gone = false;
+  }
+  return gone;
+}
+function expired(dir, name) {
+  const record2 = readRecord(dir, name);
+  return record2 !== null && Date.now() > record2.expiresAt;
+}
 function forwardedBefore(dir, hex3, name, now) {
   if (existsSync5(join9(dir, `${name}${CLAIMED}`))) return true;
   return readForwards(dir, hex3, now).some((c) => c.name === name);
@@ -50654,15 +50680,15 @@ var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform2) => platform2 === "win32" ? "mesh-window.cmd" : "mesh-window";
 var START_COMMAND = "claude-mesh";
 function windowFiles(home, platform2) {
-  const { join: join16 } = platform2 === "win32" ? win323 : posix3;
-  const dir = join16(home, homeDirName(home));
+  const { join: join19 } = platform2 === "win32" ? win323 : posix3;
+  const dir = join19(home, homeDirName(home));
   return {
     dir,
-    policy: join16(dir, "mesh-window.json"),
-    settings: join16(dir, "mesh-window.settings.json"),
-    launcher: join16(dir, launcherName(platform2)),
-    emptyHooks: join16(dir, "empty-git-hooks"),
-    bin: join16(dir, "bin")
+    policy: join19(dir, "mesh-window.json"),
+    settings: join19(dir, "mesh-window.settings.json"),
+    launcher: join19(dir, launcherName(platform2)),
+    emptyHooks: join19(dir, "empty-git-hooks"),
+    bin: join19(dir, "bin")
   };
 }
 var WINDOW_MODES = ["auto", "manual"];
@@ -51327,6 +51353,9 @@ function cleanLine(text3, max) {
   const joined = text3.includes("\x1B") || JOINED.test(marked);
   const redacted = joined ? redactGlued(plain) : redactSecrets(plain);
   return [...redacted].slice(0, max).join("").trimEnd();
+}
+function modeOf(facts) {
+  return facts.modePid === facts.claudePid ? facts.mode : null;
 }
 var matches = (re, v) => typeof v === "string" && re.test(v);
 var isCount = (v) => Number.isInteger(v) && v >= 0;
@@ -53514,7 +53543,7 @@ function pushEvent(server, event2) {
 }
 
 // src/session.ts
-import { homedir as homedir10, platform } from "node:os";
+import { homedir as homedir11, platform } from "node:os";
 
 // src/hub.ts
 import { setTimeout as sleep2 } from "node:timers/promises";
@@ -53705,12 +53734,25 @@ function runSessionInbox(options) {
       msg.respond(JSON.stringify(ack2));
       return;
     }
+    if (inbound.type === "withdraw") {
+      const ack2 = { delivered: [], withdrawn: withdraw(inbound.messageIds) };
+      msg.respond(JSON.stringify(ack2));
+      return;
+    }
     if (inbound.type === "check") await options.pushCheck(inbound.code);
     const delivered = [];
     const shown2 = inbound.type === "deliver" ? await deliver(inbound.messages, delivered, Date.now()) : [];
     const ack = { delivered };
     msg.respond(JSON.stringify(ack));
     hub2.reportSeen(shown2);
+  };
+  const withdraw = (messageIds) => {
+    try {
+      return options.onWithdraw(messageIds);
+    } catch (err) {
+      logger.error({ code: err.code }, "could not withdraw pointers");
+      return false;
+    }
   };
   const holdStatus = (messages, delivered, since) => {
     const status = messages.filter((m) => m.class === "status");
@@ -53823,6 +53865,114 @@ function ownAddress(socket) {
   return address.length <= 300 && !/[\r\n]/.test(address) ? address : null;
 }
 
+// src/relay/relay-deps.ts
+import { homedir as homedir10 } from "node:os";
+import { join as join16 } from "node:path";
+function relayDeps(session, push, logger) {
+  const home = homedir10();
+  return {
+    window: session.window,
+    agentId: session.config.agentId,
+    prefix: session.config.prefix,
+    ownUds: session.uds,
+    ownSession: session.hub.sessionId,
+    guardVersion: session.activation.guardVersion,
+    platform: process.platform,
+    home,
+    configDir: process.env.CLAUDE_CONFIG_DIR || join16(home, ".claude"),
+    now: Date.now(),
+    push,
+    noted: session.relayNoted,
+    logger,
+    recorder: session.recorder
+  };
+}
+
+// src/work/alive.ts
+function isAlive(pid) {
+  try {
+    return process.kill(pid, 0);
+  } catch (error63) {
+    return error63.code === "EPERM";
+  }
+}
+
+// src/work/inbound.ts
+import { readFileSync as readFileSync16, statSync as statSync4 } from "node:fs";
+import { join as join17 } from "node:path";
+var MAX_BYTES3 = 1024 * 1024;
+function acceptsMessages(configDir) {
+  try {
+    const file2 = join17(configDir, "settings.json");
+    const stat = statSync4(file2);
+    if (!stat.isFile() || stat.size > MAX_BYTES3) return false;
+    return JSON.parse(readFileSync16(file2, "utf8"))?.crossSessionInbound === "accept";
+  } catch {
+    return false;
+  }
+}
+
+// src/work/pin.ts
+import { join as join18 } from "node:path";
+var MAX_BYTES4 = 1024;
+var fileIn = (dir) => join18(dir, "hand-over.json");
+function readPin(dir) {
+  try {
+    const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES4) ?? "");
+    return pin.version === 1 && pin.level === "answer" ? "answer" : "off";
+  } catch (error63) {
+    return error63.code === "ENOENT" ? null : "off";
+  }
+}
+
+// src/work/target.ts
+var TARGET_MODES = ["default", "acceptEdits", "auto"];
+var ACCEPT_ONLY_MODES = ["bypassPermissions"];
+function stateOf(facts, record2, ctx) {
+  const closed = { state: "closed", why: null };
+  const unreachable = (why) => ({ state: "unreachable", why });
+  if (facts.endedAt !== null || !ctx.alive) return closed;
+  if (!record2) return unreachable("this window finds no fresh record of it");
+  if (record2.claudePid !== facts.claudePid) return unreachable("another process has its record");
+  if (record2.claudeSessionId === null) return unreachable("its conversation is not known yet");
+  if (record2.claudeSessionId !== facts.conversation) return closed;
+  if (!record2.relay) return unreachable("its relay is turned off");
+  const mode = modeOf(facts);
+  if (mode === null) return unreachable("it had no prompt since it was started or resumed");
+  if (ACCEPT_ONLY_MODES.includes(mode) && !ctx.accepts) {
+    return unreachable("it is in bypass mode, and this laptop does not accept messages there");
+  }
+  const asked = TARGET_MODES.includes(mode) || ACCEPT_ONLY_MODES.includes(mode);
+  return asked ? { state: "open", why: null } : unreachable("its permission mode is not asked");
+}
+function refusalOf(facts, record2, ctx) {
+  if (ctx.pin === "off") return "pin";
+  const { project, rootOf: rootOf2 } = ctx;
+  const same = [record2.projectDir, facts.folder].every((folder) => rootOf2(folder) === project);
+  if (project === null || !same) return "project";
+  const { state } = stateOf(facts, record2, ctx);
+  return state === "open" ? null : state;
+}
+
+// src/relay/hand-over-check.ts
+function handOverRefusal(record2, deps) {
+  const { window, agentId, platform: platform2, home, configDir } = deps;
+  const rootOf2 = (folder) => projectOf(folder, { platform: platform2, home });
+  const place = workPlace(home, agentId);
+  const root = rootOf2(record2.projectDir);
+  const { claudeSessionId } = record2;
+  const known = place && root && claudeSessionId;
+  const facts = known ? readFactsOf(place, projectKey(root), claudeSessionId) : null;
+  if (!facts) return "facts";
+  return refusalOf(facts, record2, {
+    project: rootOf2(window.folder),
+    rootOf: rootOf2,
+    alive: isAlive(facts.claudePid),
+    accepts: acceptsMessages(configDir),
+    pin: readPin(meshHome(home))
+  });
+}
+
 // src/relay/no-record-note.ts
 function noRecordNote(threadId2, forSession) {
   if (!THREAD_ID.test(threadId2) || !HUB_SESSION.test(forSession)) return null;
@@ -53852,6 +54002,7 @@ async function tellNoRecord(relay, deps) {
 
 // src/relay/window-relay.ts
 var NO_RECORD = "no record for that session";
+var NOT_ALLOWED = "not allowed on this laptop";
 var no = (reason) => ({ forwarded: false, reason });
 function sessionAddress(forSession, deps) {
   if (forSession === deps.ownSession) return { reason: "that session is this window" };
@@ -53864,30 +54015,43 @@ function sessionAddress(forSession, deps) {
   const hex3 = udsHex(to, platform2);
   if (!hex3 || to === null) return { reason: "its address is not a valid local address" };
   if (to === deps.ownUds) return { reason: "that session is this window" };
-  return { to, hex: hex3 };
+  return { record: record2, to, hex: hex3 };
 }
 async function forwardRelay(relay, deps) {
-  const { window, platform: platform2, now, guardVersion } = deps;
+  const { window, platform: platform2, guardVersion } = deps;
+  const guard = relay.handOver ? HAND_OVER_MIN_VERSION : RELAY_MIN_VERSION;
   if (window.state !== "verified") return no("not the mesh window");
   if (!relayPlatform(platform2)) return no(`relay is off on ${platform2}`);
-  if (!guardVersion || !isAtLeast(guardVersion, RELAY_MIN_VERSION)) {
-    return no(`the guard is older than ${RELAY_MIN_VERSION} or not running`);
+  if (!guardVersion || !isAtLeast(guardVersion, guard)) {
+    return no(`the guard is older than ${guard} or not running`);
   }
+  const answer = await forwardToSession(relay, deps);
+  if (!relay.handOver || answer.forwarded) return answer;
+  const { threadId: thread, messageId: message, forSession: session } = relay;
+  deps.logger.info({ thread, message, session, check: answer.reason }, "a hand-over was refused");
+  return no(NOT_ALLOWED);
+}
+async function forwardToSession(relay, deps) {
+  const { window, now } = deps;
+  const { handOver } = relay;
   const address = sessionAddress(relay.forSession, deps);
   if ("reason" in address) {
-    if (address.reason === NO_RECORD) await tellNoRecord(relay, deps);
+    if (address.reason === NO_RECORD && !handOver) await tellNoRecord(relay, deps);
     return no(address.reason);
   }
-  const { to, hex: hex3 } = address;
+  const { record: record2, to, hex: hex3 } = address;
+  const refusal = handOver ? handOverRefusal(record2, deps) : null;
+  if (refusal) return no(refusal);
   const fields = { from: relay.from, threadId: relay.threadId, messageId: relay.messageId };
   const text3 = pointerText(fields);
-  const name = forwardFile(hex3, relay.messageId);
+  const name = forwardFile(hex3, relay.messageId, !!handOver);
   if (!text3 || !name) return no("the pointer fields are invalid");
   if (forwardedBefore(window.dataDir, hex3, name, now)) {
     return { forwarded: true, reason: "already forwarded" };
   }
   try {
-    writeForward(window.dataDir, hex3, fields, now + FORWARD_TTL_MS);
+    const life = Math.min((handOver?.returnMinutes ?? Infinity) * 6e4, FORWARD_TTL_MS);
+    writeForward(window.dataDir, hex3, fields, now + life, handOver);
   } catch {
     return no("could not write the guard record");
   }
@@ -54075,7 +54239,7 @@ async function openSession(config2, logger) {
   const projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const presence = new Presence(hub2, logger, projectDir);
   const activation = newActivationState();
-  const window = meshWindowContext(process.env, homedir10(), platform(), projectDir, config2.agentId);
+  const window = meshWindowContext(process.env, homedir11(), platform(), projectDir, config2.agentId);
   const uds = ownAddress(process.env.CLAUDE_CODE_MESSAGING_SOCKET);
   hub2.connect();
   await presence.refreshGit();
@@ -54188,20 +54352,11 @@ function startSession(server, session, logger, pushDelayMs) {
         presence.beat();
         session.listening.resolve();
       },
-      onRelay: (relay) => forwardRelay(relay, {
-        window: session.window,
-        agentId: session.config.agentId,
-        prefix: session.config.prefix,
-        ownUds: session.uds,
-        ownSession: hub2.sessionId,
-        guardVersion: session.activation.guardVersion,
-        platform: process.platform,
-        now: Date.now(),
-        push: (event2) => pushEvent(server, event2),
-        noted: session.relayNoted,
-        logger,
-        recorder
-      }),
+      onRelay: (relay) => forwardRelay(
+        relay,
+        relayDeps(session, (event2) => pushEvent(server, event2), logger)
+      ),
+      onWithdraw: (messageIds) => withdrawForwards(dataDir, messageIds),
       closedAskerMinutes: () => session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES
     });
     if (!hub2.sessionId) rehello();

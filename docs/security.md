@@ -451,8 +451,10 @@ to its session, and `session.check` then fails (see the upgrade notes in
     session wrote about its own work (at most 200 and 300 characters), the branch, the prompt count
     and the time. The mesh window can't write one.
   - The hook reads a session's own two files to decide whether to ask for a new note, and
-    `work_note` reads its session's facts. A file that is malformed, or that disagrees with its name,
-    is ignored.
+    `work_note` reads its session's facts. Before the mesh window forwards a hand-over's pointer, its
+    plugin reads the facts of that one session, never a note
+    ([Reply pointers](#reply-pointers-the-relay)). A file that is malformed, or that disagrees with
+    its name, is ignored.
   - The plugin never sends a line of either to the hub, a log, Discord or a teammate. The timeline
     records only that `work_note` was called and that a note was asked for. The session's own
     transcript holds the note too, as it holds every tool call.
@@ -1049,20 +1051,57 @@ passes that session a pointer through Claude Code's cross-session messaging
     the guard refuses it after them, or when its expiry lies further ahead than they allow.
   - **It can be withdrawn** (`withdrawForwards`). Deleting the record decides between a guard that
     is claiming it and the withdrawal: a guard that can't delete it refuses. A withdrawal says it
-    is done only when nothing is left to send; a file in use means not done. A pointer the guard
-    has already passed can't be called back: the session then reads a thread whose question may be
-    closed.
+    is done only when nothing is left to send; a file in use means not done. One exception: an
+    expired record that is in use counts as done, and if the clock is then set back to before its
+    expiry, it could still be sent. A pointer the guard has already passed can't be called back: the
+    session then reads a thread whose question may be closed. The window's plugin answers every
+    withdrawal, also when it fails ("not done"), because the hub takes a window that stays silent for
+    gone and delivers nothing to it.
   - **An older guard refuses it.** Guards before 0.10.0 read only `fwd-` names, so they find no
     record. Ordinary records kept their name and format, so they pass whichever side is older.
-  - Links, folders and files over 1 KB with such a name are not records.
+  - Symbolic links, folders and files over 1 KB with such a name are not records. A hard link is
+    read like any file. A record that another program holds exclusively reads as no record, so its
+    pointer is refused until the file is free.
   - **Threat: a forged record or pin.** As for `fwd-`: a process that can write there is one of the
     human's own, and gains one fixed pointer to one valid address.
+- **This laptop checks a hand-over before its pointer goes.** The hub names the session; the window's
+  plugin forwards the pointer only when all of these hold, read anew for each pointer
+  (`relay/hand-over-check.ts`, `work/target.ts`):
+  - the guard version that `activate` recorded is 0.10.0 or later, besides all that an ordinary
+    pointer needs (below);
+  - the pin is not `off`, and could be read;
+  - **the session is in the window's own project.** The folders in the session's record and in its
+    facts are both resolved again, and both must give the window's project root, spelled exactly the
+    same. No file name is trusted for it. A worktree inside a checkout belongs to that checkout;
+    another checkout, a folder that holds several, and the home folder never match. A window in a
+    folder without a checkout matches only a session started in exactly that folder;
+  - the record's current conversation has facts, its end was not recorded, and the facts and the
+    record name the same Claude Code process, which still runs. The system may give an exited
+    process's id to a new one. A crashed session can then pass for up to two minutes, while its
+    record is fresh; its pointer goes to an address nobody listens at;
+  - its permission mode, seen on a prompt of that process, is `default`, `acceptEdits` or `auto`; or
+    `bypassPermissions`, where `crossSessionInbound` is `accept` in `settings.json` of the window's
+    own Claude folder, because Claude Code otherwise holds or drops the message. Any other mode, and
+    one not known yet, is refused. The plugin only reads that file, keeps nothing of it but that
+    yes or no, and never sets the key. A stricter project or managed setting is not seen: the
+    pointer is then dropped, and the question comes back to the window after
+    `handOver.returnMinutes`.
+- **A refused hand-over tells the hub nothing about the session.** Whichever of these checks fails,
+  and also when the record or the push fails, the answer is `not allowed on this laptop`, and the
+  window gets no note. Only what concerns the window itself has its own answer: not the mesh window,
+  not Windows, an old guard. The plugin's log on the laptop names the check, with ids, and never a
+  folder, branch, mode or note. Residual: the checks stop at the first that fails, so the answers
+  differ by the time of a few file reads.
+  - **Threat: forged facts.** As for the records: whoever can write them is one of the human's own
+    processes. It could make its own session look like one of the window's project, and gains the
+    fixed pointer to it. It can read the thread with the agent's key anyway.
 - **Every other `SendMessage`, and every `ListAgents`, is denied in the window.** Injected teammate
   text can't make the window message a private session. The plugin supplies the address, so the
   window never needs `ListAgents`. Outside the window the guard does nothing, as before.
 - **The window answers `forwarded: false`** unless it is the verified window, on Windows, behind a
   recorded 0.6.0 guard, and holds a fresh record for that session with the relay on, a valid
-  address that isn't its own, and valid pointer fields. Its reasons to the hub hold no address.
+  address that isn't its own, and valid pointer fields. Its reasons to the hub hold no address. (A
+  hand-over needs more, see above.)
 - **Addresses stay on the laptop.** They appear in the window's channel meta (`forward_to`), its
   transcript and the `SendMessage` call, never in a log, the hub or Discord. A forward record's
   name holds only the address's 32-hex part.

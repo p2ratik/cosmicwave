@@ -59,6 +59,8 @@ function deps(over: Partial<WindowRelayDeps> = {}): WindowRelayDeps {
     ownSession: 's-wwwwwwwwwwww',
     guardVersion: '0.6.0',
     platform: 'win32',
+    home: dataDir,
+    configDir: dataDir,
     now,
     push: async (event) => {
       pushed.push(event);

@@ -9,6 +9,8 @@ import { runSessionInbox } from './inbox/session-inbox';
 import { Presence } from './presence';
 import { PullWatcher } from './pull/watcher';
 import { ownAddress } from './relay/address';
+import { withdrawForwards } from './relay/forward-record';
+import { relayDeps } from './relay/relay-deps';
 import { forwardRelay } from './relay/window-relay';
 import { readClaudeSession } from './resume/claude-session';
 import { afterHello, byeQuietly, followEvery, SHUTDOWN_MS } from './resume/conversation';
@@ -203,20 +205,11 @@ export function startSession(
         session.listening.resolve();
       },
       onRelay: (relay) =>
-        forwardRelay(relay, {
-          window: session.window,
-          agentId: session.config.agentId,
-          prefix: session.config.prefix,
-          ownUds: session.uds,
-          ownSession: hub.sessionId,
-          guardVersion: session.activation.guardVersion,
-          platform: process.platform,
-          now: Date.now(),
-          push: (event) => pushEvent(server, event),
-          noted: session.relayNoted,
-          logger,
-          recorder,
-        }),
+        forwardRelay(
+          relay,
+          relayDeps(session, (event) => pushEvent(server, event), logger),
+        ),
+      onWithdraw: (messageIds) => withdrawForwards(dataDir, messageIds),
       closedAskerMinutes: () =>
         session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
     });

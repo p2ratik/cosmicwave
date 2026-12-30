@@ -35,6 +35,11 @@ export interface SessionInboxOptions {
   onListening(): void;
   /** The mesh window's answer to a relay: a pointer for one of its human's private sessions. */
   onRelay(relay: SessionRelay): Promise<RelayAnswer>;
+  /**
+   * Drops the hand-over pointers of these messages; false when one could still go. A throw is
+   * answered as false.
+   */
+  onWithdraw(messageIds: readonly string[]): boolean;
   /** How long the hub waits on a closed asker's answer before it pings the owner (from hello). */
   closedAskerMinutes(): number;
   /** Each delivery's stages (received, held, deduped, pushed, push_failed) are recorded here. */
@@ -52,7 +57,7 @@ export interface SessionInboxOptions {
  * reply doesn't: it is the decision). The
  * reply (`SessionAck`) lists the ids buffered or pushed now or before; the hub
  * retries the rest. An activation check is pushed, then acked; a relay is
- * acked with `onRelay`'s answer.
+ * acked with `onRelay`'s answer, and a withdrawal always with whether it is done.
  */
 export function runSessionInbox(options: SessionInboxOptions): SessionSubscription {
   const { hub, logger } = options;
@@ -75,6 +80,11 @@ export function runSessionInbox(options: SessionInboxOptions): SessionSubscripti
       msg.respond(JSON.stringify(ack));
       return;
     }
+    if (inbound.type === 'withdraw') {
+      const ack: SessionAck = { delivered: [], withdrawn: withdraw(inbound.messageIds) };
+      msg.respond(JSON.stringify(ack));
+      return;
+    }
     if (inbound.type === 'check') await options.pushCheck(inbound.code);
     const delivered: string[] = [];
     const shown =
@@ -82,6 +92,17 @@ export function runSessionInbox(options: SessionInboxOptions): SessionSubscripti
     const ack: SessionAck = { delivered };
     msg.respond(JSON.stringify(ack));
     hub.reportSeen(shown);
+  };
+
+  /** Never throws: the hub takes a window that does not answer for gone, and delivers nothing. */
+  const withdraw = (messageIds: readonly string[]): boolean => {
+    try {
+      return options.onWithdraw(messageIds);
+    } catch (err) {
+      // The code alone: a file error's text names a file, and that name holds part of an address.
+      logger.error({ code: (err as NodeJS.ErrnoException).code }, 'could not withdraw pointers');
+      return false;
+    }
   };
 
   /** Buffers the fresh status items (held, never pushed); a repeat is deduped. */

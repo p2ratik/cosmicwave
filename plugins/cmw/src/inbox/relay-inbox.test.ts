@@ -32,3 +32,29 @@ describe('a relay on the session subject', () => {
     expect(h.pushed.map((e) => e.meta.thread_id)).toEqual(['thr-12']);
   });
 });
+
+describe('a withdrawal on the session subject', () => {
+  const WITHDRAW = { type: 'withdraw', messageIds: [ID] };
+
+  it.each([true, false])('is answered as onWithdraw says: %s', async (withdrawn) => {
+    const onWithdraw = vi.fn(() => withdrawn);
+    const h = harness(undefined, { onWithdraw });
+    expect(await h.send(WITHDRAW).acked).toEqual({ delivered: [], withdrawn });
+    expect(onWithdraw).toHaveBeenCalledExactlyOnceWith([ID]);
+    expect(h.pushed).toEqual([]);
+    expect(h.reported).toEqual([]);
+  });
+
+  // The hub takes a window that stays silent for gone, and delivers nothing to it.
+  it('is answered "not done" when onWithdraw throws, and deliveries go on', async () => {
+    const onWithdraw = () => {
+      throw Object.assign(new Error('EIO: C:\\data\\hand-MARK'), { code: 'EIO' });
+    };
+    const h = harness(undefined, { onWithdraw });
+    expect(await h.send(WITHDRAW).acked).toEqual({ delivered: [], withdrawn: false });
+    expect(JSON.stringify([h.warn.mock.calls, h.error.mock.calls])).toContain('EIO');
+    expect(JSON.stringify([h.warn.mock.calls, h.error.mock.calls])).not.toContain('MARK');
+    const later = await h.send({ type: 'deliver', messages: [message(ID, 'thr-12')] }).acked;
+    expect(later.delivered).toEqual([ID]);
+  });
+});
