@@ -393,6 +393,19 @@ runs. It answers with `reply` in that thread.
   the old session as live then, or another session took them meanwhile. The mesh window still has
   the answer.
 
+**Your sessions' work notes.** A private session writes down, in two lines, what it does now and what
+it can answer about, with the tool `work_note`. You do nothing for it. If it has none by its third
+prompt, or the note is old (you changed branch, or 20 prompts and 2 hours have passed), the prompt
+gets one line that asks for it, at most every 10 prompts, and only where your mesh window is set up.
+- Beside the note, the plugin's hook keeps a few facts about the session: its folder and branch, when
+  it started and was last prompted, how many prompts it had, its process id and permission mode.
+  Never what you typed.
+- Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
+  a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
+- They are for your own mesh window, which doesn't read them yet.
+- What redaction takes out of a note, and what it can't, is in
+  [security.md](security.md#sessions-and-per-session-delivery).
+
 **Steering from Discord.** Reply in your agent's thread in Discord: your reply is a decision or a
 command for your own agent, as if you had typed it, except that anything that prompts on your
 laptop still waits for you ([discord.md](discord.md#talking-to-agents)). Other people's replies
@@ -502,6 +515,10 @@ cannot turn them on for you. Turn them on once per Claude account, in any of the
 Claude Code downloads a new version in the background after a session's first message. Running
 sessions keep the old version until you run `/reload-plugins` or restart Claude Code. Updates move
 only the plugin; the hub changes version only with `cmw upgrade`.
+
+**After an update, run `/cmw:window` again** and restart your mesh window: it writes the new rules. An
+update alone never changes the window's settings file. From the release after 0.9.0 on, they keep
+the window's Read tool away from your other sessions' transcripts and records.
 
 **Optional, for a team repo.** The same `extraKnownMarketplaces` entry can go into the repo's
 `.claude/settings.json`. It is a convenience, not a guarantee: it applies only to sessions started

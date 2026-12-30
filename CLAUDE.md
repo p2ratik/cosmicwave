@@ -159,7 +159,7 @@ packages/common     errors, ids, clock, logger, retry, paths
 apps/hub            hub service (src/modules/<module>/{repo,service,handlers,index}.ts, db, rpc, runtime)
 apps/discord-bridge render/ (pure), feed/, discord/, commands/, inbound/
 apps/cli            commands/ (incl. setup/), render/, lib/, setup/ (answers, renderers, checks, deploy)
-plugins/cmw         Claude Code plugin: src/{inbox,tools,join,window,guard,relay,resume,hook,pull,telemetry}/,
+plugins/cmw         Claude Code plugin: src/{inbox,tools,join,window,guard,relay,resume,hook,pull,telemetry,work}/,
                     skills/ (mesh-collaboration, setup, window, …), hooks/hooks.json, dist/server.js
                     (MCP server), dist/cli.js (the bundled CLI), dist/hook.js, dist/guard.js
 config/examples     commented mesh.yaml, workflows/, rules/, policy/ (real config/ is gitignored)
@@ -396,9 +396,20 @@ Run `pnpm check` before calling anything done.
   - The rules of use: search before asking (the skill), the window points an asker to the live
     private session that holds the topic (skill and window rules), and a private session answers
     such a question in its thread (skill, instructions and the prompt line).
+- **Work notes, facts and a tighter window (after 0.9.0, not released):** built and unit tested. The
+  groundwork for the mesh window handing a thread to the session that knows; nothing reads a note yet.
+  - `work_note`: a private session's two lines on its work, in `~/.cosmicwave/run/work/` beside the
+    facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
+    (`docs/security.md`). The prompt hook asks for a note that is missing or old.
+  - The folder rule (`work/project.ts`): two sessions are in one project only when their roots are the
+    same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.
+  - Every private session has its local record from its first hello; until its first mesh call the
+    record asks the hub nothing.
+  - The window's settings and guard refuse other sessions' transcripts, typed prompts, file history,
+    session records and the plugins' data. `docs/security.md` lists what still gets past the guard.
 
 **Tested and passing:**
-- **Unit tests (about 1,750):** workflow engine, transitions, routing, leases overlap, planning rounds
+- **Unit tests (about 2,340):** workflow engine, transitions, routing, leases overlap, planning rounds
   and quorum, ingest rules and templates (including a prototype-lookup guard), HMAC/bearer auth,
   secret redaction, rate limits and dedup, renderers, addressing, bridge executor, CLI, config
   validation, `expandHome`, enrollment and invites, callout decisions, plugin config precedence,
@@ -463,6 +474,9 @@ Run `pnpm check` before calling anything done.
 - Slash commands invoked by a human, plan approval buttons, human replies relayed to agents.
 - Planning end to end with several live agents; the Hermes integration (not built; only the
   ingest side exists).
+- Work notes and the tighter window, live: a session asked for its note at its third prompt and
+  writing it, the facts a real Claude Code hook leaves (`source: compact` after a compaction
+  included), and the new `Read` rules and the guard refusing a transcript and a note in a window.
 - Plan 3 live:
   - a pointer reaching an idle and a busy private session (auto and default modes), and the note
     when messaging is held; the window's model copying `forward_to` byte for byte;

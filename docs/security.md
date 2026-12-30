@@ -821,15 +821,16 @@ teammate's text that steers the window could have it open a private session's co
 - **What stays open.** The guard checks commands, never Read, Grep or Glob. In auto mode it passes the
   commands below, except where it says it asks; auto mode's classifier then judges them, and by
   default it doesn't block reading a transcript. In every other mode the guard asks for them.
-  - **Other files in the Claude folder**, which neither the rules nor the guard name. Another project's
-    memory files and saved tool output (which can hold a long message you typed) are under
-    `projects/` too; the window needs its own there, and a deny rule can't make an exception. Claude
-    Code also documents `paste-cache/`, `uploads/`, `plans/`, `tasks/`, `debug/`, `usage-data/`,
+  - **Other files in the Claude folder**, which neither the rules nor the guard name. In auto mode
+    Claude Code's own Read tool opens files outside the working folder without a prompt, these too.
+    Another project's memory files and saved tool output (which can hold a long message you typed)
+    are under `projects/` too; the window needs its own there, and a deny rule can't make an
+    exception. Claude Code also documents `paste-cache/`, `uploads/`, `plans/`, `tasks/`, `debug/`, `usage-data/`,
     `feedback-bundles/` and `backups/`, among others. A transcript it set aside as
     `<session>.jsonl.superseded-<time>` is refused by the guard, but the `Read` rule may not match it.
   - **A command that names only a folder above the files**, as before this change. Passed in auto
-    mode, with `<projects>` for `~/.claude/projects`: `rg word <projects>`, `cat <projects>/x/*`,
-    `find <projects> … -exec cat`, `cp -r`, `tar`, `ls`, `git grep --no-index` and
+    mode, among others and with `<projects>` for `~/.claude/projects`: `rg word <projects>`,
+    `cat <projects>/x/*`, `find <projects> … -exec cat`, `cp -r`, `tar`, `ls`, `git grep --no-index` and
     `Get-ChildItem -Recurse <projects> | Get-Content`. Asked for in every mode: `grep -r`, `rg` with
     `--hidden`, `-u` or `--no-ignore`, `findstr /s` and a recursive `Select-String`.
   - **A transcript named in another order or across a break:** `.jsonl` before the folder
@@ -837,8 +838,8 @@ teammate's text that steers the window could have it open a private session's co
     `|` between them, even in quotes or in `2>&1`; a PowerShell line continued with a backtick.
   - **A command that hides the path:** a wildcard or braces for a listed name (`~/.claude/*.jsonl`,
     `~/.claude/{history.jsonl,x}`), a variable, a `cd` into the folder first (by its
-    absolute path that passes in every mode, and so does a plain `ls` there), an encoded or built-up name, quotes or `..` in the middle of the path, a
-    Windows short name, a link, a script.
+    absolute path that passes in every mode, and so does a plain `ls` there), an encoded or built-up
+    name, quotes or `..` in the middle of the path, a Windows short name, a link, a script.
   - **A second Claude folder on the laptop.** The rules name `~/.claude` and the window's own folder.
     Another account's folder is not refused, unless it has the same last name (the guard only).
   - **A window set up earlier** gets the new `Read` rules only when `/cmw:window` is run again and the
