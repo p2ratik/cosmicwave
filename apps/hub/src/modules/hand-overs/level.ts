@@ -23,6 +23,8 @@ export function levelNotice(
     'this laptop accepts messages between sessions, that includes sessions with permission prompts ' +
     'off. Questions under a thread that a session already holds reach it as before. To turn the ' +
     'new part off on this laptop, type /cmw:hand-over off in any session but the mesh window. ' +
+    'Questions under such a thread still come then, and the plugin no longer refuses that session ' +
+    'edits and commands while one is open. ' +
     'Tell your human this.'
   );
 }

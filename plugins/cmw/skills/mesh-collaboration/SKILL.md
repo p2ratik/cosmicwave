@@ -182,7 +182,7 @@ two things:
     read again with a higher `limit`. If it is answered there already but the result still ends
     with the line that it is only ever answered, close it with one short reply that names that answer
     (or `declined`): until you reply it stays open, and the asker may be told that no answer came.
-    Without that line, post nothing.
+    If it is answered and that line is missing, post nothing.
   - `reply` in that thread, not in its parent, once, from what this session knows, with files and
     lines. Not your work, or you don't know: `reply(status: "declined")` with who to ask, if you know.
     A guess costs the asker more than a no.

@@ -91,6 +91,7 @@ describe('the join and connect results', () => {
     expect(at('answer')).not.toContain('nothing else');
     expect(at('answer')).toContain('sessions with permission prompts off');
     expect(at('answer')).toContain('/cmw:hand-over off');
+    expect(at('answer')).toContain('no longer refuses that session edits and commands');
     expect(at('off')).toContain('Hand-over level: off.');
     expect(at()).not.toMatch(/hand-over/i);
   });
