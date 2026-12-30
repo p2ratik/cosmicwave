@@ -2,7 +2,7 @@ import { parseId } from '@cosmicwave/common';
 import type { SessionDelivery } from '@cosmicwave/protocol';
 import { internalId } from '../../core/ids';
 import { routeInput } from './route-input';
-import { chainOwner, type RouteSession, relayWindow } from './routing';
+import { chainOwner, handedSession, type RouteSession, relayWindow } from './routing';
 import type { SessionsRepo } from './sessions.repo';
 import type { SessionsDeps } from './sessions.service';
 
@@ -51,7 +51,8 @@ export function relayTarget({
 
 /**
  * `relayTarget` over the thread as routing sees it now (the same task ref as `route`). None for a
- * thread that is handed over: a hand-over has its own pointer, and a second would repeat it.
+ * thread that waits for the session it is handed to: a hand-over has its own pointer, and a second
+ * would repeat it.
  */
 export function relayFor(
   repo: SessionsRepo,
@@ -61,7 +62,7 @@ export function relayFor(
 ): RelayTarget | null {
   const taskId = message.refs.taskId ? parseId('task', message.refs.taskId) : null;
   const input = routeInput(repo, deps, agentId, internalId('thread', message.threadId), taskId);
-  if (input.handedTo) return null;
+  if (handedSession(input)) return null;
   return relayTarget({
     message,
     holder: chainOwner(input)?.session.id ?? null,

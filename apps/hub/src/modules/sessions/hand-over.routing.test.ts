@@ -1,4 +1,4 @@
-import type { MeshMessage } from '@cosmicwave/protocol';
+import type { MeshMessage, RpcResult } from '@cosmicwave/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { createHandOverHub } from '../../testing/hand-over-hub';
 import { createBobDispatchHarness } from '../../testing/services';
@@ -117,6 +117,19 @@ describe('a thread handed to a private session', () => {
     expect(h.transport.relays).toEqual([]);
   });
 
+  it('a row to a session that went away stops no pointer to another that took the thread', async () => {
+    const h = await setup();
+    const p2 = h.sessions.open('bob-agent', { clientVersion: '0.10.0' }).session.id;
+    h.sessions.unreachable(h.p);
+    h.sessions.take('bob-agent', p2, h.t);
+    const r = h.reply(h.t);
+    await h.outbox.flush();
+    expect(h.pending()).toEqual([r.id]);
+    expect(h.transport.relays.map(({ relay }) => [relay.messageId, relay.forSession])).toEqual([
+      [r.id, p2],
+    ]);
+  });
+
   it("holds nothing back from a teammate's agent in the same thread", async () => {
     const h = await setup();
     h.messaging.addParticipants(h.t, ['carol-agent']);
@@ -181,6 +194,31 @@ describe('a thread handed to a private session', () => {
       await h.handOver(t, { sessionId: h.p });
       expect(h.sessions.effectiveOwner(t, 'bob-agent')).toBe(h.p);
       expect(h.sessions.route('bob-agent', q)).toMatchObject({ kind: 'wait' });
+    } finally {
+      await h.hub.stop();
+    }
+  });
+});
+
+describe('thread.search', () => {
+  it('names a session that holds a thread itself, and not one it is handed to', async () => {
+    const h = await createHandOverHub();
+    try {
+      const [handed, own] = [h.thread(), h.thread()];
+      for (const t of [handed, own]) h.ask(t, { body: 'the walrus' });
+      h.sessions.take('bob-agent', h.p, own);
+      const heldBy = async () => {
+        const found = await h.call('thread.search', { query: 'walrus' });
+        const { threads } = found as RpcResult<'thread.search'>;
+        return new Map(threads.map((f) => [f.thread.id, f.heldBy?.sessionId ?? null]));
+      };
+      await h.handOver(handed, { sessionId: h.p });
+      expect(await heldBy()).toEqual(
+        new Map([
+          [`thr-${handed}`, null],
+          [`thr-${own}`, h.p],
+        ]),
+      );
     } finally {
       await h.hub.stop();
     }
