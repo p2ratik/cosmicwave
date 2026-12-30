@@ -99,6 +99,8 @@ export interface MessagingService {
   thread(threadId: number): ThreadRecord;
   /** The thread's first message, null while it has none. */
   opening(threadId: number): MeshMessage | null;
+  /** The message at this place (`Said.seq`), however old; null when there is none. */
+  messageAt(seq: number): MeshMessage | null;
   /** The thread's newest 200 messages as `agentId` sees them, oldest first. */
   said(threadId: number, agentId: string): Said[];
   summary(threadId: number): ThreadSummary;

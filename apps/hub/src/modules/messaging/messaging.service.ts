@@ -150,6 +150,11 @@ export class MessagingServiceImpl implements MessagingService {
     return row ? this.toMessage(row) : null;
   }
 
+  messageAt(seq: number): MeshMessage | null {
+    const row = this.messages.bySeq(seq);
+    return row ? this.toMessage(row) : null;
+  }
+
   said(threadId: number, agentId: string): Said[] {
     return saidIn(this.ctx, threadId, agentId, (id) => this.refOf(id).kind);
   }

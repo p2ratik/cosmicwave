@@ -104,6 +104,10 @@ export class FakeMessaging implements MessagingService {
     return this.posts.find((p) => p.message.threadId === key)?.message ?? null;
   }
 
+  messageAt(): null {
+    return null;
+  }
+
   said(): Said[] {
     return [];
   }

@@ -138,6 +138,33 @@ export const isWindow = (caller: RouteSession | undefined): caller is RouteSessi
 export const NOT_THE_WINDOW =
   'Only the active mesh window can hand a thread over, so leave this thread to it or ask your human.';
 
+function turnedOff({ level, atMost }: HandOverFacts): string | null {
+  if (level === 'off') {
+    return 'Handing over is turned off for this team, so answer yourself or ask your human.';
+  }
+  return atMost === 'off'
+    ? 'Handing over is turned off on this laptop, so answer yourself or ask your human.'
+    : null;
+}
+
+function notNow({ paused }: HandOverFacts, caller: RouteSession): string | null {
+  if (!isAtLeast(caller.clientVersion, HAND_OVER_MIN_VERSION)) {
+    return "This window's plugin is too old to hand over, so ask your human to update it and restart the window.";
+  }
+  return paused
+    ? 'The mesh is paused, so nothing can be handed over until a human resumes it.'
+    : null;
+}
+
+/**
+ * Why no pointer may go now, whatever the message: all that can refuse a call `repeated` knows,
+ * because its message was judged when the row was made.
+ */
+export function refusedNow(facts: HandOverFacts): string | null {
+  const caller = facts.sessions.find((s) => s.id === facts.callerId);
+  return isWindow(caller) ? (turnedOff(facts) ?? notNow(facts, caller)) : NOT_THE_WINDOW;
+}
+
 /**
  * The row an earlier call of the window made for just this: the same session, and nothing newer to
  * hand over. The window calls again when an answer got lost, and must not be told no for that.
@@ -160,14 +187,8 @@ export function refusal(facts: HandOverFacts): string | null {
   const { sessions, holder, said, rows } = facts;
   const caller = sessions.find((s) => s.id === facts.callerId);
   if (!isWindow(caller)) return NOT_THE_WINDOW;
-  if (facts.level === 'off') {
-    return 'Handing over is turned off for this team, so answer yourself or ask your human.';
-  }
-  if (facts.atMost === 'off') {
-    return 'Handing over is turned off on this laptop, so answer yourself or ask your human.';
-  }
-  const thread = notAQuestion(facts);
-  if (thread) return thread;
+  const fixed = turnedOff(facts) ?? notAQuestion(facts);
+  if (fixed) return fixed;
   if (rows.some((r) => r.ended_at === null)) {
     return 'This thread is already handed over and still waits for its answer, so post nothing there.';
   }
@@ -181,13 +202,9 @@ export function refusal(facts: HandOverFacts): string | null {
   if (rows.some((r) => r.passed_by === 'window' && r.message_seq === newest.seq)) {
     return 'You already chose a session for this message once, so now answer it yourself or ask your human.';
   }
-  if (!isAtLeast(caller.clientVersion, HAND_OVER_MIN_VERSION)) {
-    return "This window's plugin is too old to hand over, so ask your human to update it and restart the window.";
-  }
-  if (facts.paused) {
-    return 'The mesh is paused, so nothing can be handed over until a human resumes it.';
-  }
-  return facts.targetId === null ? null : badTarget(sessions.find((s) => s.id === facts.targetId));
+  const now = notNow(facts, caller);
+  if (now || facts.targetId === null) return now;
+  return badTarget(sessions.find((s) => s.id === facts.targetId));
 }
 
 function badTarget(target: RouteSession | undefined): string | null {
