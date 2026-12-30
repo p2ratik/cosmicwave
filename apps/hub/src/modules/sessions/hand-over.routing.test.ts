@@ -104,8 +104,11 @@ describe('a thread handed to a private session', () => {
     h.sessions.unreachable(h.p);
     const next = h.reply(h.t);
     await h.outbox.flush();
-    expect(h.pushedTo(h.w)).toEqual([h.q.id, waited.id, next.id]);
-    expect(h.pending()).toEqual([]);
+    // Between them the hub's own line: the hand-over ended with the session.
+    expect(h.pushedTo(h.w)).toEqual([h.q.id, waited.id, expect.any(String), next.id]);
+    const forBob =
+      "SELECT 1 FROM deliveries WHERE state = 'pending' AND recipient_id = 'bob-agent'";
+    expect(h.ctx.db.all(forBob)).toEqual([]);
     expect(h.holder()).toBe(h.w);
   });
 
@@ -121,10 +124,11 @@ describe('a thread handed to a private session', () => {
     const h = await setup();
     const p2 = h.sessions.open('bob-agent', { clientVersion: '0.10.0' }).session.id;
     h.sessions.unreachable(h.p);
+    await h.outbox.flush(); // The hub's line about that goes to the window.
     h.sessions.take('bob-agent', p2, h.t);
     const r = h.reply(h.t);
     await h.outbox.flush();
-    expect(h.pending()).toEqual([r.id]);
+    expect(h.pending()).toContain(r.id);
     expect(h.transport.relays.map(({ relay }) => [relay.messageId, relay.forSession])).toEqual([
       [r.id, p2],
     ]);

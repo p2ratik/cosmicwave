@@ -78,8 +78,10 @@ describe('a repeated call', () => {
   ])('is not told that it is open when %s', async (_when, change) => {
     const s = await start();
     await change(s);
+    const now = () => [s.h.rows(), s.h.lines(), s.h.events()];
+    const before = now();
     expect((await s.again()).passed).toEqual({ ...s.first.passed, open: false, repeated: true });
-    s.unchanged();
+    expect(now()).toEqual(before);
   });
 
   it('finds its message behind 201 newer ones, and so does the undo', async () => {

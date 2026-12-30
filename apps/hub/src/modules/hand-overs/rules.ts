@@ -282,6 +282,10 @@ export interface EndFacts {
   level: HandOverLevel;
 }
 
+/** Whether the session it was handed to can no longer answer for the window. */
+export const gone = (row: HandOverRow, sessions: readonly RouteSession[]): boolean =>
+  !sessions.some((s) => s.id === row.session_id && isPrivate(s));
+
 /**
  * How an open row ends when nobody wrote anything; null while it goes on. At exactly its due time it
  * ends. Of several, the closed thread wins, because then nobody is told; then the ending that says
@@ -290,6 +294,6 @@ export interface EndFacts {
 export function endOf(row: HandOverRow, facts: EndFacts): HandOverEnding | null {
   if (facts.thread.status === 'closed') return 'over';
   if (facts.level === 'off') return 'level';
-  if (!facts.sessions.some((s) => s.id === row.session_id && isPrivate(s))) return 'gone';
+  if (gone(row, facts.sessions)) return 'gone';
   return Date.parse(facts.now) >= Date.parse(row.due_at) ? 'returned' : null;
 }

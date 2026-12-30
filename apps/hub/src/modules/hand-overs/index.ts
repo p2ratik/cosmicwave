@@ -6,5 +6,9 @@ import { type HandOversDeps, HandOversService } from './service';
 /** The mesh window hands a teammate's question to a private session of the same agent. */
 export function createHandOversModule(ctx: HubContext, deps: HandOversDeps): HubModule<HandOvers> {
   const service = new HandOversService(ctx, deps);
-  return { service, handlers: handOverHandlers(service) };
+  return {
+    service,
+    handlers: handOverHandlers(service),
+    ticks: [{ name: 'hand-overs.end', run: () => service.tick() }],
+  };
 }

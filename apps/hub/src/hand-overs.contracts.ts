@@ -29,6 +29,12 @@ export interface HandOvers {
   posted(agentId: string, sessionId: string, threadId: number, messageId: string): void;
   /** A session of the agent took the thread with `take`. In the transaction that moved it. */
   taken(agentId: string, threadId: number): void;
+  /**
+   * Sessions went away, closed or were activated, in the transaction that changed them: what was
+   * handed to them ends now. At the next tick they could be back, and the messages of one thread
+   * would have gone to two sessions.
+   */
+  sessionsChanged(): void;
   /** Whether the session may answer in the thread and do nothing else for it. */
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean;
   /** Before a flush delivers. Returns the threads that must wait this time. */

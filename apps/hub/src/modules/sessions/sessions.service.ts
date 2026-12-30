@@ -27,6 +27,7 @@ import { type RelayTarget, relayFor } from './relay';
 import { releasedForRead, releasedMarker, routeInput, threadHolder } from './route-input';
 import { type Route, type RouteSession, routeDelivery } from './routing';
 import { type SessionRow, SessionsRepo } from './sessions.repo';
+import { takeThread } from './take';
 import { type Adopted, adoptAwayWindows, logAdopted } from './takeover';
 
 export interface SessionsDeps {
@@ -47,9 +48,11 @@ export class SessionsServiceImpl implements SessionsService {
   readonly orphans: OrphanDecisions;
   readonly #ctx: HubContext;
   readonly #deps: SessionsDeps;
+  readonly #since: Date;
 
   constructor(ctx: HubContext, deps: SessionsDeps) {
     this.#ctx = ctx;
+    this.#since = ctx.clock.now();
     this.#deps = deps;
     this.repo = new SessionsRepo(ctx.db);
     this.orphans = new OrphanDecisions(ctx, this.repo, deps.messaging);
@@ -57,12 +60,8 @@ export class SessionsServiceImpl implements SessionsService {
 
   /** Reuses an open previous session; after a closed one, reclaims what nobody took since. */
   open(agentId: string, input: OpenInput): { session: SessionRecord; reclaimed: number[] } {
-    const { sessionId, reclaimed } = openSession(
-      this.#ctx,
-      this.repo,
-      this.orphans,
-      agentId,
-      input,
+    const { sessionId, reclaimed } = this.#changing(() =>
+      openSession(this.#ctx, this.repo, this.orphans, agentId, input),
     );
     return { session: this.verify(agentId, sessionId), reclaimed };
   }
@@ -120,7 +119,7 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   close(agentId: string, sessionId: string): void {
-    const released = this.#ctx.db.transaction(() => {
+    const released = this.#changing(() => {
       this.#row(agentId, sessionId);
       return releaseAndClose(this.#ctx, this.repo, sessionId, this.#now());
     });
@@ -141,7 +140,7 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   unreachable(sessionId: string): void {
-    markAwayRecorded(this.#ctx, this.repo, sessionId, this.#now());
+    this.#changing(() => markAwayRecorded(this.#ctx, this.repo, sessionId, this.#now()));
   }
 
   route(agentId: string, message: MeshMessage): Route {
@@ -194,22 +193,14 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   expire(now: Date) {
-    return expireSessions(this.#ctx, this.repo, now);
+    return this.#changing(() => expireSessions(this.#ctx, this.repo, now, this.#since));
   }
 
-  /** Moves a thread the agent takes part in to this session (the owner and release lists at once). */
   take(agentId: string, sessionId: string, threadId: number): { previous: string | null } {
     const previous = this.#ctx.db.transaction(() => {
       this.#row(agentId, sessionId);
-      const { messaging } = this.#deps;
-      messaging.thread(threadId);
-      if (!messaging.participants(threadId).includes(agentId)) {
-        throw new MeshError('forbidden', `You are not a participant of ${threadKey(threadId)}`);
-      }
-      const owner = this.repo.owner(threadId, agentId);
-      if (owner !== sessionId) this.repo.setOwner(threadId, agentId, sessionId, this.#now());
-      this.#deps.handOvers?.()?.taken(agentId, threadId);
-      return owner;
+      const by = { agentId, sessionId, threadId, at: this.#now() };
+      return takeThread(this.repo, this.#deps, by);
     });
     this.#ctx.logger.info(
       { agent: agentId, session: sessionId, thread: threadKey(threadId), previous },
@@ -271,13 +262,22 @@ export class SessionsServiceImpl implements SessionsService {
     return row;
   }
 
+  /** For every change of a session: one it was handed a thread may be unable to answer now. */
+  #changing<T>(change: () => T): T {
+    return this.#ctx.db.transaction(() => {
+      const result = change();
+      this.#deps.handOvers?.()?.sessionsChanged();
+      return result;
+    });
+  }
+
   #change(
     agentId: string,
     sessionId: string,
     event: string,
     apply: (row: SessionRow, at: string) => void,
   ): SessionRecord {
-    const record = this.#ctx.db.transaction(() => {
+    const record = this.#changing(() => {
       apply(this.#row(agentId, sessionId), this.#now());
       return this.verify(agentId, sessionId);
     });

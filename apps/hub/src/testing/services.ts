@@ -41,9 +41,10 @@ export function createServiceHarness(
     online?: string[];
     delivery?: DeliveryPort;
     mayTakeUnowned?: (agentId: string, sessionId: string) => boolean;
+    kept?: Parameters<typeof createTestHarness>[2];
   } = {},
 ): ServiceHarness {
-  const base = createTestHarness(loaded, options.delivery);
+  const base = createTestHarness(loaded, options.delivery, options.kept);
   const control = createControlModule(base.ctx, {
     peers: () => [],
     counts: () => ({ openThreads: 0, openTasks: 0, activePlans: 0 }),
@@ -90,15 +91,20 @@ export interface DispatchHarness extends ServiceHarness {
 
 /**
  * The service harness plus the real sessions module. The outbox delivers
- * through a SessionDispatcher over a FakeTransport, as production does over NATS.
+ * through a SessionDispatcher over a FakeTransport, as production does over NATS. With `kept` it
+ * is the next hub over the same database.
  */
-export function createDispatchHarness(): DispatchHarness {
+export function createDispatchHarness(
+  loaded?: LoadedConfig,
+  kept?: Parameters<typeof createTestHarness>[2],
+): DispatchHarness {
   const transport = new FakeTransport();
   // Built once the services it routes with exist; the outbox only calls it on flush.
   let dispatcher: SessionDispatcher | null = null;
   let sessionsService: SessionsService | undefined;
   let handOverService: HandOvers | null = null;
-  const h = createServiceHarness(undefined, {
+  const h = createServiceHarness(loaded, {
+    kept,
     mayTakeUnowned: takeUnownedReader(() => sessionsService),
     delivery: {
       deliver: (agentId, messages) => {

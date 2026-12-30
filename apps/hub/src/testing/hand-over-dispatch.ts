@@ -1,3 +1,5 @@
+import { MINUTE_MS } from '@cosmicwave/common';
+import type { LoadedConfig } from '@cosmicwave/config';
 import type { HubEvent, ReplyStatus, RpcMethodName } from '@cosmicwave/protocol';
 import { vi } from 'vitest';
 import type { CallContext } from '../contracts';
@@ -11,7 +13,7 @@ import type { HandOversService } from '../modules/hand-overs/service';
 import type { MessagingServiceImpl } from '../modules/messaging/messaging.service';
 import { sendHandlers } from '../modules/messaging/send.handlers';
 import { threadHandlers } from '../modules/messaging/thread.handlers';
-import { createBobDispatchHarness } from './services';
+import { createBobDispatchHarness, createDispatchHarness, type DispatchHarness } from './services';
 
 /**
  * Bob's mesh window `w` and private session `p` over the real dispatcher, so a test sees which
@@ -83,15 +85,15 @@ export function createHandOverDispatch() {
     0;
   /** A row for that message, made without asking the rules. */
   const insert = (t: number, messageId: string, passedBy: PassedBy, sessionId = p): HandOverRow => {
-    const at = h.clock.now().toISOString();
+    const now = h.clock.now();
     const made = repo.insert({
       agentId: 'bob-agent',
       threadId: t,
       messageSeq: place(messageId),
       sessionId,
       passedBy,
-      at,
-      dueAt: at,
+      at: now.toISOString(),
+      dueAt: new Date(now.getTime() + 30 * MINUTE_MS).toISOString(),
     });
     if (!made) throw new Error('no row');
     return made;
@@ -139,8 +141,24 @@ export function createHandOverDispatch() {
   const kicked = async () => {
     for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done));
   };
+  /** What the hub's scheduler does for sessions and hand-overs, then what that kicked. */
+  const tick = async (hub: DispatchHarness = h) => {
+    hub.sessions.expire(h.clock.now());
+    (hub.handOvers as HandOversService).tick();
+    await kicked();
+  };
+  /** The hub stops for so long, and the next one starts over the same database. */
+  const restart = async (downMs: number, loaded?: LoadedConfig): Promise<DispatchHarness> => {
+    await h.outbox.flush();
+    h.clock.advance(downMs);
+    const next = createDispatchHarness(loaded, { db, clock: h.clock });
+    await next.outbox.flush();
+    return next;
+  };
   return {
     ...h,
+    tick,
+    restart,
     repo,
     w,
     p,

@@ -118,6 +118,29 @@ describe('a question under a thread a private session owns', () => {
     expect(owner(h, t)).toBeNull();
   });
 
+  it('comes back to that session once the one it was handed to closes, and so do the next ones', async () => {
+    const { h, t, pointed } = await setup();
+    const other = h.privateSession();
+    h.handOver(t, other);
+    h.sessions.close('bob-agent', h.w);
+    const w = h.meshWindow('0.10.0');
+    h.sessions.close('bob-agent', other);
+    const second = h.reply(t);
+    await h.kicked();
+    h.read(h.p, t);
+    h.say(h.p, t);
+    expect(owner(h, t)).toBe(h.p);
+    // Reading again as the owner marks what it answered as read, and the next one points anew.
+    h.read(h.p, t);
+    const third = h.reply(t);
+    await h.kicked();
+    expect(pointed()).toEqual([
+      [second.id, h.p],
+      [third.id, h.p],
+    ]);
+    expect(h.pushedTo(w)).toEqual([]);
+  });
+
   it("is still the window's after the answer: its session is not told to take it", async () => {
     const { h, t } = await setup();
     const other = h.privateSession();

@@ -12,11 +12,14 @@ import type {
 } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
+import type { RouteSession } from '../sessions/routing';
+import { leftOpen, tellAgent, tellOthers } from './endings';
 import { type HandOverRow, HandOversRepo } from './hand-overs.repo';
 import { leavesNoGap } from './pages';
 import { effectOf } from './posted';
 import {
   endOf,
+  gone,
   type HandOverFacts,
   isWindow,
   NOT_THE_WINDOW,
@@ -73,7 +76,13 @@ export class HandOversService implements HandOvers {
       const message = toPass(facts.said, facts.rows);
       const made = message && this.#insert(call, call.targetId, message);
       if (!made) throw new MeshError('internal', 'A thread that may be handed over got no row');
-      this.#tellTheOthers(call);
+      // The words are fixed: a teammate must not learn from them what the owner is working on.
+      tellOthers(
+        this.#ctx,
+        this.#deps,
+        call,
+        (owner) => `${owner}'s window passed this on. The answer comes here.`,
+      );
       this.#deps.sessions.decided(call.agentId, call.threadId);
       this.#note(made, 'passed');
       return this.#passed(made, facts, false);
@@ -136,13 +145,26 @@ export class HandOversService implements HandOvers {
       if (read) messaging.markRead(agentId, [read.id]);
       sessions.decided(agentId, threadId);
     }
-    if (ends) this.#end(last, ends, word.seq);
+    // The window may be answering that question itself by now.
+    const tell = late !== null && !owns;
+    if (ends) this.#end(last, ends, word.seq, tell);
+    else if (tell) tellAgent(this.#deps, { agentId, threadId });
   }
 
   taken(agentId: string, threadId: number): void {
     this.#repo.stop(agentId, threadId);
     const row = this.#repo.open(agentId, threadId);
     if (row) this.#end(row, 'taken');
+  }
+
+  /** Ends what ran out. While paused the clock stands still, and every pointer is owed again. */
+  tick(): void {
+    if (this.#deps.control.isPaused()) this.#repo.refresh(this.#due(this.#now()));
+    else this.#sweep(() => true);
+  }
+
+  sessionsChanged(): void {
+    this.#sweep((row, sessions) => gone(row, sessions));
   }
 
   answerOnly(): boolean {
@@ -153,9 +175,34 @@ export class HandOversService implements HandOvers {
     return new Set();
   }
 
+  /** Each row in its own transaction: one that fails stays open for the next tick, alone. */
+  #sweep(picks: (row: HandOverRow, sessions: RouteSession[]) => boolean): void {
+    const now = this.#now().toISOString();
+    const { level } = this.#ctx.loaded.config.handOver;
+    for (const row of this.#repo.allOpen()) {
+      try {
+        this.#ctx.db.transaction(() => {
+          const sessions = this.#deps.sessions.openSessions(row.agent_id);
+          if (!picks(row, sessions)) return;
+          const thread = this.#deps.messaging.thread(row.thread_id);
+          const ended = endOf(row, { now, thread, sessions, level });
+          if (ended) this.#end(row, ended);
+        });
+      } catch (err) {
+        const log = { err, thread: threadKey(row.thread_id), agent: row.agent_id };
+        this.#ctx.logger.error(log, 'a hand-over could not be ended; the next tick tries again');
+      }
+    }
+  }
+
   /** Last in its transaction, for `#note`. What waited for the session is routed again after it. */
-  #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null): void {
+  #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null, tell = false) {
     if (!this.#repo.close(row.id, ended, this.#now().toISOString(), answerSeq)) return;
+    const side = { agentId: row.agent_id, threadId: row.thread_id };
+    const open = leftOpen(row, ended);
+    if (open || tell) tellAgent(this.#deps, side);
+    const say = (owner: string) => `No answer yet; this waits for ${owner}.`;
+    if (open) tellOthers(this.#ctx, this.#deps, side, say);
     this.#note(row, ended);
     this.#ctx.outbox.kick();
   }
@@ -187,30 +234,10 @@ export class HandOversService implements HandOvers {
       sessionId,
       passedBy: 'window',
       at,
-      dueAt: new Date(now.getTime() + this.#minutes() * MINUTE_MS).toISOString(),
+      dueAt: this.#due(now),
     });
     if (row) this.#repo.setPointer(row.id, at);
     return row;
-  }
-
-  /** The words are fixed: a teammate must not learn from them what the owner is working on. */
-  #tellTheOthers({ agentId, threadId }: HandOverCall): void {
-    const { messaging } = this.#deps;
-    const { index } = this.#ctx;
-    const others = messaging
-      .participants(threadId)
-      .filter((id) => id !== agentId && index.kindOf(id) !== undefined);
-    if (others.length === 0) return;
-    const owner = index.displayName(index.agent(agentId)?.owner ?? agentId);
-    messaging.post({
-      threadId,
-      senderId: messaging.hubId,
-      kind: 'system',
-      system: true,
-      deliveryClass: 'status',
-      to: others,
-      body: `${owner}'s window passed this on. The answer comes here.`,
-    });
   }
 
   /** `open` by what holds now: an ending that nothing has recorded yet is an ending too. */
@@ -246,6 +273,10 @@ export class HandOversService implements HandOvers {
       by: row.passed_by,
       phase,
     });
+  }
+
+  #due(from: Date): string {
+    return new Date(from.getTime() + this.#minutes() * MINUTE_MS).toISOString();
   }
 
   #minutes(): number {
