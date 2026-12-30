@@ -419,7 +419,9 @@ Run `pnpm check` before calling anything done.
   - The answer hold (`guard/{hold,side-doors}.ts`, `tools/answer-hold.ts`): while a private session has
     a teammate's question open (the hub's `answerOnly`), the guard refuses it edits, commands and tools
     that start other things, in every mode, until it replies, its owner types a prompt or 10 minutes
-    pass. None while handing over is `off`: the hub then marks nothing, and with the pin on `off` the plugin
+    pass. None starts in a turn the owner began by typing: the prompt hook writes that into
+    `cc-<pid>.json` (`owner`), the MCP server reads it (`ownersTurn`), and in doubt it holds. None while
+    handing over is `off`: the hub then marks nothing, and with the pin on `off` the plugin
     and the guard ignore the mark and the hold (a broken pin file doesn't count as `off` here).
     A brake, not a lock, and it fails open; `docs/security.md` lists what it can't stop.
   - Every private session has its local record from its first hello; until its first mesh call the
@@ -507,7 +509,9 @@ Run `pnpm check` before calling anything done.
   writing it, the facts a real Claude Code hook leaves (`source: compact` after a compaction
   included), and the new `Read` rules and the guard refusing a transcript and a note in a window.
 - `hand_over` in a live window: the list, the pointer it pushes, and the answer in the thread.
-- The answer hold in a live private session: each listed tool refused, in each mode, and each way it ends.
+- The answer hold in a live private session: each listed tool refused, in each mode, and each way it ends;
+  none in a turn the owner typed, and whether Claude Code runs the prompt hook for a pointer that arrives
+  in the middle of one.
 - Plan 3 live:
   - a pointer reaching an idle and a busy private session (auto and default modes), and the note
     when messaging is held; the window's model copying `forward_to` byte for byte;

@@ -4,7 +4,7 @@ import { meshHome } from '@cosmicwave/common/mesh-home';
 import { CLOSED_ASKER_DEFAULT_MINUTES } from '@cosmicwave/protocol';
 import { relayDeps } from './relay/relay-deps';
 import type { WindowRelayDeps } from './relay/window-relay';
-import { readClaudeSession } from './resume/claude-session';
+import { ownersTurn, readClaudeSession } from './resume/claude-session';
 import type { ToolHandler } from './server';
 import type { Session } from './session';
 import { answerHold } from './tools/answer-hold';
@@ -58,6 +58,7 @@ function toolDeps(session: Session, agentId: string, { push, logger }: Out): Too
       pid: process.ppid,
       marked: session.window.state !== 'none',
       pinnedOff: () => pinnedOff(meshHome(homedir())),
+      ownersTurn: () => ownersTurn(session.window.dataDir, process.ppid, session.startedAt),
       logger,
     }),
     recorder: session.recorder,

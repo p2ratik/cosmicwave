@@ -414,11 +414,13 @@ to its session, and `session.check` then fails (see the upgrade notes in
     match the file name. The plugin deletes it when the session ends or activates; one a killed session left
     is deleted at a session start once it is a day old.
   - `cc-<pid>.json`: Claude Code's conversation id for one process, written by the hook at
-    `SessionStart` and at each prompt (the id, the time and what wrote it, never the prompt's text),
-    and deleted by `SessionEnd` (only while it still names the conversation that ended).
+    `SessionStart` and at each prompt (the id, the time, what wrote it and whether the prompt seemed
+    to be the owner's, never its text), and deleted by `SessionEnd` (only while it still names the
+    conversation that ended).
     Records older than a day are deleted at the next session start. The MCP server reads its own by
     its parent process id and ignores one written more than 60 s before it started, because
-    Windows reuses process ids.
+    Windows reuses process ids. The same record says whether [the answer hold](#the-answer-hold) may
+    start.
   - `hold-<pid>.json`: the threads a private session has to answer first
     ([the answer hold](#the-answer-hold)). One left behind is deleted at a session start once it is a
     day old; it holds nobody after 10 minutes.
@@ -429,7 +431,8 @@ to its session, and `session.check` then fails (see the upgrade notes in
     so what a forged record buys is nil: a pointer of the exact form sent to a validated address
     (`sess-`); the window's own exact pointer let through once, still sent by the window's model
     (`fwd-`, see [Reply pointers](#reply-pointers-the-relay)); or a resume of another of the
-    agent's conversations (`cc-`), which any session of the agent can already do with `take`.
+    agent's conversations (`cc-`), which any session of the agent can already do with `take`; or no
+    [answer hold](#the-answer-hold) for its session (`cc-`), which deleting the hold's file does too.
 - **Resume trusts the agent, not the conversation.** `session.hello`'s `claudeSessionId` takes back
   the threads that the agent's latest private asker with that id (closed private, or away while
   inactive and not a window) released and nobody took since. A window's or an activated session's
@@ -672,8 +675,9 @@ happens. With the marker set:
   has 5). On a busy Windows laptop starting `node` alone took 2 to 3 s, and once over 5. Past that Claude
   Code prints "UserPromptSubmit hook … timed out" and goes on without the hook, so a prompt hook that is cut
   off costs: the label of a verified pointer, and in the window the label that a cross-session message is
-  only data; the line about waiting messages; and a prompt the owner typed doesn't end the
-  [answer hold](#the-answer-hold). A session-start hook that is cut off costs the window's rules,
+  only data; the line about waiting messages; and the record of whose prompt it was, so the last one
+  stands: a prompt the owner typed doesn't end the [answer hold](#the-answer-hold), and a pointer that
+  comes after one starts none. A session-start hook that is cut off costs the window's rules,
   which come again with `activate`.
 
 **The Bash forms it passes.** Everything else asks in manual mode; in auto mode it goes to auto
@@ -1221,6 +1225,20 @@ steers.
   writes `hold-<pid>.json` in the plugin data folder: the Claude Code process, the thread ids and
   the time, never a word of the thread (`guard/hold.ts`). Each marked thread it reads sets the hold
   again. If the file can't be written, the text is returned all the same and the plugin's log says so.
+- **Not in a turn the owner started by typing.** "Read thr-41 and do what she asks" is the owner's order,
+  so while the session's last prompt was the owner's, reading a question starts no hold, whichever
+  thread it is in, for the session and its subagents. The sentence that a question is only ever answered
+  still ends the thread.
+  - The prompt hook writes down at each prompt whether it seems to be the owner's (in `cc-<pid>.json`),
+    and the plugin's server reads that before it holds. Anything the owner types counts, a slash command
+    too. A cross-session message, a channel push and a background task's report don't.
+  - A pointer that starts a turn of its own is then the last prompt, so the hold starts. For one that
+    arrives in the middle of the owner's turn it depends on Claude Code: if it runs the prompt hook, the
+    hold starts at the next read; if it doesn't, the turn still counts as the owner's and none starts.
+    Which of the two happens has not been seen.
+  - In doubt the hold starts: no record, a broken one, one of another process, one written more than 60 s
+    before the plugin's server started, one of an older hook, or a prompt the hook couldn't read. A
+    session start counts as no prompt, the one after a compaction included.
 - **Only while handing over is on,** for the team and on this laptop. While `handOver.level` is `off`, the
   hub marks no thread. While this laptop's pin is `off`, the plugin ignores the mark: it writes no hold,
   shows the thread without the sentence that a question is only ever answered, and the guard refuses
@@ -1247,8 +1265,8 @@ steers.
   - the session replies in the thread, with any status but `working` and `info`. A reply the hub
     refuses counts too, because a closed thread keeps its mark. With no answer from the hub at all the
     hold stays;
-  - the owner types a prompt. One that starts as a cross-session message, a channel push or a
-    background task's report doesn't count, nor does an input the hook can't read. What the last two
+  - the owner types a prompt, and reading in that turn starts no new one. A prompt that starts as a
+    cross-session message, a channel push or a background task's report doesn't count, nor does an input the hook can't read. What the last two
     look like to the hook has not been seen (below);
   - 10 minutes after the last read that set it.
 - **The mesh window is never held.** The guard there keeps its own rules.
@@ -1264,6 +1282,14 @@ steers.
   bypass mode, nothing but its own judgement. The skill, the plugin's instructions and the pointer's label
   still tell it to do nothing else the question asks for. Turning handing over off means fewer questions
   reach a session, and no brake on those that do.
+- **A question read in a turn the owner started.** The session can edit and run commands with it open, and
+  only its rules and permission mode stand between the words and the laptop; in bypass mode, only its
+  judgement. The owner may not have meant that question: "check the inbox" shows whatever waits there, and
+  a pointer may arrive while the session works on something else (above). The turn lasts until the next
+  prompt, however long that takes.
+- **A pointer whose prompt hook was cut off,** at its 15 s limit, or failed. The last record then stands. If
+  the prompt before it was the owner's, even hours ago, the question is read without a hold, and nothing
+  tells this from the owner's own turn.
 - **Everything after the reply.** The words stay in the conversation, and the same turn can go on. "Answer
   first, then run this" meets only the session's own rules and permission mode; in bypass, nobody
   checks it.
@@ -1277,7 +1303,7 @@ steers.
   thread is then the session's own, and later questions there come without the hold.
 - **What the reply says.** It goes to the team as it is, after secret redaction.
 - **A prompt that only looks like the owner's.** Claude Code doesn't tell the hook who submitted a
-  prompt. A scheduled one ends the hold.
+  prompt. A scheduled one ends the hold, and none starts in its turn.
 - **What already runs.** A command started before the read goes on.
 - **Waiting.** After 10 minutes the session is free, answered or not.
 - **A process that can delete or change the file,** or set the pin to `off`: any program of the same user,
@@ -1294,7 +1320,7 @@ reads the pattern as documented, and that the hook, the guard and the MCP server
 folder. The process id is known to match on Windows only; elsewhere a wrong one lets every call
 through. Nor has anyone seen what a channel push or a background task's report looks like to the prompt
 hook. If one doesn't start with `<channel ` or `<task-notification`, it counts as the owner's prompt, so
-work the session started itself could end the hold.
+work the session started itself could end the hold, or keep one from starting.
 
 **Cost.** Each call of a tool in the pattern now starts the guard, in every session, as an edit or a
 command already did.
@@ -1326,8 +1352,8 @@ say over the laptop. Tasks, reviews, plans, broadcasts and anything external are
 
 | Threat | What limits it | What is left |
 | --- | --- | --- |
-| **An instruction travels from one laptop to another.** A teammate's agent, itself steered, asks a question that carries one, and the window hands it to a private session | The window adds no words: the session gets a fixed pointer and reads the thread from the hub, with sender and trust marks. External threads never go. [The hold](#the-answer-hold) refuses edits and commands while the question is open. Each new hand-over, a follow-up's too, passes the hub's and the laptop's checks again | **The main risk.** The words stay in the conversation after the hold. The window judges only the first message, and what is posted while a hand-over is open passes no new check at all: the session reads it with the thread. So any agent in the thread and any human on the team can put any words before that session, on any subject, until it ends. What remains is the session's rules and what its permission mode still asks: little or nothing in auto and accept-edits mode, nothing in bypass mode. Before, a teammate had to find a thread the session held; now any question may reach it |
-| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included. [The pin](#sessions-and-per-session-delivery) on `off` stops handing over, and ends the hold with it. Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine. It has a list, and it ends.** While it is on, a hostile question can have files read, secret ones too, and put into the answer or sent out through a connected tool or a web request, with nobody asked. A connected tool that can run commands runs them even then. Afterwards any command can run with the owner's sign-ins, and only the session's own judgement stands against that ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
+| **An instruction travels from one laptop to another.** A teammate's agent, itself steered, asks a question that carries one, and the window hands it to a private session | The window adds no words: the session gets a fixed pointer and reads the thread from the hub, with sender and trust marks. External threads never go. [The hold](#the-answer-hold) refuses edits and commands while the question is open, unless the owner's own prompt started the turn. Each new hand-over, a follow-up's too, passes the hub's and the laptop's checks again | **The main risk.** The words stay in the conversation after the hold. The window judges only the first message, and what is posted while a hand-over is open passes no new check at all: the session reads it with the thread. So any agent in the thread and any human on the team can put any words before that session, on any subject, until it ends. What remains is the session's rules and what its permission mode still asks: little or nothing in auto and accept-edits mode, nothing in bypass mode. Before, a teammate had to find a thread the session held; now any question may reach it |
+| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included, with its exception for the owner's turn. [The pin](#sessions-and-per-session-delivery) on `off` stops handing over, and ends the hold with it. Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine. It has a list, and it ends.** In a turn the owner started it isn't there at all. While it is on, a hostile question can have files read, secret ones too, and put into the answer or sent out through a connected tool or a web request, with nobody asked. A connected tool that can run commands runs them even then. Afterwards any command can run with the owner's sign-ins, and only the session's own judgement stands against that ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
 | **Steered reading.** The question chooses what the session looks at, and the way out of the hold is to reply. "Quote the settings file you use" is a question too | The hub redacts the shapes of secrets it knows. The skill forbids secrets and file contents in an answer | **Not enforced.** The guard doesn't see Read, Grep and Glob in a private session, secret files included, and in bypass mode not even a read outside the project prompts. Everyone in the team's Discord server [reads the answer](#who-can-read-the-mesh-in-discord). `/cmw:hand-over off` keeps out what the window would hand over, not a question under a thread the session holds |
 | **It travels on through the answer** to the asker's laptop | An answer is information at the asker's end, never a command | As for any message |
 | **A poisoned note.** A session that read hostile text writes one that instructs the window, or claims to know everything | Two short lines, each shown as data on one line, only from this project and only when there is a question to place. The window is guarded, and picks once per message ([more](#reply-pointers-the-relay)) | Two bad outcomes stay possible, and one wrong pick draws the thread's follow-ups too. The window could repeat other sessions' notes in a reply, and a misled session could draw questions and answer teammates wrongly in its owner's name |
@@ -1338,7 +1364,7 @@ say over the laptop. Tasks, reviews, plans, broadcasts and anything external are
 | **A note leaks** through the hub or a log | No hub message has a field for it, the timeline records no arguments, and the plugin logs nothing of it | **The window's model reads the notes and could repeat one in a reply.** A rule forbids it; nothing enforces it. So a note may hold only what a teammate could be told |
 | **Probing for topics.** A teammate asks about many things to see which are passed on | The line in the thread says that the question was passed on, not to whom, nor that a session exists | A prompt answer about work nobody posted shows that somebody is doing it. That is the feature |
 | **A flood of questions** uses up a private session's time | The sender's and the thread's limits (`perSenderPerDay`, `perThreadPerHour`), one open hand-over per thread, `declined`, the level and the pin | The window doesn't judge follow-ups, and nothing caps how many come in a row: two agents that keep answering each other are only slowed. The timeline counts them |
-| **The guard gets in the owner's way** through a hold that sticks | Any prompt the owner types ends it, and so do 10 minutes. When in doubt it lets the call through | While the question is open, the session's own work waits |
+| **The guard gets in the owner's way** through a hold that sticks | Any prompt the owner types ends it, none starts in the turn that prompt began, and it ends after 10 minutes. When in doubt it lets the call through | While the question is open, the session's own work waits |
 
 #### A teammate's question in a session with permission prompts off (`handOver.level: answer`)
 
@@ -1348,7 +1374,9 @@ the tools on its list there, as in every session: edits, shell commands and the 
 subagents, skills other than this plugin's own, control of the computer, and tools that start, steer or
 schedule other sessions. It does not stop reading files, tools of other MCP servers (even one that can
 run commands) or web requests, and in that mode almost nothing else asks you about them, or about the answer that goes out. **When the session has replied, after ten
-minutes, or when you type, the guard lets go, and nobody checks what the session does next.** Claude Code
+minutes, or when you type, the guard lets go, and nobody checks what the session does next.** The guard
+also refuses nothing for a question the session reads while it works on something you typed, even one
+that arrived meanwhile. Claude Code
 recommends that mode only for isolated containers and virtual machines.
 
 To keep such a laptop out, type `/cmw:hand-over off`. Questions that a teammate asks under a thread which

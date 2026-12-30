@@ -98,6 +98,7 @@ describe('the skill: a question handed over', () => {
 
   it('says what the plugin refuses while the question is open, and what still reads', () => {
     expect(own).toContain('refuses edits, commands, subagents and other skills');
+    expect(own).toContain('in a turn your human started by typing');
     expect(own).toContain('Read, Grep and Glob');
     expect(own).toContain('if it shows 30 messages');
     expect(own).toContain('higher `limit`');

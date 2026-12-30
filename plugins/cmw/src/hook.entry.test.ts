@@ -159,7 +159,12 @@ describe('dist/hook.js (from source)', () => {
     const start = { hook_event_name: 'SessionStart', source: 'clear', session_id: id };
     expect((await hook(JSON.stringify(start), env)).status).toBe(0);
     const record = JSON.parse(readFileSync(join(data, 'cc-4242.json'), 'utf8'));
-    expect(record).toEqual({ session_id: id, source: 'clear', at: expect.any(String) });
+    expect(record).toEqual({
+      session_id: id,
+      source: 'clear',
+      owner: false,
+      at: expect.any(String),
+    });
     expect(existsSync(stale)).toBe(false);
     // The conversation /clear ended, reported after the new one started: its record stays.
     const old = { hook_event_name: 'SessionEnd', reason: 'clear', session_id: OTHER };

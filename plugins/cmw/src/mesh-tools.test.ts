@@ -264,7 +264,7 @@ describe('a session whose server started long after its conversation', () => {
     expect(hook(prompt)).toEqual(quiet);
     const text = readFileSync(file(), 'utf8');
     expect(JSON.parse(text)).toEqual({
-      ...{ session_id: CONVERSATION, source: 'prompt', at: expect.any(String) },
+      ...{ session_id: CONVERSATION, source: 'prompt', owner: true, at: expect.any(String) },
     });
     expect(text).not.toContain(PROMPT);
   }, 30_000);

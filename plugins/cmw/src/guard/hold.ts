@@ -11,6 +11,7 @@ import { sideDoor } from './side-doors';
  * but not edit, run commands or start other things. `hold-{CLAUDE_PID}.json` in the plugin data
  * folder names the open threads. The MCP server writes it before it returns their text and takes a
  * thread out at the answer, the prompt hook deletes it when the owner types, and the guard reads it.
+ * None is set in a turn the owner began by typing (resume/claude-session.ts).
  * While this laptop's hand-over pin is `off` (work/pin.ts) none is set and none counts.
  * A brake, not a lock: whatever can't be read holds nothing, and it ends by itself.
  */

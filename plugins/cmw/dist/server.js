@@ -49108,7 +49108,7 @@ var identityLine = ({ self: self2, mesh }) => `You are ${self2.id} (${oneLine(se
 var gitLine = ({ policy: { git: git2 } }) => `Git: integration branch \`${git2.integrationBranch}\`; branches \`${git2.branchTemplate}\`; agents may merge into ${git2.agentsMayMergeInto.join(", ") || "nothing"}; humans merge ${git2.protectedBranches.join(", ") || "nothing"}.`;
 function levelLine({ policy }) {
   if (!policy.handOver) return null;
-  return policy.handOver.level === "off" ? "Hand-over level: off. Your mesh window hands teammates' questions to no other session." : "Hand-over level: answer. On Windows, your mesh window may pass a teammate's question to your human's session in the same project that knows the topic. That session is told only to answer, and the plugin refuses it edits and commands until it has replied, your human types there or 10 minutes pass. If this laptop accepts messages between sessions, that includes sessions with permission prompts off. Tell your human this, and that /cmw:hand-over off, typed in any session but the mesh window, turns it off on this laptop. Questions under threads a session already holds still come then, and the plugin no longer refuses that session edits and commands while one is open.";
+  return policy.handOver.level === "off" ? "Hand-over level: off. Your mesh window hands teammates' questions to no other session." : "Hand-over level: answer. On Windows, your mesh window may pass a teammate's question to your human's session in the same project that knows the topic. That session is told only to answer, and the plugin refuses it edits and commands until it has replied, your human types there or 10 minutes pass, but not in a turn your human started by typing. If this laptop accepts messages between sessions, that includes sessions with permission prompts off. Tell your human this, and that /cmw:hand-over off, typed in any session but the mesh window, turns it off on this laptop. Questions under threads a session already holds still come then, and the plugin no longer refuses that session edits and commands while one is open.";
 }
 var meshFacts = (hello) => hello ? [identityLine(hello), gitLine(hello), levelLine(hello)].filter(Boolean).join("\n") : "";
 function buildInstructions(input2) {
@@ -50177,7 +50177,7 @@ import { lstatSync as lstatSync4, readdirSync as readdirSync4, rmSync as rmSync7
 import { join as join13 } from "node:path";
 
 // src/resume/claude-session.ts
-import { readdirSync as readdirSync3, readFileSync as readFileSync13, renameSync as renameSync5, rmSync as rmSync6, statSync as statSync3, writeFileSync as writeFileSync5 } from "node:fs";
+import { readdirSync as readdirSync3, readFileSync as readFileSync13, rmSync as rmSync6, statSync as statSync3 } from "node:fs";
 import { join as join12 } from "node:path";
 var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var CLAUDE_SESSION_SLACK_MS = 6e4;
@@ -50194,15 +50194,17 @@ function readRecord2(file2) {
     return null;
   }
 }
-function readClaudeSession(dir, ppid, startedAt) {
+function ownRecord(dir, ppid, startedAt) {
   const name = claudeSessionFile(ppid);
   if (!name) return null;
   const value = readRecord2(join12(dir, name));
   const id = value?.session_id;
   const at = typeof value?.at === "string" ? Date.parse(value.at) : Number.NaN;
   if (typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) return null;
-  return at >= startedAt - CLAUDE_SESSION_SLACK_MS ? id : null;
+  return at >= startedAt - CLAUDE_SESSION_SLACK_MS ? { id, owner: value?.owner === true } : null;
 }
+var readClaudeSession = (dir, ppid, startedAt) => ownRecord(dir, ppid, startedAt)?.id ?? null;
+var ownersTurn = (dir, ppid, startedAt) => ownRecord(dir, ppid, startedAt)?.owner === true;
 
 // src/work/records.ts
 var NOW_MAX = 200;
@@ -51417,7 +51419,7 @@ var planningTools = [
 ];
 
 // src/window/guard-stamp.ts
-import { readFileSync as readFileSync15, renameSync as renameSync6, writeFileSync as writeFileSync6 } from "node:fs";
+import { readFileSync as readFileSync15, renameSync as renameSync5, writeFileSync as writeFileSync5 } from "node:fs";
 import { join as join16 } from "node:path";
 var GUARD_STAMP = "guard-alive.json";
 var GUARD_STAMP_MAX_AGE_MS = 12e4;
@@ -52283,7 +52285,8 @@ function answerHold(o) {
   return {
     open: (threads) => {
       if (threads.length === 0 || o.pinnedOff()) return false;
-      if (!o.marked) attempt2(threads, () => holdThread(o.dir, o.pid, threads, /* @__PURE__ */ new Date()));
+      if (!o.marked && !o.ownersTurn())
+        attempt2(threads, () => holdThread(o.dir, o.pid, threads, /* @__PURE__ */ new Date()));
       return true;
     },
     answering: async (thread, status, send) => {
@@ -52345,6 +52348,7 @@ function toolDeps(session, agentId, { push, logger }) {
       pid: process.ppid,
       marked: session.window.state !== "none",
       pinnedOff: () => pinnedOff(meshHome(homedir10())),
+      ownersTurn: () => ownersTurn(session.window.dataDir, process.ppid, session.startedAt),
       logger
     }),
     recorder: session.recorder,

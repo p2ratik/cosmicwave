@@ -413,6 +413,9 @@ the asker to ask again under the thread that such a session holds, or, when none
   subagents and the like. It can go on once it has replied, you type a prompt, or 10 minutes have
   passed. That is a brake, not a lock: [what it can't stop](security.md#the-answer-hold). With handing over
   off, for the team or on this laptop, there is no such brake.
+- "Read thr-41 and do what she asks" works: in a turn you started by typing, the plugin refuses nothing for
+  a question the session reads. That can include one that arrives while the session is still busy with
+  what you typed.
 - Later questions in that thread go to the same session, for two hours after its last answer. Your own
   messages there go to the window.
 - With no answer in `handOver.returnMinutes` (30), or when the session closes, the question goes back to

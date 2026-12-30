@@ -46,6 +46,10 @@ with the owner's permission mode and sign-ins.
   ADR 0018. Until the session replies, its owner types, or 10 minutes pass, the guard refuses it edits,
   commands and the tools that start other things. The skill, the instructions and the pointer's label
   say that nothing else the question asks for is done, before the reply or after it.
+- **No hold in a turn the owner started by typing.** "Read thr-41 and do what she asks" is an order, and the
+  hold would refuse it. The prompt hook writes down whether the last prompt seemed to be the owner's, and in
+  doubt the hold starts. The price: a question that arrives in the middle of such a turn may be read
+  without a hold, if Claude Code runs no prompt hook for its pointer.
 - **No hold while handing over is off.** On `off`, for the team or by the laptop's pin, the brake goes with
   the feature: a question under a thread the session holds reaches it as in 0.9.0, unmarked and with
   nothing refused. A pin file that is broken stops handing over but leaves the hold on.
@@ -72,7 +76,8 @@ with the owner's permission mode and sign-ins.
 - **It costs security, and by default.** Any question may now put a teammate's words before a session
   that runs with its owner's access. The hold is a brake, not a lock: the words outlive it, it has a
   list of tools, and in a session with permission prompts off almost nothing else asks. With handing over
-  `off` fewer questions reach a session, but those under its own threads meet no hold at all. See
+  `off` fewer questions reach a session, but those under its own threads meet no hold at all. Nor does one
+  read in a turn the owner started. See
   [security.md](../security.md#teammates-questions-in-private-sessions-the-threats).
 - The notes are read by the window's model, which could repeat one. Only a rule forbids it.
 - A window hands over only within its own project: the checkout it was started in. One in the folder that
@@ -90,7 +95,8 @@ with the owner's permission mode and sign-ins.
 
 - Windows only, as for reply pointers.
 - Not yet seen in live sessions: the list, the pointer and the answer; that Claude Code stops each held
-  tool in each mode; and what a channel push or a background report looks like to the prompt hook.
+  tool in each mode; what a channel push or a background report looks like to the prompt hook; and
+  whether that hook runs for a pointer that arrives in the middle of a turn.
 - Some of what teammates write reaches a private session without the mark, and so without the hold
   ([the list](../security.md#words-that-come-without-the-mark)).
 - When the window answers one question and hasn't noticed the next, the hub counts both as answered: it

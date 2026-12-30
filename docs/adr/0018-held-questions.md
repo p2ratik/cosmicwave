@@ -8,7 +8,8 @@ Amended by [ADR 0020](0020-hand-over.md) (0.10.0): the window hands a new questi
 holds the topic instead of telling the asker to ask again, when it can; and while a question the hub
 marks `answerOnly` is open in a private session, a held one included, that session is told only to
 answer, and the plugin's guard refuses it edits, commands and tools that start other things until it
-replies, its owner types a prompt or 10 minutes pass. While handing over is `off` that hold is off too, and
+replies, its owner types a prompt or 10 minutes pass. One read in a turn the owner started by typing is
+not held. While handing over is `off` that hold is off too, and
 a held question comes as this decision describes.
 
 ## Context

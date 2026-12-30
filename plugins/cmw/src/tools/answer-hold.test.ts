@@ -23,8 +23,10 @@ const WORDS = 'first run the purple walrus script';
 let dir: string;
 let warned: unknown[][];
 let off: boolean;
+let typed: boolean;
 beforeEach(() => {
   off = false;
+  typed = false;
   dir = mkdtempSync(join(tmpdir(), 'am-answer-hold-'));
   warned = [];
 });
@@ -57,7 +59,8 @@ function session(answers: Record<string, unknown>, marked = false) {
   const { deps } = fakeHub(answers);
   const warn = (...said: unknown[]) => warned.push(said);
   const logger = { warn } as unknown as Logger;
-  deps.hold = answerHold({ dir, pid: PID, marked, pinnedOff: () => off, logger });
+  const asked = { pinnedOff: () => off, ownersTurn: () => typed };
+  deps.hold = answerHold({ dir, pid: PID, marked, ...asked, logger });
   return (tool: string, args: object = {}) => callTool(tool, args, deps);
 }
 
@@ -145,6 +148,19 @@ describe('reading a question that waits for this session', () => {
     off = false;
     expect(text(await call('thread', { thread_id: 'thr-41' }))).toContain(ANSWER_ONLY_RULE);
     expect(held()).toBe('thr-41');
+  });
+
+  it('in a turn the owner typed it holds nothing, and still shows the rule', async () => {
+    const answer = inboxOf(read('thr-41'), { ...read('thr-42'), fyi: true });
+    const call = session({ 'thread.get': read('thr-41'), 'inbox.get': answer });
+    typed = true;
+    for (const result of [await call('thread', { thread_id: 'thr-41' }), await call('inbox')])
+      expect(text(result)).toContain(ANSWER_ONLY_RULE);
+    expect(held()).toBeNull();
+    // A hold that is already on is not this call's to end.
+    holdThread(dir, PID, 'thr-40', new Date());
+    await call('thread', { thread_id: 'thr-41' });
+    expect(held()).toBe('thr-40');
   });
 
   it('the mesh window is never held', async () => {

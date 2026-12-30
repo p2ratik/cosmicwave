@@ -32,13 +32,14 @@ import { setPin } from './work/set-pin';
  * of context saying so. A private session gets its reply note, or on a cross-session turn a label
  * saying whether it is a verified pointer from its mesh window (one that never used the mesh gets
  * only the label of a verified pointer). Session start and each prompt record the conversation id
- * for the MCP server and session end deletes it. Each run also keeps a few facts about any session
- * but the mesh window in a file on the laptop (work/keep-facts.ts), never the prompt's text, and now
- * and then a prompt there gets a line that asks for the session's work note. A prompt that is exactly
- * `/cmw:hand-over off`, `answer` or `follow` sets this laptop's pin (work/pin.ts). A prompt its owner
- * may have typed ends the hold of a session with a teammate's question open (guard/hold.ts). It
- * prints nothing otherwise, never fails the prompt and always exits 0. A line it adds leaves a
- * timeline event (which line and a count, never the prompt). Node built-ins only: it runs on every prompt.
+ * for the MCP server, with whether the prompt may be the owner's, and session end deletes it. Each
+ * run also keeps a few facts about any session but the mesh window in a file on the laptop
+ * (work/keep-facts.ts), never the prompt's text, and now and then a prompt there gets a line that asks
+ * for the session's work note. A prompt that is exactly `/cmw:hand-over off`, `answer` or `follow` sets
+ * this laptop's pin (work/pin.ts). A prompt its owner may have typed ends the hold of a session with a
+ * teammate's question open (guard/hold.ts). It prints nothing otherwise, never fails the prompt and
+ * always exits 0. A line it adds leaves a timeline event (which line and a count, never the prompt).
+ * Node built-ins only: it runs on every prompt.
  */
 
 const EVENTS = new Set(['UserPromptSubmit', 'SessionStart', 'SessionEnd']);
@@ -134,19 +135,22 @@ function promptLine(prompt: unknown, dirs: readonly string[]): Added | null {
 /**
  * The conversation id by `CLAUDE_PID`, for this process's MCP server; best effort. Written at each
  * prompt too: a server that started late (a join, a restart) takes the start's record for a dead
- * process's, and the hook can't tell when that server started.
+ * process's, and the hook can't tell when that server started. A prompt also says whether it may be
+ * the owner's; a start, or an input that can't be read, never does.
  */
-function recordConversation(event: string, dir: string, input: Input | null): void {
+function recordConversation(dir: string, input: Input | null): void {
   const pid = process.env.CLAUDE_PID;
+  const event = input?.hook_event_name;
   try {
     if (event === 'SessionEnd') {
       deleteClaudeSession(dir, pid, input?.session_id);
       return;
     }
     const prompt = event === 'UserPromptSubmit';
-    if (!prompt) pruneSessionRecords(dir, Date.now());
+    if (event === 'SessionStart') pruneSessionRecords(dir, Date.now());
     const source = prompt ? 'prompt' : input?.source;
-    writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, new Date());
+    const owner = prompt && byOwner(input?.prompt);
+    writeClaudeSession(dir, pid, { session_id: input?.session_id, source, owner }, new Date());
   } catch {
     // A full disk or a locked folder must not cost the session its context.
   }
@@ -225,11 +229,12 @@ async function main(): Promise<void> {
   const text = await readStdin();
   const input = parse(text) as Input | null;
   const dirs = pullStateDirs(process.env, homedir());
+  const [dir] = dirs;
+  // First, and for an input that can't be read too: the last prompt's record must not outlive it.
+  if (dir) recordConversation(dir, input);
   const unread = input === null ? unreadLine(text, dirs) : null;
   const event = unread ? 'UserPromptSubmit' : input?.hook_event_name;
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
-  const [dir] = dirs;
-  if (dir) recordConversation(event, dir, input);
   // Whoever types at the session decides there, so a teammate's open question stops holding it. An
   // input that could not be read (input is null) has no prompt, and ends nothing.
   if (dir && event === 'UserPromptSubmit' && byOwner(input?.prompt)) {

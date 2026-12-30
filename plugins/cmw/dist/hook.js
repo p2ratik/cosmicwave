@@ -312,7 +312,7 @@ function promptContext({
 }
 
 // src/resume/claude-session.ts
-import { readdirSync as readdirSync2, readFileSync as readFileSync5, renameSync as renameSync3, rmSync as rmSync4, statSync as statSync2, writeFileSync as writeFileSync3 } from "node:fs";
+import { readdirSync as readdirSync2, readFileSync as readFileSync5, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
 import { join as join5 } from "node:path";
 var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var RECORD_MAX_AGE_MS = 24 * 36e5;
@@ -324,15 +324,17 @@ function claudeSessionFile(pid) {
 }
 function writeClaudeSession(dir, pid, input, now) {
   const name = claudeSessionFile(pid);
-  const id = input.session_id;
-  if (!name || typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) return;
-  const source = typeof input.source === "string" ? input.source.slice(0, 32) : null;
+  if (!name) return;
   const file = join5(dir, name);
-  if (!makeStateDir(dir)) return;
-  writeFileSync3(`${file}.tmp`, JSON.stringify({ session_id: id, source, at: now.toISOString() }), {
-    mode: 384
-  });
-  renameSync3(`${file}.tmp`, file);
+  const id = input.session_id;
+  if (typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) {
+    const old = readRecord(file);
+    if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }));
+    return;
+  }
+  const source = typeof input.source === "string" ? input.source.slice(0, 32) : null;
+  const record = { session_id: id, source, owner: input.owner === true, at: now.toISOString() };
+  if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record));
 }
 function readRecord(file) {
   try {
@@ -1271,17 +1273,19 @@ function promptLine(prompt, dirs) {
   const addresses = own ? windowAddresses(beats, own.prefix, own.agentId, now) : [];
   return added(promptContext({ prompt, marked, own, windowAddresses: addresses }), own);
 }
-function recordConversation(event, dir, input) {
+function recordConversation(dir, input) {
   const pid = process.env.CLAUDE_PID;
+  const event = input?.hook_event_name;
   try {
     if (event === "SessionEnd") {
       deleteClaudeSession(dir, pid, input?.session_id);
       return;
     }
     const prompt = event === "UserPromptSubmit";
-    if (!prompt) pruneSessionRecords(dir, Date.now());
+    if (event === "SessionStart") pruneSessionRecords(dir, Date.now());
     const source = prompt ? "prompt" : input?.source;
-    writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, /* @__PURE__ */ new Date());
+    const owner = prompt && byOwner(input?.prompt);
+    writeClaudeSession(dir, pid, { session_id: input?.session_id, source, owner }, /* @__PURE__ */ new Date());
   } catch {
   }
 }
@@ -1334,11 +1338,11 @@ async function main() {
   const text = await readStdin();
   const input = parse(text);
   const dirs = pullStateDirs(process.env, homedir3());
+  const [dir] = dirs;
+  if (dir) recordConversation(dir, input);
   const unread = input === null ? unreadLine(text, dirs) : null;
   const event = unread ? "UserPromptSubmit" : input?.hook_event_name;
   if (typeof event !== "string" || !EVENTS.has(event)) return;
-  const [dir] = dirs;
-  if (dir) recordConversation(event, dir, input);
   if (dir && event === "UserPromptSubmit" && byOwner(input?.prompt)) {
     clearHold(dir, process.env.CLAUDE_PID);
   }

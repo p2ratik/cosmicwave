@@ -14,6 +14,7 @@ import {
   CLAUDE_SESSION_SLACK_MS,
   claudeSessionFile,
   deleteClaudeSession,
+  ownersTurn,
   pruneSessionRecords,
   readClaudeSession,
   writeClaudeSession,
@@ -33,7 +34,8 @@ describe('the conversation record', () => {
   it('writes, reads and deletes the record of a Claude Code process', () => {
     writeClaudeSession(dir, '4242', input, NOW);
     const file = join(dir, 'cc-4242.json');
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...input, at: NOW.toISOString() });
+    const at = NOW.toISOString();
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...input, owner: false, at });
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(readClaudeSession(dir, 4242, NOW.getTime())).toBe(UUID);
     expect(readClaudeSession(dir, 4243, NOW.getTime())).toBeNull();
@@ -84,6 +86,36 @@ describe('the conversation record', () => {
     expect(readClaudeSession(dir, 4242, startedAt)).toBeNull();
     writeClaudeSession(dir, 4242, input, new Date(startedAt - 59_000));
     expect(readClaudeSession(dir, 4242, startedAt)).toBe(UUID);
+  });
+
+  it('says that the owner began the turn only from a record of this process and server', () => {
+    const startedAt = NOW.getTime();
+    const turn = (pid = 4242) => ownersTurn(dir, pid, startedAt);
+    const typed = { session_id: UUID, source: 'prompt', owner: true };
+    expect(turn()).toBe(false);
+    writeClaudeSession(dir, 4242, typed, NOW);
+    expect([turn(), turn(4243)]).toEqual([true, false]);
+    writeClaudeSession(dir, 4242, typed, new Date(startedAt - 59_000));
+    expect(turn()).toBe(true);
+    writeClaudeSession(dir, 4242, typed, new Date(startedAt - 61_000));
+    expect(turn()).toBe(false);
+    writeClaudeSession(dir, 4242, input, NOW);
+    expect(turn()).toBe(false);
+    const at = NOW.toISOString();
+    for (const owner of ['true', 1, null, undefined]) {
+      const body = JSON.stringify({ session_id: UUID, source: 'prompt', owner, at });
+      writeFileSync(join(dir, 'cc-4242.json'), body);
+      expect(turn(), body).toBe(false);
+    }
+  });
+
+  it('without a conversation id it takes only the owner’s mark away', () => {
+    const typed = { session_id: UUID, source: 'prompt', owner: true };
+    writeClaudeSession(dir, 4242, typed, NOW);
+    const later = new Date(NOW.getTime() + 5_000);
+    writeClaudeSession(dir, 4242, { session_id: undefined, source: undefined }, later);
+    const record = JSON.parse(readFileSync(join(dir, 'cc-4242.json'), 'utf8'));
+    expect(record).toEqual({ ...typed, owner: false, at: NOW.toISOString() });
   });
 
   it('prunes records older than a day, and nothing else', () => {

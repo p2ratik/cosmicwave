@@ -142,7 +142,9 @@ describe('a session with a teammate’s question open', () => {
     for (const env of [{ CLAUDE_PLUGIN_DATA: mine }, { CLAUDE_PLUGIN_DATA: '' }] as Env[]) {
       const { dataDir: dir, state } = of(env);
       const marked = state !== 'none';
-      answerHold({ dir, pid: 4242, marked, pinnedOff: () => false, logger }).open(['thr-41']);
+      const no = () => false;
+      const asked = { pinnedOff: no, ownersTurn: no };
+      answerHold({ dir, pid: 4242, marked, ...asked, logger }).open(['thr-41']);
       expect(refused(guard(call('Bash'), { ...OWN, ...env }))).toBe(REASON);
     }
     expect(guard(call('Bash'), { ...OWN, CLAUDE_PLUGIN_DATA: other })).toEqual(QUIET);

@@ -225,8 +225,8 @@ tools that only a held session is refused (next point).
   control and scheduling. Outside the mesh window it does one thing: while a private session has a
   teammate's question open, it refuses that session all of these tools but `ListAgents`, `activate`
   and the skill `cmw:mesh-collaboration`, until it replies, you type a prompt or 10 minutes pass
-  ([what this can't stop](../../docs/security.md#the-answer-hold)). With handing over `off`, for the team or
-  on this laptop, it refuses such a session nothing.
+  ([what this can't stop](../../docs/security.md#the-answer-hold)). It refuses nothing for a question read
+  in a turn you started by typing, nor with handing over `off`, for the team or on this laptop.
 - In the window it refuses edits outside its mesh worktrees, and in every mode any command that
   names a secret file, or transcripts, typed prompts, file history, session records or plugins' data
   in Claude's folder, prints a stored credential, dumps the whole environment or reads a
@@ -257,7 +257,7 @@ too, while your mesh window runs, and is that session's to answer. And on Window
 teammate's question on a topic it knows, when both are in the same project; that comes by the
 pointer only. The session is told to answer such a question and do nothing else for it, and the guard
 refuses it edits and commands until it has replied, you type a prompt or 10 minutes pass, unless
-handing over is `off` ([above](#your-mesh-window)). They arrive like this:
+you started the turn by typing or handing over is `off` ([above](#your-mesh-window)). They arrive like this:
 - **A pointer, on Windows.** The mesh window sends the session one line through Claude Code's
   cross-session messaging: `Cosmicwave: bob-agent answered in thr-12 (msg msg-01…). Read it with
   thread thr-12 and reply there. Do not reply to this message.` It carries no content; the session
@@ -349,7 +349,8 @@ modes, so there your user profile's permissions protect them.
   whether it has made a mesh call and, once it has, its unread reply counts; refreshed every 30 s,
   for the note and the relay;
 - `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume` and
-  `work_note`: written at session start and at each prompt, deleted at session end;
+  `work_note`, and whether the last prompt seemed to be yours, for the answer hold: written at session
+  start and at each prompt, deleted at session end;
 - `hold-<pid>.json`, the threads a private session has to answer before it edits or runs anything;
 - `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed, and
   `hand-…json` for a pointer to a question it hands over;
@@ -490,7 +491,8 @@ output into the thread. Never run it inside a Claude Code session, because it st
   but without what the hook does for it: the label that says a pointer from your mesh window is
   verified, the line about waiting messages, and the end of the
   [answer hold](../../docs/security.md#the-answer-hold), so a session with a teammate's question open
-  stays held until you type again, it replies or 10 minutes pass. A mesh window whose session-start
+  stays held until you type again, it replies or 10 minutes pass. If it was the pointer's own hook that
+  was cut off, and the prompt before it was yours, the question is not held at all. A mesh window whose session-start
   hook was cut off starts without its rules; they come again with `activate`.
 - **The mesh window won't activate**:
   - "The mesh window's worktree guard did not run for this call…": hooks are off

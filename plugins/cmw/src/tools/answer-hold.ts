@@ -4,7 +4,8 @@ import { holdThread, releaseThread } from '../guard/hold';
 /** The MCP server's part of the answer hold (guard/hold.ts). Neither call ever fails a tool. */
 export interface AnswerHold {
   /** Called before the text of these threads, which the hub marks as ones to answer only, is
-   * returned. False when the mark counts for nothing: this laptop's hand-over pin is `off`. */
+   * returned. In a turn the owner began it holds nothing: what they asked for must get done. False
+   * when the mark counts for nothing: this laptop's hand-over pin is `off`. */
   open(threads: readonly string[]): boolean;
   /** Sends a reply. One that is an answer ends the thread's hold, also when the hub refuses it. */
   answering<T>(thread: string, status: string | undefined, send: () => Promise<T>): Promise<T>;
@@ -21,6 +22,7 @@ export function answerHold(o: {
   pid: number;
   marked: boolean;
   pinnedOff: () => boolean;
+  ownersTurn: () => boolean;
   logger: Logger;
 }): AnswerHold {
   const attempt = (threads: readonly string[], change: () => void) => {
@@ -39,7 +41,8 @@ export function answerHold(o: {
   return {
     open: (threads) => {
       if (threads.length === 0 || o.pinnedOff()) return false;
-      if (!o.marked) attempt(threads, () => holdThread(o.dir, o.pid, threads, new Date()));
+      if (!o.marked && !o.ownersTurn())
+        attempt(threads, () => holdThread(o.dir, o.pid, threads, new Date()));
       return true;
     },
     answering: async (thread, status, send) => {

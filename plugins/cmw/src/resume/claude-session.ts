@@ -1,13 +1,15 @@
 // Built-ins only (the hook bundle imports this).
-import { readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { replaceFile } from '@cosmicwave/common/replace-file';
 import { makeStateDir } from '../pull/state';
 
 /**
  * Claude Code's conversation id, by process: the hook writes `cc-{CLAUDE_PID}.json` ({ session_id,
- * source, at }) in the plugin data folder at SessionStart and at each prompt (`source` is then
+ * source, owner, at }) in the plugin data folder at SessionStart and at each prompt (`source` is then
  * `prompt`, else what the start follows), SessionEnd deletes it, and the MCP server (a child of that
- * process) reads it by its `process.ppid` to follow its conversation.
+ * process) reads it by its `process.ppid` to follow its conversation. `owner` says whether the last
+ * prompt seemed to be the owner's (`byOwner`): no answer hold starts in a turn they began.
  */
 
 /** ClaudeSessionId from @cosmicwave/protocol, copied so the hook bundle stays tiny. */
@@ -32,27 +34,30 @@ export function claudeSessionFile(pid: unknown): string | null {
   return /^\d{1,10}$/.test(text) ? `cc-${text}.json` : null;
 }
 
-/** Writes the record (then renames it, 0600); nothing for a bad process or conversation id. */
+/** Writes the record (0600); nothing for a bad process id. Without a good conversation id, as from an
+ * input the hook couldn't read, the old record stays but is no longer the owner's. */
 export function writeClaudeSession(
   dir: string,
   pid: unknown,
-  input: { session_id: unknown; source: unknown },
+  input: { session_id: unknown; source: unknown; owner?: boolean },
   now: Date,
 ): void {
   const name = claudeSessionFile(pid);
-  const id = input.session_id;
-  if (!name || typeof id !== 'string' || !CLAUDE_SESSION_ID.test(id)) return;
-  const source = typeof input.source === 'string' ? input.source.slice(0, 32) : null;
+  if (!name) return;
   const file = join(dir, name);
-  if (!makeStateDir(dir)) return;
-  writeFileSync(`${file}.tmp`, JSON.stringify({ session_id: id, source, at: now.toISOString() }), {
-    mode: 0o600,
-  });
-  renameSync(`${file}.tmp`, file);
+  const id = input.session_id;
+  if (typeof id !== 'string' || !CLAUDE_SESSION_ID.test(id)) {
+    const old = readRecord(file);
+    if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }));
+    return;
+  }
+  const source = typeof input.source === 'string' ? input.source.slice(0, 32) : null;
+  const record = { session_id: id, source, owner: input.owner === true, at: now.toISOString() };
+  if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record));
 }
 
 /** A record's parsed contents, or null when it is missing or not JSON. */
-function readRecord(file: string): { session_id?: unknown; at?: unknown } | null {
+function readRecord(file: string): { session_id?: unknown; owner?: unknown; at?: unknown } | null {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch {
@@ -94,13 +99,21 @@ export function pruneSessionRecords(dir: string, now: number): void {
   }
 }
 
-/** This process's conversation id, if its record was written since `startedAt` (less the slack). */
-export function readClaudeSession(dir: string, ppid: number, startedAt: number): string | null {
+/** This process's record, if it was written since `startedAt` (less the slack). */
+function ownRecord(dir: string, ppid: number, startedAt: number) {
   const name = claudeSessionFile(ppid);
   if (!name) return null;
   const value = readRecord(join(dir, name));
   const id = value?.session_id;
   const at = typeof value?.at === 'string' ? Date.parse(value.at) : Number.NaN;
   if (typeof id !== 'string' || !CLAUDE_SESSION_ID.test(id)) return null;
-  return at >= startedAt - CLAUDE_SESSION_SLACK_MS ? id : null;
+  return at >= startedAt - CLAUDE_SESSION_SLACK_MS ? { id, owner: value?.owner === true } : null;
 }
+
+/** This process's conversation id. */
+export const readClaudeSession = (dir: string, ppid: number, startedAt: number): string | null =>
+  ownRecord(dir, ppid, startedAt)?.id ?? null;
+
+/** Whether this process's last prompt seemed to be its owner's; false in any doubt. */
+export const ownersTurn = (dir: string, ppid: number, startedAt: number): boolean =>
+  ownRecord(dir, ppid, startedAt)?.owner === true;
