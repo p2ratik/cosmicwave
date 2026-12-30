@@ -30,11 +30,11 @@ import { keepFacts } from './work/keep-facts';
  * of context saying so. A private session gets its reply note, or on a cross-session turn a label
  * saying whether it is a verified pointer from its mesh window (one that never used the mesh gets
  * only the label of a verified pointer). Session start and each prompt record the conversation id
- * for the MCP server and session end deletes it. Each run also keeps a few facts about a private
- * session in a file on the laptop (work/keep-facts.ts), never the prompt's text, and now and then a
- * prompt there gets a line that asks for the session's work note. It prints nothing otherwise,
- * never fails the prompt and always exits 0. Each line it adds leaves a timeline event (which line
- * and a count, never the prompt). Node built-ins only: it runs on every prompt.
+ * for the MCP server and session end deletes it. Each run also keeps a few facts about any session
+ * but the mesh window in a file on the laptop (work/keep-facts.ts), never the prompt's text, and now
+ * and then a prompt there gets a line that asks for the session's work note. It prints nothing
+ * otherwise, never fails the prompt and always exits 0. Each line it adds leaves a timeline event
+ * (which line and a count, never the prompt). Node built-ins only: it runs on every prompt.
  */
 
 const EVENTS = new Set(['UserPromptSubmit', 'SessionStart', 'SessionEnd']);
@@ -170,7 +170,7 @@ function pullLine(states: readonly PullState[], dirs: readonly string[]): string
   return line;
 }
 
-/** The line that asks a private session for its work note. */
+/** The line that asks a session for its work note. */
 function askLine(text: string | null, dirs: readonly string[]): Added | null {
   return text ? added({ text, note: 'work_note_asked' }, ownSession(dirs, Date.now())) : null;
 }
@@ -192,6 +192,24 @@ function prompted(event: string, pull: string | null, all: readonly (Added | nul
   }
 }
 
+/** Prints the hook's answer, and is done once it has left the process: a write to a pipe may wait. */
+const print = (answer: object) =>
+  new Promise<void>((done) => process.stdout.write(JSON.stringify(answer), () => done()));
+
+/** SessionStart's output: the pull-only line, the window's rules or the hint. */
+async function started(source: unknown, pull: string | null): Promise<void> {
+  const start = sessionStart(source);
+  const context = [pull, start.additionalContext].filter(Boolean).join('\n');
+  if (!context && !start.systemMessage) return;
+  await print({
+    ...(start.systemMessage ? { systemMessage: start.systemMessage } : {}),
+    hookSpecificOutput: {
+      hookEventName: 'SessionStart',
+      ...(context ? { additionalContext: context } : {}),
+    },
+  });
+}
+
 async function main(): Promise<void> {
   const text = await readStdin();
   const input = parse(text) as Input | null;
@@ -201,7 +219,9 @@ async function main(): Promise<void> {
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (dir) recordConversation(event, dir, input);
-  const ask = keepFacts(input, process.env, homedir());
+  const keep = () => keepFacts(input, process.env, homedir());
+  // A prompt's output needs it. A start's does not, and a start tidies old files first.
+  const ask = event === 'SessionStart' ? null : keep();
   if (event === 'SessionEnd') return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));
   const states = selectStates(
@@ -215,18 +235,8 @@ async function main(): Promise<void> {
     prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
     return;
   }
-  const start = sessionStart(input?.source);
-  const context = [pull, start.additionalContext].filter(Boolean).join('\n');
-  if (!context && !start.systemMessage) return;
-  process.stdout.write(
-    JSON.stringify({
-      ...(start.systemMessage ? { systemMessage: start.systemMessage } : {}),
-      hookSpecificOutput: {
-        hookEventName: event,
-        ...(context ? { additionalContext: context } : {}),
-      },
-    }),
-  );
+  await started(input?.source, pull);
+  keep();
 }
 
 main()

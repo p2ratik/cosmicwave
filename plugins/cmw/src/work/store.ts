@@ -18,6 +18,9 @@ const STAGED_MS = DAY_MS;
 const MAX_BYTES = 64 * 1024;
 /** A prompt waits for the facts to be written: a busy file may cost it this long, no more. */
 const FACTS_GIVE_UP_MS = 200;
+/** A start waits for the prune: past the hook's 5 s limit Claude Code throws away even the line it
+ * has already printed. */
+const PRUNE_GIVE_UP_MS = 500;
 
 type Kind = 'facts' | 'note';
 
@@ -120,12 +123,17 @@ function isOld(place: Place, f: Listed, nowMs: number): boolean {
   return nowMs - (last ? Date.parse(last) : changed()) > KEEP_MS;
 }
 
-/** Deletes this agent's old files. Best effort: never throws. */
+/** Deletes this agent's old files, as many as it finds in its time. Best effort: never throws. */
 export function pruneWork(place: Place, nowMs: number): void {
-  // All are judged before any goes, or a note would outlive the facts that say it is old.
-  const old = list(place).filter((f) => {
+  // Judged before any goes, or a note would outlive the facts that say it is old. One that is cut off
+  // from its facts by the time limit goes by its own time at a later start.
+  const files = list(place);
+  // From another file each time, so that a later start reaches what this one has no time for.
+  const first = Math.floor(Math.random() * files.length);
+  const end = performance.now() + PRUNE_GIVE_UP_MS;
+  const old = [...files.slice(first), ...files.slice(0, first)].filter((f) => {
     try {
-      return isOld(place, f, nowMs);
+      return performance.now() < end && isOld(place, f, nowMs);
     } catch {
       return false; // Gone since it was listed.
     }

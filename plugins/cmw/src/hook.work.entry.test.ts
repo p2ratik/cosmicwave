@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ReportedEvent } from '@cosmicwave/protocol';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { WINDOW_LABEL } from './hook/prompt';
@@ -21,6 +22,34 @@ beforeEach(() => {
   setUpWindow(join(base, 'home'), AGENT);
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
+
+/** Kills the hook when it first lists the kept notes and facts, as its time limit may. */
+const KILLED_AT_PRUNE = `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const list = fs.readdirSync;
+fs.readdirSync = (dir, ...rest) =>
+  /run.work$/.test(String(dir)) ? process.kill(process.pid, 'SIGKILL') : list(dir, ...rest);
+syncBuiltinESMExports();
+`;
+
+it('a session start has printed its line before it looks through old files', async () => {
+  const cwd = join(base, 'web');
+  const session_id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+  const input = { hook_event_name: 'SessionStart', source: 'startup', session_id, cwd };
+  const env = { CLAUDE_PLUGIN_OPTION_AGENT_ID: AGENT, CLAUDE_PID: '4242', CLAUDE_PROJECT_DIR: cwd };
+  const start = (more = {}) => runHook(base, JSON.stringify(input), { ...env, ...more });
+  const whole = await start();
+  expect(whole.status).toBe(0);
+  expect(JSON.parse(whole.stdout).systemMessage).toBeTruthy();
+  expect(readdirSync(join(base, 'home', '.cosmicwave', 'run', 'work'))).toHaveLength(1);
+
+  const preload = join(base, 'killed-at-prune.mjs');
+  writeFileSync(preload, KILLED_AT_PRUNE);
+  const killed = await start({ NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` });
+  expect(killed.status).not.toBe(0);
+  expect(killed.stdout).toBe(whole.stdout);
+}, 30_000);
 
 /** What a prompt of one private session adds to its context, or null. */
 async function prompt(text = 'secret words', more: Record<string, string> = {}) {

@@ -30,7 +30,7 @@ export interface PullWatcherDeps {
   uds: string | null;
   /** The Claude Code process (the prompt hook's `CLAUDE_PID`). */
   claudePid: number;
-  /** Its current conversation, once the SessionStart record named it. */
+  /** Its current conversation, once the hook's record (each start and prompt) named it. */
   claudeSessionId: () => string | null;
   /** False when the human set COSMICWAVE_RELAY=off. */
   relay: boolean;

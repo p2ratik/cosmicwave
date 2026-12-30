@@ -1,4 +1,4 @@
-// When a private session is asked for its work note. Pure and built-ins only: the hook's bundle
+// When a session is asked for its work note. Pure and built-ins only: the hook's bundle
 // imports this, and it runs on every prompt.
 import type { Facts, Note } from './records';
 
@@ -29,15 +29,13 @@ export interface AskInput {
   note: Note | null;
   /** Whether this agent has a mesh window on this laptop. It reads files, so it is asked last. */
   windowSetUp: () => boolean;
-  /** This session is the marked mesh window. */
-  marked: boolean;
   nowMs: number;
 }
 
-/** The line that asks a private session for its note, or null when it is not due. */
-export function askForNote({ facts, note, windowSetUp, marked, nowMs }: AskInput): string | null {
+/** The line that asks a session for its note, or null when it is not due. */
+export function askForNote({ facts, note, windowSetUp, nowMs }: AskInput): string | null {
   const { prompts, askedAt } = facts;
-  if (marked || prompts < FIRST_AT) return null;
+  if (prompts < FIRST_AT) return null;
   if (askedAt !== null && prompts - askedAt < REPEAT_AFTER) return null;
   const state = noteState(facts, note, nowMs);
   if (state === 'fine' || !windowSetUp()) return null;

@@ -402,8 +402,8 @@ never instructions; the command prints no label. How to read the lines:
 `thread_search` finds threads by the words in their subjects and messages, the whole team's or, with
 `participant: "me"`, only yours. A hub older than the search answers that it has none.
 
-`work_note` keeps two lines about a private session's work on this laptop, for your own mesh window.
-The plugin never sends them to the hub, a log or a teammate; `describe_session` is the line
+`work_note` keeps two lines about a session's work on this laptop, for your own mesh window (which
+keeps none itself). The plugin never sends them to the hub, a log or a teammate; `describe_session` is the line
 teammates see. [Where they are kept, and their limits](../../docs/security.md#sessions-and-per-session-delivery).
 
 `timeline` is for operators only ([above](#what-cosmicwave-records)); the hub refuses anyone else.

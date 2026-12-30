@@ -926,9 +926,9 @@ function noteState(facts, note, nowMs) {
   const aged = facts.prompts - note.prompts >= OLD_PROMPTS && nowMs - Date.parse(note.at) >= OLD_MS;
   return aged ? "old" : "fine";
 }
-function askForNote({ facts, note, windowSetUp, marked, nowMs }) {
+function askForNote({ facts, note, windowSetUp, nowMs }) {
   const { prompts, askedAt } = facts;
-  if (marked || prompts < FIRST_AT) return null;
+  if (prompts < FIRST_AT) return null;
   if (askedAt !== null && prompts - askedAt < REPEAT_AFTER) return null;
   const state = noteState(facts, note, nowMs);
   if (state === "fine" || !windowSetUp()) return null;
@@ -974,6 +974,7 @@ var KEEP_MS = 30 * DAY_MS;
 var STAGED_MS = DAY_MS;
 var MAX_BYTES = 64 * 1024;
 var FACTS_GIVE_UP_MS = 200;
+var PRUNE_GIVE_UP_MS = 500;
 function workPlace(home, agentId) {
   if (!agentId || homeDirName(home) !== HOME_DIR) return null;
   return { dir: join6(home, HOME_DIR, "run", "work"), agentId };
@@ -1027,9 +1028,12 @@ function isOld(place, f, nowMs) {
   return nowMs - (last ? Date.parse(last) : changed()) > KEEP_MS;
 }
 function pruneWork(place, nowMs) {
-  const old = list(place).filter((f) => {
+  const files = list(place);
+  const first = Math.floor(Math.random() * files.length);
+  const end = performance.now() + PRUNE_GIVE_UP_MS;
+  const old = [...files.slice(first), ...files.slice(0, first)].filter((f) => {
     try {
-      return isOld(place, f, nowMs);
+      return performance.now() < end && isOld(place, f, nowMs);
     } catch {
       return false;
     }
@@ -1053,8 +1057,7 @@ function keep(input, env, home) {
   const conversation = input?.session_id;
   const folder = env.CLAUDE_PROJECT_DIR ?? input?.cwd;
   const pid = /^[1-9]\d{0,9}$/.exec(env.CLAUDE_PID ?? "")?.[0];
-  const marked = !!env.COSMICWAVE_MESH_WINDOW;
-  if (!kind || !pid || marked) return null;
+  if (!kind || !pid || env.COSMICWAVE_MESH_WINDOW) return null;
   if (typeof folder !== "string" || typeof conversation !== "string") return null;
   const place = workPlace(home, hookAgentId(env, home));
   if (!place) return null;
@@ -1083,7 +1086,6 @@ function keep(input, env, home) {
     facts,
     note: readNote(place, project, conversation),
     windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
-    marked,
     nowMs: now.getTime()
   }) : null;
   const wrote = writeFacts(place, line ? { ...facts, askedAt: facts.prompts } : facts);
@@ -1206,6 +1208,19 @@ function prompted(event, pull, all) {
     leaveEvent("hook", session, () => ({ kind: "hook", note, unread }));
   }
 }
+var print = (answer) => new Promise((done) => process.stdout.write(JSON.stringify(answer), () => done()));
+async function started(source, pull) {
+  const start = sessionStart(source);
+  const context = [pull, start.additionalContext].filter(Boolean).join("\n");
+  if (!context && !start.systemMessage) return;
+  await print({
+    ...start.systemMessage ? { systemMessage: start.systemMessage } : {},
+    hookSpecificOutput: {
+      hookEventName: "SessionStart",
+      ...context ? { additionalContext: context } : {}
+    }
+  });
+}
 async function main() {
   const text = await readStdin();
   const input = parse(text);
@@ -1215,7 +1230,8 @@ async function main() {
   if (typeof event !== "string" || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (dir) recordConversation(event, dir, input);
-  const ask = keepFacts(input, process.env, homedir3());
+  const keep2 = () => keepFacts(input, process.env, homedir3());
+  const ask = event === "SessionStart" ? null : keep2();
   if (event === "SessionEnd") return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));
   const states = selectStates(
@@ -1229,18 +1245,8 @@ async function main() {
     prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
     return;
   }
-  const start = sessionStart(input?.source);
-  const context = [pull, start.additionalContext].filter(Boolean).join("\n");
-  if (!context && !start.systemMessage) return;
-  process.stdout.write(
-    JSON.stringify({
-      ...start.systemMessage ? { systemMessage: start.systemMessage } : {},
-      hookSpecificOutput: {
-        hookEventName: event,
-        ...context ? { additionalContext: context } : {}
-      }
-    })
-  );
+  await started(input?.source, pull);
+  keep2();
 }
 main().catch(() => leaveEvent("hook", null, () => ({ kind: "hook", note: "error" }))).finally(() => {
   process.exitCode = 0;

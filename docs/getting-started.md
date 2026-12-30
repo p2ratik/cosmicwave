@@ -393,10 +393,11 @@ runs. It answers with `reply` in that thread.
   the old session as live then, or another session took them meanwhile. The mesh window still has
   the answer.
 
-**Your sessions' work notes.** A private session writes down, in two lines, what it does now and what
-it can answer about, with the tool `work_note`. You do nothing for it. If it has none by its third
-prompt, or the note is old (you changed branch, or 20 prompts and 2 hours have passed), the prompt
-gets one line that asks for it, at most every 10 prompts, and only where your mesh window is set up.
+**Your sessions' work notes.** Every session but the mesh window writes down, in two lines, what
+it does now and what it can answer about, with the tool `work_note`. You do nothing for it. If it
+has none by its third prompt, or the note is old (you changed branch, or 20 prompts and 2 hours have
+passed), the prompt gets one line that asks for it, at most every 10 prompts, and only where your
+mesh window is set up.
 - Beside the note, the plugin's hook keeps a few facts about the session: its folder and branch, when
   it started and was last prompted, how many prompts it had, its process id and permission mode.
   Never what you typed.

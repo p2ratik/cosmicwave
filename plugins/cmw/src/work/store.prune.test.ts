@@ -22,6 +22,7 @@ beforeEach(() => {
   place = { dir: fs.mkdtempSync(join(tmpdir(), 'cw-prune-')), agentId: AGENT };
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.mocked(fs.rmSync).mockReset().mockImplementation(rmSync);
   rmSync(place.dir, { recursive: true, force: true });
 });
@@ -99,6 +100,33 @@ describe('pruneWork', () => {
       rmSync(path, options);
     });
     expect(left()).toEqual([FACTS_FILE]);
+  });
+
+  describe('on a disk so slow that there is time for one file', () => {
+    const other = CONVERSATION.replace('0b', '0a');
+    const monthOld = { lastPromptAt: ago(31 * DAY) };
+    beforeEach(() => {
+      let clock = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => {
+        clock += 300;
+        return clock;
+      });
+    });
+
+    it('one start deletes one, and the next goes on', () => {
+      writeFacts(place, facts(monthOld));
+      writeFacts(place, facts({ ...monthOld, conversation: other }));
+      expect(left()).toHaveLength(1);
+      expect(left()).toEqual([]);
+    });
+
+    it('the starts look at different files, so one that stays never hides an old one', () => {
+      writeFacts(place, facts({ conversation: other }));
+      writeFacts(place, facts(monthOld));
+      vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.5);
+      left();
+      expect(left()).toEqual([FACTS_FILE.replace(CONVERSATION, other)]);
+    });
   });
 
   it('a missing folder is nothing to do', () => {

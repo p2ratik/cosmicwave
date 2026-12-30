@@ -7,9 +7,9 @@ const HOUR = 3600_000;
 const line = (state: string) =>
   `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; the note stays on this laptop, for your own mesh window.`;
 
-/** What a private session's prompt gets, on a laptop with a window set up. */
-const ask = (f: Partial<Facts>, n: Note | null, windowSetUp = () => true, marked = false) =>
-  askForNote({ facts: facts(f), note: n, windowSetUp, marked, nowMs: NOW });
+/** What a session's prompt gets, on a laptop with a window set up. */
+const ask = (f: Partial<Facts>, n: Note | null, windowSetUp = () => true) =>
+  askForNote({ facts: facts(f), note: n, windowSetUp, nowMs: NOW });
 
 describe('noteState', () => {
   // The note was written at prompt 3.
@@ -51,8 +51,7 @@ describe('askForNote', () => {
     expect(ask({ prompts: 13, askedAt: 3 }, n)).toBe(line(state));
   });
 
-  it('never in the window, nor where no window is set up', () => {
-    expect(ask({}, null, () => true, true)).toBeNull();
+  it('never where no window is set up', () => {
     expect(ask({}, null, () => false)).toBeNull();
   });
 

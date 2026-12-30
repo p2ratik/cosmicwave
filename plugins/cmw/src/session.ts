@@ -46,7 +46,7 @@ export interface Session {
   uds: string | null;
   /** When this server started; an older conversation record belongs to a dead process. */
   startedAt: number;
-  /** Claude Code's conversation, from the SessionStart record; every hello reports it. */
+  /** Claude Code's conversation, from the hook's record (each start and prompt); every hello reports it. */
   claudeSessionId: string | null;
   /** Lines that end the next tool result: threads the hub gave back to this session. */
   notices: string[];

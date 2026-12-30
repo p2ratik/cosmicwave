@@ -398,8 +398,8 @@ Run `pnpm check` before calling anything done.
     such a question in its thread (skill, instructions and the prompt line).
 - **Work notes, facts and a tighter window (after 0.9.0, not released):** built and unit tested. The
   groundwork for the mesh window handing a thread to the session that knows; nothing reads a note yet.
-  - `work_note`: a private session's two lines on its work, in `~/.cosmicwave/run/work/` beside the
-    facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
+  - `work_note`: two lines from any session but the window on its work, in `~/.cosmicwave/run/work/`
+    beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.
   - The folder rule (`work/project.ts`): two sessions are in one project only when their roots are the
     same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.

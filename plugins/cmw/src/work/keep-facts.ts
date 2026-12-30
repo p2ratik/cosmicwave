@@ -31,8 +31,7 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string
   // The same folder as the MCP server's, or the two would file one session under two projects.
   const folder = env.CLAUDE_PROJECT_DIR ?? input?.cwd;
   const pid = /^[1-9]\d{0,9}$/.exec(env.CLAUDE_PID ?? '')?.[0];
-  const marked = !!env.COSMICWAVE_MESH_WINDOW;
-  if (!kind || !pid || marked) return null;
+  if (!kind || !pid || env.COSMICWAVE_MESH_WINDOW) return null;
   // The store refuses a conversation that is no id.
   if (typeof folder !== 'string' || typeof conversation !== 'string') return null;
   const place = workPlace(home, hookAgentId(env, home));
@@ -67,7 +66,6 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string
           facts,
           note: readNote(place, project, conversation),
           windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
-          marked,
           nowMs: now.getTime(),
         })
       : null;

@@ -197,6 +197,7 @@ task at a time, each in its own git worktree, never your human's checkout.
 - **Push:** events arrive as in the window. **Pull** (Claude Desktop): an "Cosmicwave (pull-only
   session …)" line on each prompt says when work waits; read it with `inbox`.
 - `inbox` takes the threads it returns, and the tasks it creates or acts on stay with it too.
+- Keep a work note here too (`work_note`, above).
 - Once a window runs, team work goes there: suggest your human `/cmw:deactivate` this one.
 
 ## How the team works, in every session

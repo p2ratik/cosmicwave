@@ -457,7 +457,8 @@ to its session, and `session.check` then fails (see the upgrade notes in
     records only that `work_note` was called and that a note was asked for. The session's own
     transcript holds the note too, as it holds every tool call.
   - Both files are deleted 30 days after the conversation's last prompt, at the next start of one of
-    the agent's sessions other than the window. On a laptop where none starts again, they stay.
+    the agent's sessions other than the window. On a laptop where none starts again, they stay. A
+    start spends at most half a second looking for old files; with very many, later starts go on.
   - The note and the branch pass through secret redaction, after characters that show nothing are
     removed and before the cut. The folder is kept as it is. Redaction knows only its patterns
     ([Secrets in messages](#secrets-in-messages)), so a secret in another form, or anything private
@@ -1372,7 +1373,7 @@ A teammate's plugin reports:
   another MCP server's), deny or ask, and a reason code, plus the key's name for
   `send.unknown_key`;
 - **the hook:** which fixed line it added to a prompt (a reply note, a pull-only session's line, a
-  pointer or cross-session label, or the line that asks a private session for its work note, with
+  pointer or cross-session label, or the line that asks a session for its work note, with
   nothing of the note or of why it asked), with an unread count, and its own failures;
 - **gaps:** how many events were lost on the way ([below](#threats-and-mitigations), "No silent
   gaps").
