@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./folders": "./src/folders.ts",
+    "./hand-over": "./src/hand-over.ts",
     "./mesh-home": "./src/mesh-home.ts",
     "./redact": "./src/redact.ts",
     "./replace-file": "./src/replace-file.ts",

@@ -1,3 +1,4 @@
+import { HAND_OVER_LEVELS } from '@cosmicwave/common/hand-over';
 import { CLOSED_ASKER_DEFAULT_MINUTES, isSafeInviteUrl } from '@cosmicwave/protocol';
 import { z } from 'zod';
 
@@ -99,6 +100,19 @@ export const RelayConfig = z.object({
     .max(1440)
     .default(CLOSED_ASKER_DEFAULT_MINUTES),
 });
+
+/** Whether a mesh window may hand a thread to its owner's private session that knows the topic. */
+export const HandOverConfig = z.object({
+  level: z
+    .enum(HAND_OVER_LEVELS, {
+      error: ({ input }) =>
+        `this version has no such level: ${JSON.stringify(input)} (the levels it knows: ${HAND_OVER_LEVELS.join(', ')})`,
+    })
+    .default('answer'),
+  /** A question handed over and not answered goes back to the mesh window after this long. */
+  returnMinutes: z.number().int().min(1).max(1440).default(30),
+});
+export type HandOverConfig = z.infer<typeof HandOverConfig>;
 
 /** Behaviour timeline (see docs/specs/2026-11-06-observability-design.md): ids, counts and codes only. */
 export const ObservabilityConfig = z.object({

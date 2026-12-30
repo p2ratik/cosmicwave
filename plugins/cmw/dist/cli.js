@@ -47171,6 +47171,9 @@ var PlanningConfig = external_exports.object({
   templates: external_exports.array(PlanningTemplate).default([])
 });
 
+// ../../packages/common/src/hand-over.ts
+var HAND_OVER_LEVELS = ["off", "answer"];
+
 // ../../packages/config/src/schema/policy.ts
 var GitConfig = external_exports.object({
   /** Long-lived branch agents merge into after peer review; humans promote it to main. */
@@ -47246,6 +47249,13 @@ var RelayConfig = external_exports.object({
    * window, then the hub pings them on Discord.
    */
   closedAskerEscalationMinutes: external_exports.number().int().min(1).max(1440).default(CLOSED_ASKER_DEFAULT_MINUTES)
+});
+var HandOverConfig = external_exports.object({
+  level: external_exports.enum(HAND_OVER_LEVELS, {
+    error: ({ input: input2 }) => `this version has no such level: ${JSON.stringify(input2)} (the levels it knows: ${HAND_OVER_LEVELS.join(", ")})`
+  }).default("answer"),
+  /** A question handed over and not answered goes back to the mesh window after this long. */
+  returnMinutes: external_exports.number().int().min(1).max(1440).default(30)
 });
 var ObservabilityConfig = external_exports.object({
   /** Plugins report and the hub stores; false turns both off. */
@@ -47466,6 +47476,7 @@ var MeshConfigSchema = external_exports.object({
   leases: LeaseConfig.prefault({}),
   presence: PresenceConfig.prefault({}),
   relay: RelayConfig.prefault({}),
+  handOver: HandOverConfig.prefault({}),
   observability: ObservabilityConfig.prefault({}),
   enrollment: EnrollmentConfig.prefault({}),
   planning: PlanningConfig.prefault({}),

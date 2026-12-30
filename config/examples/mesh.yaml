@@ -125,6 +125,10 @@ presence:
 relay:
   closedAskerEscalationMinutes: 15 # a reply whose asking session closed waits this long for the owner's decision in the mesh window, then the hub pings them on Discord
 
+handOver: # may a mesh window pass a teammate's question to its owner's private session that knows the topic?
+  level: answer # off: nothing is handed over, a question the window receives stays with it; answer: the window may pass a question on, and that session answers it. A change needs a hub restart
+  returnMinutes: 30 # a question handed over and not answered goes back to the window after this long (1-1440)
+
 observability: # behaviour timeline: ids, counts and codes only, never message text, prompts, code or command lines
   enabled: true # plugins report and the hub stores; false turns both off
   viewers: [] # human ids whose agents may read timelines (observe.timeline); empty = nobody via the mesh
