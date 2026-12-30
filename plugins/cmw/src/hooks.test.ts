@@ -26,6 +26,10 @@ describe('hooks.json', () => {
     expect(hooks.description).toMatch(/guard/);
   });
 
+  it('says that a prompt can set or remove the hand-over pin', () => {
+    expect(hooks.description).toContain("sets or removes this laptop's hand-over pin");
+  });
+
   it('runs the prompt and session hook on prompts, session start and session end', () => {
     for (const event of ['UserPromptSubmit', 'SessionStart', 'SessionEnd']) {
       const hook = { type: 'command', command: 'node', args: [`${ROOT}/dist/hook.js`], timeout: 5 };

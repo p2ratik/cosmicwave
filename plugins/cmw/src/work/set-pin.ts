@@ -5,15 +5,14 @@ import { hookAgentId } from '../agent-id';
 import type { PromptLine } from '../hook/prompt';
 import { pinCommand, readPin, writePin } from './pin';
 
-const SAME =
-  'Questions under a thread that a session already holds still reach it, and what was sent already is not called back.';
+const HELD = 'Questions under a thread that a session already holds still reach it.';
 
 /** What a pin means, in plain words. */
 function holds(pin: HandOverLevel | null): string {
   if (pin === 'off')
-    return `this laptop's hand-over pin is off: your mesh window hands no teammate's question or task to your other sessions. ${SAME}`;
+    return `this laptop's hand-over pin is off: your mesh window hands no teammate's question to your other sessions. ${HELD} A question handed over before is stopped if its pointer has not been sent yet; one already sent is not called back.`;
   if (pin === 'answer')
-    return `this laptop's hand-over pin is answer: your mesh window hands your other sessions questions at most, and only if the team's level allows it. ${SAME}`;
+    return `this laptop's hand-over pin is answer: your mesh window may hand your other sessions questions, if the team's level allows it, and nothing else. ${HELD}`;
   return "this laptop has no hand-over pin: the team's level decides what your mesh window hands to your other sessions.";
 }
 
@@ -23,7 +22,7 @@ const unchanged = (why: string): PromptLine => ({
   note: null,
 });
 
-/** Sets the pin when `prompt` is the typed command, and returns the line that says what now holds.
+/** Sets the pin when `prompt` is the command, and returns the line that says what now holds.
  * Null for any other prompt. Never throws. */
 export function setPin(prompt: unknown, env: NodeJS.ProcessEnv, home: string): PromptLine | null {
   const command = pinCommand(prompt);

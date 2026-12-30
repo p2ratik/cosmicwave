@@ -1,6 +1,7 @@
 // The pin: this laptop's own limit on what its mesh window may hand to its owner's other sessions.
-// Only the prompt hook writes it, for a command its owner typed: with no tool for it, neither a
-// model nor a teammate's text has anything to call. Built-ins only: the hook's bundle imports this.
+// No mesh tool sets it: the prompt hook does, for a prompt that is the command and nothing else, so a
+// teammate's text alone can't. The hook can't tell who submitted a prompt, so a model that such text
+// already steers still can (docs/security.md). Built-ins only: the hook's bundle imports this.
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HandOverLevel } from '@cosmicwave/common/hand-over';
@@ -11,7 +12,7 @@ import { smallLine } from './project';
 /** A level, or `follow`: no pin, so the team's level counts. */
 export type PinCommand = HandOverLevel | 'follow';
 
-/** The whole prompt, so that no text quoted, pasted or sent into a prompt counts as typed. */
+/** The whole prompt, so that the command inside a message, a log or a longer text is no command. */
 const COMMAND = /^\/cmw:hand-over (off|answer|follow)[ \r\n]*$/;
 /** Far above the one line the file holds. */
 const MAX_BYTES = 1024;

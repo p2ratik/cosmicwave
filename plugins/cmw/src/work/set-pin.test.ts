@@ -15,10 +15,9 @@ afterEach(() => rmSync(home, { recursive: true, force: true }));
 const ENV = { CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
 const type = (prompt: string, env: NodeJS.ProcessEnv = ENV) => setPin(prompt, env, home);
 
-const SAME =
-  ' Questions under a thread that a session already holds still reach it, and what was sent already is not called back.';
-const OFF = `this laptop's hand-over pin is off: your mesh window hands no teammate's question or task to your other sessions.${SAME}`;
-const ANSWER = `this laptop's hand-over pin is answer: your mesh window hands your other sessions questions at most, and only if the team's level allows it.${SAME}`;
+const HELD = 'Questions under a thread that a session already holds still reach it.';
+const OFF = `this laptop's hand-over pin is off: your mesh window hands no teammate's question to your other sessions. ${HELD} A question handed over before is stopped if its pointer has not been sent yet; one already sent is not called back.`;
+const ANSWER = `this laptop's hand-over pin is answer: your mesh window may hand your other sessions questions, if the team's level allows it, and nothing else. ${HELD}`;
 const NONE =
   "this laptop has no hand-over pin: the team's level decides what your mesh window hands to your other sessions.";
 

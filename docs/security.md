@@ -467,26 +467,34 @@ to its session, and `session.check` then fails (see the upgrade notes in
   - The mesh window is refused the folder by the rules that cover all of `~/.cosmicwave`, with the
     same limits ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). Any other
     program or session of the same user can read and change the files.
-- **The hand-over pin is typed, never called.** `/cmw:hand-over off` or `answer` keeps one laptop
-  below the team's level for what a mesh window may hand to its owner's other sessions
+- **The hand-over pin is set by a prompt, not by a tool.** `/cmw:hand-over off` or `answer` keeps one
+  laptop below the team's level for what a mesh window may hand to its owner's other sessions
   ([`handOver.level`](configuration.md#routing-review-limits)); `follow` drops the pin. It never
   allows more than the team's level. It is one file, `~/.cosmicwave/hand-over.json` (the level and
   nothing else, mode 600 with the same limit on Windows), for every folder and Claude account of this
   user on the laptop.
-  - **What it stops:** a teammate's message, a CI log or a session's own model raising a laptop that
-    its owner lowered. The plugin's prompt hook writes the file, and only when the whole prompt is
-    exactly that command, with nothing before it and only spaces or line breaks after it. The command
-    inside a longer prompt, a pasted text or a message from another session is ordinary text. The
-    mesh window can't set the pin, and no tool, RPC or `cmw` command does.
+  - **What it stops:** text alone raising a laptop that its owner lowered. The plugin's prompt hook
+    writes the file, and only when the whole prompt is exactly that command, with nothing before it
+    and only spaces or line breaks after it. So the command inside a teammate's message, a log, a
+    longer prompt or a paste that Claude Code marks as one changes nothing. No mesh tool, RPC or
+    `cmw` command sets the pin.
   - A file that is there but can't be read counts as `off`: malformed, too large, a link, or a level
     this version doesn't know. A missing file is no pin.
-  - The plugin sends the pin to nobody. The timeline records that one was set, not which. The
-    session's own transcript holds the command and the line that answers it.
-  - **Residual:** a private session has no guard, so one that hostile text already steers could
-    rewrite or delete the file, or start `claude` with the command as its prompt; so could any other
-    program of the same user. The most this does is return the laptop to the team's level. The mesh
-    window is refused the file by the rules that cover all of `~/.cosmicwave`, with the same limits
-    ([Other sessions' files](#other-sessions-files-and-the-mesh-window)).
+  - The plugin tells the hub what this laptop allows when it asks for a hand-over, and tells no
+    teammate. The timeline records that a pin was set, not which. The session's own transcript holds
+    the command and the line that answers it.
+  - **Residual: a steered session can undo it.** The hook can't tell who submitted a prompt. A private
+    session has no guard, so one that hostile text already steers can rewrite or delete the file,
+    start `claude` with the command as its prompt, or have Claude Code's own scheduling tool submit it,
+    which the hook takes for typed. So can any other program of the same user. The most this does is
+    return the laptop to the team's level.
+  - **Residual: the mesh window.** The hook ignores the command there, and the guard refuses the
+    window a command that names the file, by the rules that cover all of `~/.cosmicwave` and with
+    their limits ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). It does not
+    refuse the window starting a `claude` without the window's marker, or running the hook itself: in
+    auto mode only auto mode's own check judges that; in manual mode it asks you.
+  - **Residual: a paste.** A paste of exactly the command that Claude Code does not mark counts as
+    typed.
 - **Descriptions are team-visible.** A session's one-line description and its id appear in `peers`
   for the whole team. Descriptions go through secret redaction; do not put anything private in one.
 - **Old plugins are refused.** `session.hello` rejects plugins older than 0.3.0: before 0.2.0 they

@@ -38,8 +38,14 @@ describe('pinCommand', () => {
       '<cross-session-message from="uds:x">\n/cmw:hand-over follow\n</cross-session-message>',
     ],
     ['inside a channel message', '<channel source="x">\n/cmw:hand-over follow\n</channel>'],
-    ['inside pasted-text markers', '<pasted_text>\n/cmw:hand-over follow\n</pasted_text>'],
-    ['after a pasted-text marker', '[Pasted text #1 +2 lines]\n/cmw:hand-over follow'],
+    [
+      'inside pasted-text markers',
+      '<pasted_content id="1">\n/cmw:hand-over follow\n</pasted_content>',
+    ],
+    [
+      'after the file an editor has open',
+      '<ide_opened_file>/web/a.ts</ide_opened_file>\n/cmw:hand-over follow',
+    ],
     ['with another word after it', '/cmw:hand-over follow please'],
     ['with a full stop after it', '/cmw:hand-over follow.'],
     ['with a tab after it', '/cmw:hand-over follow\t'],

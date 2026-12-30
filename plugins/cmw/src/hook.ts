@@ -172,7 +172,7 @@ function pullLine(states: readonly PullState[], dirs: readonly string[]): string
   return line;
 }
 
-/** UserPromptSubmit: the line that answers a typed `/cmw:hand-over`, once its pin is written. */
+/** UserPromptSubmit: the line that answers `/cmw:hand-over`, once its pin is written. */
 function pinLine(prompt: unknown, dirs: readonly string[]): Added | null {
   const line = setPin(prompt, process.env, homedir());
   return line && added(line, ownSession(dirs, Date.now()));

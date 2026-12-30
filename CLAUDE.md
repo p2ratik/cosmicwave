@@ -405,7 +405,7 @@ Run `pnpm check` before calling anything done.
     same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.
   - The pin (`work/{pin,set-pin}.ts`): `/cmw:hand-over off|answer|follow`, typed alone in any session
     but the window, keeps this laptop below the team's `handOver.level`. The prompt hook writes it
-    (`~/.cosmicwave/hand-over.json`); no tool may.
+    (`~/.cosmicwave/hand-over.json`), never a mesh tool; `docs/security.md` lists what can undo it.
   - Every private session has its local record from its first hello; until its first mesh call the
     record asks the hub nothing.
   - The window's settings and guard refuse other sessions' transcripts, typed prompts, file history,

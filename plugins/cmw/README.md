@@ -287,8 +287,9 @@ ask your mesh admin, or restart Claude Code if the hub uses auth callout.
 
 - `/cmw:hand-over off` (or `answer`), typed alone in any session but the mesh window, keeps this
   laptop below the team's level for what your mesh window may hand to your other sessions;
-  `/cmw:hand-over follow` drops that pin. No tool can change it
-  ([limits](../../docs/security.md#sessions-and-per-session-delivery)).
+  `/cmw:hand-over follow` drops that pin. VS Code may put the open file's path or a selection before
+  the command, which then changes nothing: type it in a terminal session. No mesh tool sets the pin;
+  [what can still undo it](../../docs/security.md#sessions-and-per-session-delivery).
 
 The slash commands are user-only. Claude updates the description with `describe_session` when the
 session's focus changes.
