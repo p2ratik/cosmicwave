@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { policy } from './commands.fixture';
 import { ACTIVATE_TOOL, decide, type GuardContext } from './decide';
 import { fixture, mesh, put } from './paths.fixture';
+import { SIDE_CALLS } from './side-doors.fixture';
 
 // The real checkout readers, with a switch that makes checkoutTop throw (no input does today).
 const boom = vi.hoisted(() => ({ on: false }));
@@ -235,6 +236,15 @@ describe('decide', () => {
       `git worktree add .claude/worktrees/mesh-r refs/remotes/origin/${b}`;
     expect(decide(call('Bash', { command: review('agents') }), ctx)).toEqual(PASS);
     expect(decide(call('Bash', { command: review('agent/bob/none') }), ctx)).toEqual(UNLISTED);
+  });
+
+  it('passes the tools only a held session is refused, as if it had not been asked', () => {
+    for (const [tool, args] of SIDE_CALLS)
+      expect(decide(call(tool, args), ctx), tool).toEqual(PASS);
+    const answering = { skill: 'cmw:mesh-collaboration' };
+    expect(decide(call('Skill', answering), ctx)).toEqual(PASS);
+    // any other unknown tool is still refused
+    expect(decide(call('CronList', {}), ctx).kind).toBe('deny');
   });
 
   it('asks when a reader throws, and never throws itself', () => {

@@ -21,8 +21,9 @@ export const CLAUDE_SESSION_SLACK_MS = 60_000;
 
 /** Records left behind by a crash are deleted after this long. */
 const RECORD_MAX_AGE_MS = 24 * 3600_000;
-/** These conversation records, and the private sessions' own (relay/local-session.ts). */
-const RECORD_FILE = /^(?:cc-\d{1,10}|sess-[a-z0-9_-]+)\.json(?:\.tmp)?$/;
+/** These conversation records, the private sessions' own (relay/local-session.ts) and their answer
+ * holds (guard/hold.ts). */
+const RECORD_FILE = /^(?:cc-\d{1,10}|sess-[a-z0-9_-]+|hold-\d{1,10})\.json(?:(?:\.\d+)?\.tmp)?$/;
 
 /** The record's file name, or null for anything but a process id (checked before any fs call). */
 export function claudeSessionFile(pid: unknown): string | null {
@@ -72,8 +73,8 @@ export function deleteClaudeSession(dir: string, pid: unknown, sessionId: unknow
 }
 
 /**
- * Best effort: deletes both kinds of record (and leftover temp files) not written for a day, which
- * killed sessions left and every prompt would read. A live session whose laptop slept longer writes
+ * Best effort: deletes all three kinds of record (and leftover temp files) not written for a day,
+ * which killed sessions left and every prompt would read. A live session whose laptop slept longer writes
  * its private record again at its next beat.
  */
 export function pruneSessionRecords(dir: string, now: number): void {

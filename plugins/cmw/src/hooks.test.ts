@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SIDE_DOORS } from './guard/side-doors';
 
 interface Hook {
   type: string;
@@ -19,11 +20,22 @@ describe('hooks.json', () => {
     expect(pre.map((g) => g.matcher)).toEqual([
       'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|EnterWorktree|Agent|Workflow|SendMessage|ListAgents',
       'mcp__plugin_cmw_mesh__activate',
+      SIDE_DOORS.source,
     ]);
     // A slow laptop (node took ~3 s to start, hooks ~18 s on 2026-11-10) waits rather than blocks.
     expect(pre[0]?.hooks).toEqual([{ ...GUARD, timeout: 60, onFailure: 'block' }]);
     expect(pre[1]?.hooks).toEqual([{ ...GUARD, timeout: 60 }]);
     expect(hooks.description).toMatch(/guard/);
+  });
+
+  // A guard that can't start must not take these tools from every session, and `side-door` tells the
+  // guard in the mesh window to stay out of the way even when it can't read the call.
+  it('runs it before the side doors without blocking when it fails', () => {
+    const args = [...GUARD.args, 'side-door'];
+    expect(pre[2]?.hooks).toEqual([{ ...GUARD, args, timeout: 60 }]);
+    // Claude Code reads a matcher with other characters than these as an unanchored RegExp.
+    expect(pre[2]?.matcher).toMatch(/[^\w\- ,|]/);
+    expect(hooks.description).toContain("a teammate's question open");
   });
 
   it('says that a prompt can set or remove the hand-over pin', () => {

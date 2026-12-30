@@ -209,7 +209,8 @@ tests/integration   e2e against a real nats-server + hub + bundled plugin over M
   mangles template literals; use the Write/Edit tools.
 - **Plugin hooks:** `hooks/hooks.json` runs `dist/hook.js` on `UserPromptSubmit`, `SessionStart`
   and `SessionEnd`, and `dist/guard.js` on `PreToolUse` (edits, Bash, PowerShell, Monitor,
-  `EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents`, and `activate`). The guard's
+  `EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents`, `activate`, and the pattern of
+  `src/guard/side-doors.ts`, which `hooks.json` repeats and a test compares). The guard's
   `onFailure: "block"` needs Claude Code 2.1.295+. It applies in every session, so a `hooks.json`
   that names a `dist/*.js` the commit doesn't ship blocks every edit and shell call for whoever
   installs it. Ship `hooks.json` and the bundles together. The hook and guard bundles stay
@@ -410,6 +411,10 @@ Run `pnpm check` before calling anything done.
     hub's yes it lists the human's sessions in this project with their notes, as quoted data; with a
     session it has the hub note the hand-over, then pushes the fixed pointer, or takes it back. The
     hub gets the thread, the session and the pin only.
+  - The answer hold (`guard/{hold,side-doors}.ts`, `tools/answer-hold.ts`): while a private session has
+    a teammate's question open (the hub's `answerOnly`), the guard refuses it edits, commands and tools
+    that start other things, in every mode, until it replies, its owner types a prompt or 10 minutes
+    pass. A brake, not a lock, and it fails open; `docs/security.md` lists what it can't stop.
   - Every private session has its local record from its first hello; until its first mesh call the
     record asks the hub nothing.
   - The window's settings and guard refuse other sessions' transcripts, typed prompts, file history,
@@ -485,6 +490,7 @@ Run `pnpm check` before calling anything done.
   writing it, the facts a real Claude Code hook leaves (`source: compact` after a compaction
   included), and the new `Read` rules and the guard refusing a transcript and a note in a window.
 - `hand_over` in a live window: the list, the pointer it pushes, and the answer in the thread.
+- The answer hold in a live private session: each listed tool refused, in each mode, and each way it ends.
 - Plan 3 live:
   - a pointer reaching an idle and a busy private session (auto and default modes), and the note
     when messaging is held; the window's model copying `forward_to` byte for byte;

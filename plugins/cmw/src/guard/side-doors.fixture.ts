@@ -1,0 +1,27 @@
+/** Tools that run a command, or start something that can, without an edit or shell tool. */
+export const SIDE_CALLS: [string, Record<string, unknown>][] = [
+  ['mcp__terminal__run_in_terminal', { command: 'npm test' }],
+  ['mcp__terminal__open_terminal_tab', {}],
+  ['mcp__terminal__stop_terminal_tab', {}],
+  ['mcp__ccd_session__start_session', {}],
+  ['mcp__ccd_session_mgmt__send_message', {}],
+  ['mcp__ccd_session_mgmt__set_session_permission_mode', {}],
+  ['mcp__ccd_settings__set_setting', {}],
+  ['mcp__ccd_host__open_in_editor', {}],
+  ['mcp__ccd_pr__set_auto_merge', {}],
+  // a server the app adds later
+  ['mcp__ccd_something_new__run', {}],
+  ['mcp__Claude_Browser__preview_start', { name: 'web' }],
+  ['mcp__computer-use__type', { text: 'x' }],
+  ['mcp__computer-use__screenshot', {}],
+  ['mcp__scheduled-tasks__create_scheduled_task', {}],
+  ['CronCreate', { prompt: 'x' }],
+  ['ScheduleWakeup', { prompt: 'x' }],
+  ['RemoteTrigger', {}],
+  ['Skill', { skill: 'superpowers:brainstorming' }],
+  ['Skill', { skill: 'cmw:other' }],
+  ['Skill', { skill: 'cmw:mesh-collaboration-x' }],
+  ['Skill', { skill: 'x:cmw:mesh-collaboration' }],
+  ['Skill', { skill: ['cmw:mesh-collaboration'] }],
+  ['Skill', {}],
+];

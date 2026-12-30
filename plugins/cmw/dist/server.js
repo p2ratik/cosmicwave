@@ -1336,7 +1336,7 @@ var require_sonic_boom = __commonJS({
         fsWrite = () => fs.write(this.fd, this._writingBuf, this.release);
       } else if (contentMode === void 0 || contentMode === kContentModeUtf8) {
         this._writingBuf = "";
-        this.write = write2;
+        this.write = write3;
         this.flush = flush;
         this.flushSync = flushSync;
         this._actualWrite = actualWrite;
@@ -1469,7 +1469,7 @@ var require_sonic_boom = __commonJS({
       }
       return Buffer.concat(bufs, len);
     }
-    function write2(data) {
+    function write3(data) {
       if (this.destroyed) {
         throw new Error("SonicBoom destroyed");
       }
@@ -2035,7 +2035,7 @@ var require_thread_stream = __commonJS({
     var { version: version2 } = require_package();
     var { EventEmitter } = __require("events");
     var { Worker } = __require("worker_threads");
-    var { join: join19 } = __require("path");
+    var { join: join20 } = __require("path");
     var { pathToFileURL } = __require("url");
     var { wait } = require_wait();
     var {
@@ -2086,7 +2086,7 @@ var require_thread_stream = __commonJS({
     function createWorker(stream, opts) {
       const { filename, workerData } = opts;
       const bundlerOverrides = "__bundlerPathsOverrides" in globalThis ? globalThis.__bundlerPathsOverrides : {};
-      const toExecute = bundlerOverrides["thread-stream-worker"] || join19(__dirname, "lib", "worker.js");
+      const toExecute = bundlerOverrides["thread-stream-worker"] || join20(__dirname, "lib", "worker.js");
       const worker = new Worker(toExecute, {
         ...opts.workerOpts,
         name: opts.workerOpts?.name || "thread-stream",
@@ -2130,7 +2130,7 @@ var require_thread_stream = __commonJS({
             }
             return;
           }
-          write2(stream, leftover, noop);
+          write3(stream, leftover, noop);
           continue;
         }
         if (leftover === 0) {
@@ -2434,7 +2434,7 @@ var require_thread_stream = __commonJS({
         });
       }
     }
-    function write2(stream, maxBytes, cb) {
+    function write3(stream, maxBytes, cb) {
       const current = Atomics.load(stream[kImpl].state, WRITE_INDEX);
       let offset = current;
       let remaining = maxBytes;
@@ -2519,7 +2519,7 @@ var require_thread_stream = __commonJS({
         } else if (leftover < 0) {
           throw new Error("overwritten");
         }
-        write2(stream, leftover, cb);
+        write3(stream, leftover, cb);
       }
     }
     function flushSync(stream) {
@@ -2554,7 +2554,7 @@ var require_transport = __commonJS({
     var { createRequire } = __require("module");
     var { existsSync: existsSync6 } = __require("node:fs");
     var getCallers = require_caller();
-    var { join: join19, isAbsolute, sep: sep2 } = __require("node:path");
+    var { join: join20, isAbsolute, sep: sep2 } = __require("node:path");
     var { fileURLToPath } = __require("node:url");
     var sleep3 = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
@@ -2709,7 +2709,7 @@ var require_transport = __commonJS({
         throw new Error("only one of target or targets can be specified");
       }
       if (targets) {
-        target = bundlerOverrides["pino-worker"] || join19(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join20(__dirname, "worker.js");
         options.targets = targets.filter((dest) => dest.target).map((dest) => {
           return {
             ...dest,
@@ -2730,7 +2730,7 @@ var require_transport = __commonJS({
         const pipelinesHaveLevel = options.pipelines.some((p) => p.some((t) => t.level != null));
         usesMultistream = options.targets.length + options.pipelines.length > 1 || targetsHaveLevel || pipelinesHaveLevel;
       } else if (pipeline) {
-        target = bundlerOverrides["pino-worker"] || join19(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join20(__dirname, "worker.js");
         options.pipelines = [pipeline.map((dest) => {
           return {
             ...dest,
@@ -2757,7 +2757,7 @@ var require_transport = __commonJS({
           return origin;
         }
         if (origin === "pino/file") {
-          return join19(__dirname, "..", "file.js");
+          return join20(__dirname, "..", "file.js");
         }
         let fixTarget2;
         for (const filePath of callers) {
@@ -3412,7 +3412,7 @@ var require_proto = __commonJS({
         return "Pino";
       },
       [lsCacheSym]: initialLsCache,
-      [writeSym]: write2,
+      [writeSym]: write3,
       [asJsonSym]: asJson,
       [getLevelSym]: getLevel,
       [setLevelSym]: setLevel
@@ -3515,7 +3515,7 @@ var require_proto = __commonJS({
     function defaultMixinMergeStrategy(mergeObject, mixinObject) {
       return Object.assign(mixinObject, mergeObject);
     }
-    function write2(_obj, msg, num) {
+    function write3(_obj, msg, num) {
       const t = this[timeSym]();
       const mixin = this[mixinSym];
       const errorKey = this[errorKeySym];
@@ -3738,7 +3738,7 @@ var require_safe_stable_stringify = __commonJS({
               return circularValue;
             }
             let res = "";
-            let join19 = ",";
+            let join20 = ",";
             const originalIndentation = indentation;
             if (Array.isArray(value)) {
               if (value.length === 0) {
@@ -3752,7 +3752,7 @@ var require_safe_stable_stringify = __commonJS({
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join19 = `,
+                join20 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -3760,13 +3760,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join19;
+                res += join20;
               }
               const tmp = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join19}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join20}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -3787,7 +3787,7 @@ ${originalIndentation}`;
             let separator = "";
             if (spacer !== "") {
               indentation += spacer;
-              join19 = `,
+              join20 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -3801,13 +3801,13 @@ ${indentation}`;
               const tmp = stringifyFnReplacer(key3, value, stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key3)}:${whitespace}${tmp}`;
-                separator = join19;
+                separator = join20;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...":${whitespace}"${getItemCount(removedKeys)} not stringified"`;
-              separator = join19;
+              separator = join20;
             }
             if (spacer !== "" && separator.length > 1) {
               res = `
@@ -3848,7 +3848,7 @@ ${originalIndentation}`;
             }
             const originalIndentation = indentation;
             let res = "";
-            let join19 = ",";
+            let join20 = ",";
             if (Array.isArray(value)) {
               if (value.length === 0) {
                 return "[]";
@@ -3861,7 +3861,7 @@ ${originalIndentation}`;
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join19 = `,
+                join20 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -3869,13 +3869,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join19;
+                res += join20;
               }
               const tmp = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join19}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join20}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -3888,7 +3888,7 @@ ${originalIndentation}`;
             let whitespace = "";
             if (spacer !== "") {
               indentation += spacer;
-              join19 = `,
+              join20 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -3897,7 +3897,7 @@ ${indentation}`;
               const tmp = stringifyArrayReplacer(key3, value[key3], stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key3)}:${whitespace}${tmp}`;
-                separator = join19;
+                separator = join20;
               }
             }
             if (spacer !== "" && separator.length > 1) {
@@ -3955,20 +3955,20 @@ ${originalIndentation}`;
               indentation += spacer;
               let res2 = `
 ${indentation}`;
-              const join20 = `,
+              const join21 = `,
 ${indentation}`;
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
               let i = 0;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyIndent(String(i), value[i], stack, spacer, indentation);
                 res2 += tmp2 !== void 0 ? tmp2 : "null";
-                res2 += join20;
+                res2 += join21;
               }
               const tmp = stringifyIndent(String(i), value[i], stack, spacer, indentation);
               res2 += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res2 += `${join20}"... ${getItemCount(removedKeys)} not stringified"`;
+                res2 += `${join21}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               res2 += `
 ${originalIndentation}`;
@@ -3984,16 +3984,16 @@ ${originalIndentation}`;
               return '"[Object]"';
             }
             indentation += spacer;
-            const join19 = `,
+            const join20 = `,
 ${indentation}`;
             let res = "";
             let separator = "";
             let maximumPropertiesToStringify = Math.min(keyLength, maximumBreadth);
             if (isTypedArrayWithEntries(value)) {
-              res += stringifyTypedArray(value, join19, maximumBreadth);
+              res += stringifyTypedArray(value, join20, maximumBreadth);
               keys2 = keys2.slice(value.length);
               maximumPropertiesToStringify -= value.length;
-              separator = join19;
+              separator = join20;
             }
             if (deterministic) {
               keys2 = sort(keys2, comparator);
@@ -4004,13 +4004,13 @@ ${indentation}`;
               const tmp = stringifyIndent(key3, value[key3], stack, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key3)}: ${tmp}`;
-                separator = join19;
+                separator = join20;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...": "${getItemCount(removedKeys)} not stringified"`;
-              separator = join19;
+              separator = join20;
             }
             if (separator !== "") {
               res = `
@@ -4176,7 +4176,7 @@ var require_multistream = __commonJS({
         });
       }
       const res = {
-        write: write2,
+        write: write3,
         add,
         remove,
         emit,
@@ -4196,7 +4196,7 @@ var require_multistream = __commonJS({
       }
       streamsArray = null;
       return res;
-      function write2(data) {
+      function write3(data) {
         let dest;
         const level = typeof this.lastLevel === "string" ? (this.streamLevels || streamLevels)[this.lastLevel] : this.lastLevel;
         const { streams } = this;
@@ -4298,7 +4298,7 @@ var require_multistream = __commonJS({
           };
         }
         return {
-          write: write2,
+          write: write3,
           add,
           remove,
           emit,
@@ -25554,6 +25554,24 @@ function isMeshError(value) {
 }
 
 // ../../packages/common/src/ids.ts
+var ID_PREFIX = {
+  message: "msg",
+  event: "evt",
+  thread: "thr",
+  task: "task",
+  plan: "plan"
+};
+function formatId(kind, n) {
+  return `${ID_PREFIX[kind]}-${n}`;
+}
+function parseId(kind, raw) {
+  const trimmed = raw.trim().toLowerCase();
+  const prefix = `${ID_PREFIX[kind]}-`;
+  const digits = trimmed.startsWith(prefix) ? trimmed.slice(prefix.length) : trimmed;
+  if (!/^\d+$/.test(digits)) return null;
+  const n = Number(digits);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
 var PARTICIPANT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 var RESERVED_PARTICIPANT_IDS = ["all"];
 function isValidParticipantId(id) {
@@ -49972,15 +49990,15 @@ var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform2) => platform2 === "win32" ? "mesh-window.cmd" : "mesh-window";
 var START_COMMAND = "claude-mesh";
 function windowFiles(home, platform2) {
-  const { join: join19 } = platform2 === "win32" ? win323 : posix3;
-  const dir = join19(home, homeDirName(home));
+  const { join: join20 } = platform2 === "win32" ? win323 : posix3;
+  const dir = join20(home, homeDirName(home));
   return {
     dir,
-    policy: join19(dir, "mesh-window.json"),
-    settings: join19(dir, "mesh-window.settings.json"),
-    launcher: join19(dir, launcherName(platform2)),
-    emptyHooks: join19(dir, "empty-git-hooks"),
-    bin: join19(dir, "bin")
+    policy: join20(dir, "mesh-window.json"),
+    settings: join20(dir, "mesh-window.settings.json"),
+    launcher: join20(dir, launcherName(platform2)),
+    emptyHooks: join20(dir, "empty-git-hooks"),
+    bin: join20(dir, "bin")
   };
 }
 var WINDOW_MODES = ["auto", "manual"];
@@ -51076,17 +51094,21 @@ var messagingTools = [
       pr_url: external_exports.string().optional()
     }),
     mutating: true,
-    run: async (args, { hub: hub2 }, key2) => {
-      const r = await hub2.call(
-        "message.send",
-        {
-          kind: "reply",
-          threadId: args.thread_id,
-          body: args.text,
-          ...args.status ? { status: args.status } : {},
-          ...args.pr_url ? { prUrl: args.pr_url } : {}
-        },
-        withKey(key2)
+    run: async (args, { hub: hub2, hold }, key2) => {
+      const r = await hold.answering(
+        args.thread_id,
+        args.status,
+        () => hub2.call(
+          "message.send",
+          {
+            kind: "reply",
+            threadId: args.thread_id,
+            body: args.text,
+            ...args.status ? { status: args.status } : {},
+            ...args.pr_url ? { prUrl: args.pr_url } : {}
+          },
+          withKey(key2)
+        )
       );
       return `Replied in ${r.threadId} to ${r.deliveredTo.join(", ") || "no agents"} (${r.messageId}).`;
     }
@@ -51122,6 +51144,7 @@ var messagingTools = [
     run: async (args, deps) => {
       const { hub: hub2, agentId } = deps;
       const r = await hub2.call("inbox.get", { limit: args.limit ?? 10, perThread: 5 });
+      deps.hold.open(r.threads.filter((t) => t.answerOnly).map((t) => t.thread.id));
       const others = r.otherSessions;
       if (r.threads.length === 0 && others.length === 0 && !r.waiting)
         return "Inbox zero \u2014 nothing unread.";
@@ -51159,6 +51182,7 @@ ${fyi.join("\n")}`);
         threadId: args.thread_id,
         limit: args.limit ?? 30
       });
+      if (r.answerOnly) deps.hold.open([r.thread.id]);
       return closedAsker2(formatThread(r.thread, r.messages, deps.agentId), r.messages, deps);
     }
   }),
@@ -51419,10 +51443,10 @@ async function answerCheck(code, deps) {
   const { window } = deps;
   const stamp = window.state === "verified" ? freshGuardStamp(window.dataDir, Date.now()) : null;
   const others = deps.agentSessions().filter((s) => s.id !== session);
-  const refused = renewalRefused(window, activation, stamp, others);
-  if (refused) {
-    logger.warn({ session, reason: refused[1] }, "could not re-activate the new hub session");
-    recordActivation(recorder, session, "renewal_fallback", false, refused[0]);
+  const refused2 = renewalRefused(window, activation, stamp, others);
+  if (refused2) {
+    logger.warn({ session, reason: refused2[1] }, "could not re-activate the new hub session");
+    recordActivation(recorder, session, "renewal_fallback", false, refused2[0]);
     return deps.push(checkEvent(code, previous));
   }
   const epoch = activation.epoch;
@@ -52147,6 +52171,77 @@ function relayDeps(session, push, logger) {
   };
 }
 
+// src/guard/hold.ts
+import { readFileSync as readFileSync17, rmSync as rmSync8 } from "node:fs";
+import { join as join19 } from "node:path";
+var HOLD_MS = 10 * 6e4;
+function holdFile(dir, pid) {
+  const id = /^[1-9]\d{0,9}$/.exec(String(pid))?.[0];
+  return id ? join19(dir, `hold-${id}.json`) : null;
+}
+function readHold(file2) {
+  try {
+    const value = JSON.parse(readFileSync17(file2, "utf8"));
+    if (value?.version !== 1 || !Array.isArray(value.threads)) return null;
+    const threads = value.threads.filter(
+      (t) => typeof t === "string" && THREAD_ID.test(t)
+    );
+    return threads.length > 0 ? { threads, at: value.at } : null;
+  } catch {
+    return null;
+  }
+}
+var write2 = (file2, { threads, at }) => replaceFile(file2, JSON.stringify({ version: 1, threads, at }));
+function holdThread(dir, pid, thread, now) {
+  const file2 = holdFile(dir, pid);
+  if (!file2 || !THREAD_ID.test(thread) || !makeStateDir(dir)) return;
+  const old = readHold(file2);
+  const open2 = old && isFresh(old.at, now.getTime(), HOLD_MS) ? old.threads : [];
+  write2(file2, { threads: [.../* @__PURE__ */ new Set([...open2, thread])], at: now.toISOString() });
+}
+function releaseThread(dir, pid, thread) {
+  const file2 = holdFile(dir, pid);
+  const hold = file2 === null ? null : readHold(file2);
+  if (file2 === null || !hold?.threads.includes(thread)) return;
+  const threads = hold.threads.filter((t) => t !== thread);
+  if (threads.length > 0) write2(file2, { threads, at: hold.at });
+  else rmSync8(file2, { force: true });
+}
+
+// src/tools/answer-hold.ts
+var refused = (err) => isMeshError(err) && err.code !== "timeout" && err.code !== "unavailable";
+function answerHold(o) {
+  const attempt2 = (thread, change) => {
+    try {
+      change();
+    } catch (err) {
+      o.logger.warn({ err, thread }, "could not change the answer hold");
+    }
+  };
+  const release = (raw) => {
+    const id = parseId("thread", raw);
+    const thread = id === null ? raw : formatId("thread", id);
+    attempt2(thread, () => releaseThread(o.dir, o.pid, thread));
+  };
+  return {
+    open: (threads) => {
+      if (o.marked) return;
+      for (const t of threads) attempt2(t, () => holdThread(o.dir, o.pid, t, /* @__PURE__ */ new Date()));
+    },
+    answering: async (thread, status, send) => {
+      const answer = status !== "working" && status !== "info";
+      try {
+        const result = await send();
+        if (answer) release(thread);
+        return result;
+      } catch (err) {
+        if (answer && refused(err)) release(thread);
+        throw err;
+      }
+    }
+  };
+}
+
 // src/work/branch.ts
 import { lstatSync as lstatSync6 } from "node:fs";
 import path4 from "node:path";
@@ -52187,6 +52282,12 @@ function toolDeps(session, agentId, { push, logger }) {
     window: session.window,
     teamPolicy: () => session.hello?.policy.instructions ?? null,
     closedAskerMinutes: () => session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
+    hold: answerHold({
+      dir: session.window.dataDir,
+      pid: process.ppid,
+      marked: session.window.state !== "none",
+      logger
+    }),
     recorder: session.recorder,
     work: workOf(session, agentId),
     relay: () => relayDeps(session, push, logger)

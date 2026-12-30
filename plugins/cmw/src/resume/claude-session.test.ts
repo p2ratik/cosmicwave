@@ -90,7 +90,8 @@ describe('the conversation record', () => {
     const old = new Date(NOW.getTime() - 25 * 3600_000);
     const session = (id: string) => `mesh-bob-agent-s-${id.repeat(12)}.json`;
     const dead = ['cc-1.json', 'cc-2.json.tmp', `sess-${session('a')}`, `sess-${session('b')}.tmp`];
-    const live = ['cc-3.json', `sess-${session('c')}`];
+    dead.push('hold-1.json', 'hold-1.json.77.tmp');
+    const live = ['cc-3.json', 'hold-3.json', `sess-${session('c')}`];
     const others = [`pull-${session('a')}`, `push-${session('a')}`, 'events-bob-agent-7.jsonl'];
     others.push(`note-${UUID}.json`, 'guard-alive.json', 'sess-A.json');
     for (const name of [...dead, ...live, ...others]) {

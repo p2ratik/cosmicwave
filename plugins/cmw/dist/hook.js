@@ -3,7 +3,7 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 // src/hook.ts
 import { existsSync as existsSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { join as join8 } from "node:path";
+import { join as join9 } from "node:path";
 
 // ../../packages/common/src/mesh-home.ts
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -65,6 +65,39 @@ function hookAgentId(env, home) {
     { agentId: env.CLAUDE_PLUGIN_OPTION_AGENT_ID, natsUrl: env.CLAUDE_PLUGIN_OPTION_NATS_URL },
     saved ?? {}
   );
+}
+
+// src/guard/hold.ts
+import { readFileSync as readFileSync4, rmSync as rmSync3 } from "node:fs";
+import { join as join4 } from "node:path";
+
+// ../../packages/common/src/replace-file.ts
+import { renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
+var BUSY = /* @__PURE__ */ new Set(["EPERM", "EACCES", "EBUSY"]);
+var RETRY_MS = 10;
+var GIVE_UP_MS = 2e3;
+function replaceFile(file, text, giveUpMs = GIVE_UP_MS) {
+  const staged = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync2(staged, text, { mode: 384 });
+    renameWhenFree(staged, file, giveUpMs);
+  } catch (error) {
+    rmSync2(staged, { force: true });
+    throw error;
+  }
+}
+function renameWhenFree(from, to, giveUpMs) {
+  const deadline = Date.now() + giveUpMs;
+  for (; ; ) {
+    try {
+      renameSync2(from, to);
+      return;
+    } catch (error) {
+      const busy = BUSY.has(error.code ?? "");
+      if (!busy || Date.now() >= deadline) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_MS);
+    }
+  }
 }
 
 // src/pull/state.ts
@@ -156,10 +189,42 @@ function announce(states) {
   return lines.length > 0 ? lines.join("\n") : null;
 }
 
+// src/relay/pointer.ts
+var THREAD_ID = /^thr-[1-9]\d{0,11}$/;
+var MESSAGE_ID = /^msg-[0-9A-HJKMNP-TV-Z]{26}$/;
+var valid = (re, v) => typeof v === "string" && re.test(v);
+function pointerText({ from, threadId, messageId }) {
+  if (!valid(PARTICIPANT_ID, from) || !valid(THREAD_ID, threadId) || !valid(MESSAGE_ID, messageId)) {
+    return null;
+  }
+  return `Cosmicwave: ${from} answered in ${threadId} (msg ${messageId}). Read it with thread ${threadId} and reply there. Do not reply to this message.`;
+}
+function parsePointer(text) {
+  const m = /^Cosmicwave: (\S+) answered in (\S+) \(msg (\S+)\)\. /.exec(text);
+  if (!m) return null;
+  const [, from = "", threadId = "", messageId = ""] = m;
+  const fields = { from, threadId, messageId };
+  return pointerText(fields) === text ? fields : null;
+}
+
+// src/guard/hold.ts
+var HOLD_MS = 10 * 6e4;
+function holdFile(dir, pid) {
+  const id = /^[1-9]\d{0,9}$/.exec(String(pid))?.[0];
+  return id ? join4(dir, `hold-${id}.json`) : null;
+}
+function clearHold(dir, pid) {
+  try {
+    const file = holdFile(dir, pid);
+    if (file) rmSync3(file, { force: true });
+  } catch {
+  }
+}
+
 // src/relay/local-session.ts
 var PREFIX = /^[a-z][a-z0-9_-]{0,30}$/;
 var HUB_SESSION = /^s-[a-z0-9]{12}$/;
-var valid = (re, v) => typeof v === "string" && re.test(v);
+var valid2 = (re, v) => typeof v === "string" && re.test(v);
 var isLocalSessionFile = (name) => name.startsWith("sess-") && name.endsWith(".json");
 function localSessionRecord(base, peek, updatedAt) {
   const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId } = base;
@@ -183,10 +248,10 @@ function localSessionRecord(base, peek, updatedAt) {
 function parseLocalSession(value) {
   if (typeof value !== "object" || value === null) return null;
   const v = value;
-  const ok = valid(PARTICIPANT_ID, v.agentId) && valid(PREFIX, v.prefix) && valid(HUB_SESSION, v.hubSessionId) && (v.uds === null || typeof v.uds === "string") && Number.isInteger(v.claudePid) && v.claudePid > 0 && (v.claudeSessionId === null || typeof v.claudeSessionId === "string") && typeof v.projectDir === "string" && typeof v.relay === "boolean" && (v.used === void 0 || typeof v.used === "boolean") && Number.isInteger(v.threads) && v.threads >= 0 && Array.isArray(v.from) && typeof v.updatedAt === "string";
+  const ok = valid2(PARTICIPANT_ID, v.agentId) && valid2(PREFIX, v.prefix) && valid2(HUB_SESSION, v.hubSessionId) && (v.uds === null || typeof v.uds === "string") && Number.isInteger(v.claudePid) && v.claudePid > 0 && (v.claudeSessionId === null || typeof v.claudeSessionId === "string") && typeof v.projectDir === "string" && typeof v.relay === "boolean" && (v.used === void 0 || typeof v.used === "boolean") && Number.isInteger(v.threads) && v.threads >= 0 && Array.isArray(v.from) && typeof v.updatedAt === "string";
   if (!ok) return null;
   const s = v;
-  const from = v.from.filter((f) => valid(PARTICIPANT_ID, f));
+  const from = v.from.filter((f) => valid2(PARTICIPANT_ID, f));
   const base = { ...s, used: s.used ?? true };
   return localSessionRecord(base, { threads: s.threads, from }, s.updatedAt);
 }
@@ -205,24 +270,6 @@ function ownLocalSession(values, claudePid, now) {
 function replyNote({ threads, from }) {
   if (threads === 0) return null;
   return `Cosmicwave: ${threads} thread(s) this session holds have unread messages${from.length ? ` from ${from.join(", ")}` : ""}; call inbox to read them, and answer a question with reply in its thread.`;
-}
-
-// src/relay/pointer.ts
-var THREAD_ID = /^thr-[1-9]\d{0,11}$/;
-var MESSAGE_ID = /^msg-[0-9A-HJKMNP-TV-Z]{26}$/;
-var valid2 = (re, v) => typeof v === "string" && re.test(v);
-function pointerText({ from, threadId, messageId }) {
-  if (!valid2(PARTICIPANT_ID, from) || !valid2(THREAD_ID, threadId) || !valid2(MESSAGE_ID, messageId)) {
-    return null;
-  }
-  return `Cosmicwave: ${from} answered in ${threadId} (msg ${messageId}). Read it with thread ${threadId} and reply there. Do not reply to this message.`;
-}
-function parsePointer(text) {
-  const m = /^Cosmicwave: (\S+) answered in (\S+) \(msg (\S+)\)\. /.exec(text);
-  if (!m) return null;
-  const [, from = "", threadId = "", messageId = ""] = m;
-  const fields = { from, threadId, messageId };
-  return pointerText(fields) === text ? fields : null;
 }
 
 // src/hook/prompt.ts
@@ -246,6 +293,8 @@ function noteFor(own) {
   return text === null ? null : { text, note: "note_shown", unread: own.threads };
 }
 var tagged = (prompt) => typeof prompt === "string" && prompt.trimStart().startsWith("<cross-session-message");
+var AUTOMATIC = ["<channel ", "<task-notification"];
+var byOwner = (prompt) => typeof prompt === "string" && !tagged(prompt) && !AUTOMATIC.some((start) => prompt.trimStart().startsWith(start));
 function promptContext({
   prompt,
   marked,
@@ -262,11 +311,11 @@ function promptContext({
 }
 
 // src/resume/claude-session.ts
-import { readdirSync as readdirSync2, readFileSync as readFileSync4, renameSync as renameSync2, rmSync as rmSync2, statSync, writeFileSync as writeFileSync2 } from "node:fs";
-import { join as join4 } from "node:path";
+import { readdirSync as readdirSync2, readFileSync as readFileSync5, renameSync as renameSync3, rmSync as rmSync4, statSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { join as join5 } from "node:path";
 var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var RECORD_MAX_AGE_MS = 24 * 36e5;
-var RECORD_FILE = /^(?:cc-\d{1,10}|sess-[a-z0-9_-]+)\.json(?:\.tmp)?$/;
+var RECORD_FILE = /^(?:cc-\d{1,10}|sess-[a-z0-9_-]+|hold-\d{1,10})\.json(?:(?:\.\d+)?\.tmp)?$/;
 function claudeSessionFile(pid) {
   if (typeof pid !== "string" && typeof pid !== "number") return null;
   const text = String(pid);
@@ -277,16 +326,16 @@ function writeClaudeSession(dir, pid, input, now) {
   const id = input.session_id;
   if (!name || typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) return;
   const source = typeof input.source === "string" ? input.source.slice(0, 32) : null;
-  const file = join4(dir, name);
+  const file = join5(dir, name);
   if (!makeStateDir(dir)) return;
-  writeFileSync2(`${file}.tmp`, JSON.stringify({ session_id: id, source, at: now.toISOString() }), {
+  writeFileSync3(`${file}.tmp`, JSON.stringify({ session_id: id, source, at: now.toISOString() }), {
     mode: 384
   });
-  renameSync2(`${file}.tmp`, file);
+  renameSync3(`${file}.tmp`, file);
 }
 function readRecord(file) {
   try {
-    return JSON.parse(readFileSync4(file, "utf8"));
+    return JSON.parse(readFileSync5(file, "utf8"));
   } catch {
     return null;
   }
@@ -294,8 +343,8 @@ function readRecord(file) {
 function deleteClaudeSession(dir, pid, sessionId) {
   const name = claudeSessionFile(pid);
   if (!name || typeof sessionId !== "string" || !CLAUDE_SESSION_ID.test(sessionId)) return;
-  const file = join4(dir, name);
-  if (readRecord(file)?.session_id === sessionId) rmSync2(file, { force: true });
+  const file = join5(dir, name);
+  if (readRecord(file)?.session_id === sessionId) rmSync4(file, { force: true });
 }
 function pruneSessionRecords(dir, now) {
   let names;
@@ -306,8 +355,8 @@ function pruneSessionRecords(dir, now) {
   }
   for (const name of names) {
     try {
-      const file = join4(dir, name);
-      if (now - statSync(file).mtimeMs > RECORD_MAX_AGE_MS) rmSync2(file, { force: true });
+      const file = join5(dir, name);
+      if (now - statSync(file).mtimeMs > RECORD_MAX_AGE_MS) rmSync4(file, { force: true });
     } catch {
     }
   }
@@ -315,9 +364,9 @@ function pruneSessionRecords(dir, now) {
 
 // src/telemetry/events-file.ts
 import { randomUUID } from "node:crypto";
-import { appendFileSync, readdirSync as readdirSync3, readFileSync as readFileSync5, statSync as statSync2, unlinkSync } from "node:fs";
+import { appendFileSync, readdirSync as readdirSync3, readFileSync as readFileSync6, statSync as statSync2, unlinkSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
 var MAX_EVENTS_FILE_BYTES = 256 * 1024;
 var MAX_EVENT_FILES = 500;
 var UNNAMED = /^events-\d+\.jsonl$/;
@@ -338,7 +387,7 @@ function appendEvent(dataDir, event, agent = null) {
   try {
     if (agent !== null && !PARTICIPANT_ID.test(agent)) return;
     const name = agent === null ? `${process.pid}` : `${agent}-${process.pid}`;
-    const file = join5(dataDir, `events-${name}.jsonl`);
+    const file = join6(dataDir, `events-${name}.jsonl`);
     const size = statSync2(file, { throwIfNoEntry: false })?.size;
     const full = size === void 0 ? waiting(dataDir, agent) >= MAX_EVENT_FILES : size >= MAX_EVENTS_FILE_BYTES;
     if (full || !makeStateDir(dataDir)) return;
@@ -377,7 +426,7 @@ function windowAddresses(values, prefix, agentId, now) {
 }
 
 // ../../packages/common/src/window.ts
-import { readFileSync as readFileSync6 } from "node:fs";
+import { readFileSync as readFileSync7 } from "node:fs";
 import { posix as posix2, win32 as win322 } from "node:path";
 var MESH_WINDOW_ENV = "COSMICWAVE_MESH_WINDOW";
 var PLUGIN_CHANNEL = "plugin:cmw@cosmicwave";
@@ -386,15 +435,15 @@ var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform) => platform === "win32" ? "mesh-window.cmd" : "mesh-window";
 var START_COMMAND = "claude-mesh";
 function windowFiles(home, platform) {
-  const { join: join9 } = platform === "win32" ? win322 : posix2;
-  const dir = join9(home, homeDirName(home));
+  const { join: join10 } = platform === "win32" ? win322 : posix2;
+  const dir = join10(home, homeDirName(home));
   return {
     dir,
-    policy: join9(dir, "mesh-window.json"),
-    settings: join9(dir, "mesh-window.settings.json"),
-    launcher: join9(dir, launcherName(platform)),
-    emptyHooks: join9(dir, "empty-git-hooks"),
-    bin: join9(dir, "bin")
+    policy: join10(dir, "mesh-window.json"),
+    settings: join10(dir, "mesh-window.settings.json"),
+    launcher: join10(dir, launcherName(platform)),
+    emptyHooks: join10(dir, "empty-git-hooks"),
+    bin: join10(dir, "bin")
   };
 }
 var WINDOW_MODES = ["auto", "manual"];
@@ -441,7 +490,7 @@ function parseWindowPolicy(text) {
 }
 function readWindowPolicy(home, platform) {
   try {
-    return parseWindowPolicy(readFileSync6(windowFiles(home, platform).policy, "utf8"));
+    return parseWindowPolicy(readFileSync7(windowFiles(home, platform).policy, "utf8"));
   } catch {
     return null;
   }
@@ -536,10 +585,10 @@ function sessionStartOutput(i) {
 }
 
 // src/window/start-state.ts
-import { readFileSync as readFileSync7 } from "node:fs";
+import { readFileSync as readFileSync8 } from "node:fs";
 var readLauncherFile = (home, platform) => {
   try {
-    return readFileSync7(windowFiles(home, platform).launcher, "utf8");
+    return readFileSync8(windowFiles(home, platform).launcher, "utf8");
   } catch {
     return null;
   }
@@ -558,7 +607,7 @@ import path4 from "node:path";
 
 // src/work/project.ts
 import { createHash } from "node:crypto";
-import { lstatSync as lstatSync2, readFileSync as readFileSync9, realpathSync as realpathSync2 } from "node:fs";
+import { lstatSync as lstatSync2, readFileSync as readFileSync10, realpathSync as realpathSync2 } from "node:fs";
 import path3 from "node:path";
 
 // ../../packages/common/src/folders.ts
@@ -587,7 +636,7 @@ function tooWide(folder, home, platform) {
 }
 
 // src/guard/paths.ts
-import { lstatSync, readFileSync as readFileSync8, realpathSync } from "node:fs";
+import { lstatSync, readFileSync as readFileSync9, realpathSync } from "node:fs";
 import path from "node:path";
 var NOT_ABSOLUTE = { refused: "the path is not absolute", code: "path.not_absolute" };
 var DEVICE = {
@@ -634,7 +683,7 @@ function badInput(file, o) {
 function realFile(file, o) {
   return badInput(file, o) ? void 0 : attempt(() => realpathSync.native(file));
 }
-var readLine = (file) => attempt(() => readFileSync8(file, "utf8"))?.replace(/[\r\n]+$/, "");
+var readLine = (file) => attempt(() => readFileSync9(file, "utf8"))?.replace(/[\r\n]+$/, "");
 function linkedWorktree(root, o, read2 = readLine) {
   const p = lib(o);
   const dotGit = p.join(root, ".git");
@@ -672,7 +721,7 @@ function realFolder(folder, o) {
 function smallLine(file, max = MAX_GIT_FILE) {
   const stat = lstatSync2(file);
   if (!stat.isFile() || stat.size > max) return void 0;
-  return readFileSync9(file, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
+  return readFileSync10(file, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
 }
 function checkoutAbove(dir, o) {
   const linked = linkedWorktree(dir, o, (file) => {
@@ -916,39 +965,8 @@ function nextFacts(old, event, at) {
 }
 
 // src/work/pin.ts
-import { rmSync as rmSync4 } from "node:fs";
-import { join as join6 } from "node:path";
-
-// ../../packages/common/src/replace-file.ts
-import { renameSync as renameSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
-var BUSY = /* @__PURE__ */ new Set(["EPERM", "EACCES", "EBUSY"]);
-var RETRY_MS = 10;
-var GIVE_UP_MS = 2e3;
-function replaceFile(file, text, giveUpMs = GIVE_UP_MS) {
-  const staged = `${file}.${process.pid}.tmp`;
-  try {
-    writeFileSync3(staged, text, { mode: 384 });
-    renameWhenFree(staged, file, giveUpMs);
-  } catch (error) {
-    rmSync3(staged, { force: true });
-    throw error;
-  }
-}
-function renameWhenFree(from, to, giveUpMs) {
-  const deadline = Date.now() + giveUpMs;
-  for (; ; ) {
-    try {
-      renameSync3(from, to);
-      return;
-    } catch (error) {
-      const busy = BUSY.has(error.code ?? "");
-      if (!busy || Date.now() >= deadline) throw error;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_MS);
-    }
-  }
-}
-
-// src/work/pin.ts
+import { rmSync as rmSync5 } from "node:fs";
+import { join as join7 } from "node:path";
 var COMMAND = /^\/cmw:hand-over (off|answer|follow)[ \r\n]*$/;
 var MAX_BYTES = 1024;
 var GIVE_UP_MS2 = 500;
@@ -956,7 +974,7 @@ function pinCommand(prompt) {
   const word = typeof prompt === "string" ? COMMAND.exec(prompt)?.[1] : void 0;
   return word ?? null;
 }
-var fileIn = (dir) => join6(dir, "hand-over.json");
+var fileIn = (dir) => join7(dir, "hand-over.json");
 function readPin(dir) {
   try {
     const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES) ?? "");
@@ -968,7 +986,7 @@ function readPin(dir) {
 function writePin(dir, command) {
   const file = fileIn(dir);
   if (command === "follow") {
-    rmSync4(file, { force: true });
+    rmSync5(file, { force: true });
     return;
   }
   makeStateDir(dir);
@@ -997,8 +1015,8 @@ function askForNote({ facts, note, windowSetUp, pin, nowMs }) {
 }
 
 // src/work/store.ts
-import { lstatSync as lstatSync4, readdirSync as readdirSync4, rmSync as rmSync5 } from "node:fs";
-import { join as join7 } from "node:path";
+import { lstatSync as lstatSync4, readdirSync as readdirSync4, rmSync as rmSync6 } from "node:fs";
+import { join as join8 } from "node:path";
 var DAY_MS = 24 * 36e5;
 var KEEP_MS = 30 * DAY_MS;
 var STAGED_MS = DAY_MS;
@@ -1007,11 +1025,11 @@ var FACTS_GIVE_UP_MS = 200;
 var PRUNE_GIVE_UP_MS = 500;
 function workPlace(home, agentId) {
   if (!agentId || homeDirName(home) !== HOME_DIR) return null;
-  return { dir: join7(home, HOME_DIR, "run", "work"), agentId };
+  return { dir: join8(home, HOME_DIR, "run", "work"), agentId };
 }
 function fileOf(kind, place, project, conversation) {
   if (!isOwner(place.agentId, project, conversation)) return null;
-  return join7(place.dir, `${kind}-${place.agentId}-${project}-${conversation}.json`);
+  return join8(place.dir, `${kind}-${place.agentId}-${project}-${conversation}.json`);
 }
 function read(kind, parse2, place, project, conversation) {
   const file = fileOf(kind, place, project, conversation);
@@ -1045,7 +1063,7 @@ function list(place) {
   return names.flatMap((name) => {
     const { kind, agent, project = "", conversation = "", staged } = NAME.exec(name)?.groups ?? {};
     if (agent !== place.agentId || !isOwner(agent, project, conversation)) return [];
-    const file = join7(place.dir, name);
+    const file = join8(place.dir, name);
     return [{ file, kind, project, conversation, staged: staged !== void 0 }];
   });
 }
@@ -1067,7 +1085,7 @@ function deleteOld(place, files, nowMs, end) {
   });
   for (const { file } of old) {
     try {
-      rmSync5(file, { force: true });
+      rmSync6(file, { force: true });
     } catch {
     }
   }
@@ -1216,7 +1234,7 @@ function sessionStart(source) {
     source: typeof source === "string" ? source : void 0,
     marked: !!env.COSMICWAVE_MESH_WINDOW,
     policy,
-    enrolled: existsSync2(join8(meshHome(home), "agent.json")) || !!env.CLAUDE_PLUGIN_OPTION_AGENT_ID,
+    enrolled: existsSync2(join9(meshHome(home), "agent.json")) || !!env.CLAUDE_PLUGIN_OPTION_AGENT_ID,
     hintOff: env.COSMICWAVE_MESH_WINDOW_HINT === "off",
     listening: !!dir && anyFresh(readJsonFiles(dir, isHeartbeatFile), Date.now()),
     setUp,
@@ -1309,6 +1327,9 @@ async function main() {
   if (typeof event !== "string" || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (dir) recordConversation(event, dir, input);
+  if (dir && event === "UserPromptSubmit" && byOwner(input?.prompt)) {
+    clearHold(dir, process.env.CLAUDE_PID);
+  }
   const pin = event === "UserPromptSubmit" ? pinLine(input?.prompt, dirs) : null;
   const keep2 = () => keepFacts(input, process.env, homedir3());
   const ask = event === "SessionStart" ? null : keep2();

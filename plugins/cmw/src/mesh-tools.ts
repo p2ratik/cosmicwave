@@ -6,6 +6,7 @@ import type { WindowRelayDeps } from './relay/window-relay';
 import { readClaudeSession } from './resume/claude-session';
 import type { ToolHandler } from './server';
 import type { Session } from './session';
+import { answerHold } from './tools/answer-hold';
 import { meshToolHandler } from './tools/registry';
 import type { ToolDeps } from './tools/types';
 import { WORK_NOTE } from './tools/work';
@@ -50,6 +51,12 @@ function toolDeps(session: Session, agentId: string, { push, logger }: Out): Too
     teamPolicy: () => session.hello?.policy.instructions ?? null,
     closedAskerMinutes: () =>
       session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
+    hold: answerHold({
+      dir: session.window.dataDir,
+      pid: process.ppid,
+      marked: session.window.state !== 'none',
+      logger,
+    }),
     recorder: session.recorder,
     work: workOf(session, agentId),
     relay: () => relayDeps(session, push, logger),

@@ -56,6 +56,16 @@ function noteFor(own: LocalSession): PromptLine | null {
 export const tagged = (prompt: unknown): boolean =>
   typeof prompt === 'string' && prompt.trimStart().startsWith('<cross-session-message');
 
+/** How the prompts begin that Claude Code submits by itself, where that is known. */
+const AUTOMATIC = ['<channel ', '<task-notification'];
+
+/** Whether the owner may have typed it: it does not start as a prompt from something else. Others,
+ * such as a scheduled one, can't be told apart. */
+export const byOwner = (prompt: unknown): boolean =>
+  typeof prompt === 'string' &&
+  !tagged(prompt) &&
+  !AUTOMATIC.some((start) => prompt.trimStart().startsWith(start));
+
 export interface PromptInput {
   prompt: unknown;
   /** This session is the marked mesh window. */

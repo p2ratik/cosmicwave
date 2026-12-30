@@ -4,7 +4,8 @@ import { VERSION } from '@cosmicwave/common/version';
 import { MESH_WINDOW_ENV, readMarker } from '@cosmicwave/common/window';
 import { decide } from './guard/decide';
 import { guardEvent } from './guard/event';
-import { hookOutput, readAll, UNMARKED_STDIN_MS } from './guard/io';
+import { heldThread, holdRefusal } from './guard/hold';
+import { HELD_STDIN_MS, hookOutput, readAll, refusalOutput, UNMARKED_STDIN_MS } from './guard/io';
 import { forwardReader } from './guard/send';
 import { pullStateDirs } from './pull/state';
 import { leaveEvent } from './telemetry/events-file';
@@ -12,16 +13,22 @@ import { writeGuardStamp } from './window/guard-stamp';
 import { readPin } from './work/pin';
 
 /**
- * The worktree guard, the plugin's PreToolUse hook (dist/guard.js). It runs in every session but
- * acts only in the mesh window: there it denies (exit 2) or asks, and writes the liveness stamp on
- * the activate call; anywhere else it reads stdin for at most a second and exits 0, whatever
- * happens, because `onFailure: "block"` would turn a failure into a blocked edit. Node built-ins
- * only: it runs before every edit, shell call and subagent. In the mesh window each deny and ask,
- * and each pointer it lets through, leaves a timeline event (codes and ids only) after the decision
- * is out; writing it never throws and never changes the decision.
+ * The worktree guard, the plugin's PreToolUse hook (dist/guard.js). It runs in every session. In the
+ * mesh window it denies (exit 2) or asks, and writes the liveness stamp on the activate call. Anywhere
+ * else it only refuses what a session with a teammate's question open may not do (guard/hold.ts);
+ * without one it reads stdin for at most a second. There it exits 0, whatever happens, because
+ * `onFailure: "block"` would turn a failure into a blocked edit. Node built-ins only: it runs before
+ * every edit, shell call and subagent. In the mesh window each deny and ask, and each pointer it lets
+ * through, leaves a timeline event (codes and ids only) after the decision is out; writing it never
+ * throws and never changes the decision.
  */
 
 const FAILED = 'mesh window: the guard failed on this call, so it is refused';
+
+const marked = !!process.env[MESH_WINDOW_ENV];
+/** hooks.json passes `side-door` for the tools only a held session is refused (guard/side-doors.ts).
+ * The window is never held, and no failure may take them away there, not even one to read the call. */
+const decides = marked && process.argv[2] !== 'side-door';
 
 /** The parsed call, kept for the failure's event; null until it is read. */
 let input: unknown = null;
@@ -34,10 +41,20 @@ function parse(text: string): unknown {
   }
 }
 
-async function main(marked: boolean): Promise<0 | 2> {
-  const text = await readAll(process.stdin, marked ? null : UNMARKED_STDIN_MS);
+/** Outside the mesh window: refuses the call if the session is held and this is no way to answer. */
+async function elsewhere(): Promise<0> {
+  const [dir = '.'] = pullStateDirs(process.env, homedir());
+  const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now());
+  const text = await readAll(process.stdin, thread ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
-  if (!marked) return 0;
+  const refusal = thread && holdRefusal(parse(text), thread);
+  if (refusal) process.stdout.write(refusalOutput(refusal));
+  return 0;
+}
+
+async function inWindow(): Promise<0 | 2> {
+  const text = await readAll(process.stdin, null);
+  process.stdin.destroy();
   const env = process.env;
   const home = homedir();
   const platform = process.platform;
@@ -59,15 +76,14 @@ async function main(marked: boolean): Promise<0 | 2> {
   return out.exitCode;
 }
 
-const marked = !!process.env[MESH_WINDOW_ENV];
-main(marked).then(
+(decides ? inWindow() : elsewhere()).then(
   (code) => {
     process.exitCode = code;
   },
   () => {
-    if (marked) process.stderr.write(FAILED);
-    process.exitCode = marked ? 2 : 0;
+    if (decides) process.stderr.write(FAILED);
+    process.exitCode = decides ? 2 : 0;
     const failed = { kind: 'deny', reason: FAILED, code: 'guard.error' } as const;
-    if (marked) leaveEvent('guard', null, () => guardEvent(input, failed));
+    if (decides) leaveEvent('guard', null, () => guardEvent(input, failed));
   },
 );

@@ -1,6 +1,6 @@
 import { PassThrough, Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { hookOutput, readAll, UNMARKED_STDIN_MS } from './io';
+import { HELD_STDIN_MS, hookOutput, readAll, refusalOutput, UNMARKED_STDIN_MS } from './io';
 
 describe('readAll', () => {
   it('reads a 5 MB tool call whole', async () => {
@@ -26,6 +26,10 @@ describe('readAll', () => {
   // checks it gives up on its own, so this pins how soon.
   it('caps the wait outside the mesh window at a second', () => {
     expect(UNMARKED_STDIN_MS).toBe(1_000);
+  });
+
+  it('gives up on a held call well before the 60 s after which the hook itself fails', () => {
+    expect(HELD_STDIN_MS).toBe(30_000);
   });
 
   it('rejects when the stream fails', async () => {
@@ -58,6 +62,17 @@ describe('hookOutput', () => {
         },
       }),
       stderr: '',
+    });
+  });
+
+  // Documented to block in every permission mode, bypassPermissions included.
+  it('refuses a call of a held session with a PreToolUse permission decision', () => {
+    expect(JSON.parse(refusalOutput('why'))).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: 'why',
+      },
     });
   });
 

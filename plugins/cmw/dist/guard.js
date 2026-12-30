@@ -32,15 +32,15 @@ var CHANNEL_FLAG = `--dangerously-load-development-channels ${PLUGIN_CHANNEL}`;
 var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform) => platform === "win32" ? "mesh-window.cmd" : "mesh-window";
 function windowFiles(home, platform) {
-  const { join: join8 } = platform === "win32" ? win322 : posix2;
-  const dir = join8(home, homeDirName(home));
+  const { join: join9 } = platform === "win32" ? win322 : posix2;
+  const dir = join9(home, homeDirName(home));
   return {
     dir,
-    policy: join8(dir, "mesh-window.json"),
-    settings: join8(dir, "mesh-window.settings.json"),
-    launcher: join8(dir, launcherName(platform)),
-    emptyHooks: join8(dir, "empty-git-hooks"),
-    bin: join8(dir, "bin")
+    policy: join9(dir, "mesh-window.json"),
+    settings: join9(dir, "mesh-window.settings.json"),
+    launcher: join9(dir, launcherName(platform)),
+    emptyHooks: join9(dir, "empty-git-hooks"),
+    bin: join9(dir, "bin")
   };
 }
 var WINDOW_MODES = ["auto", "manual"];
@@ -722,6 +722,10 @@ import { mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync5 }
 import { basename, dirname, join as join2 } from "node:path";
 var STATE_MAX_AGE_MS = 2 * 6e4;
 var PARTICIPANT_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
+function isFresh(at, now, maxAge = STATE_MAX_AGE_MS) {
+  const age = now - (typeof at === "string" ? Date.parse(at) : Number.NaN);
+  return age >= 0 && age <= maxAge;
+}
 function pullStateDirs(env, home) {
   const dirs = [env.CLAUDE_PLUGIN_DATA, join2(meshHome(home), "run")];
   return [...new Set(dirs.filter((d) => !!d))];
@@ -895,6 +899,12 @@ function forward(hex, message, forwards, { pin, now = Date.now() }) {
   return denied(code2);
 }
 
+// src/guard/side-doors.ts
+var SIDE_DOORS = /^(?:mcp__terminal__(?!(?:read_terminal|list_terminal_tabs)$)|mcp__ccd_(?!turn__)|mcp__computer-use__|mcp__scheduled-tasks__|(?:mcp__Claude_Browser__preview_start|CronCreate|ScheduleWakeup|RemoteTrigger|Skill)$)/;
+var ANSWERING = "cmw:mesh-collaboration";
+var isSideDoor = (tool) => SIDE_DOORS.test(tool);
+var sideDoor = (tool, args) => isSideDoor(tool) && !(tool === "Skill" && args.skill === ANSWERING);
+
 // src/guard/decide.ts
 var ACTIVATE_TOOL = "mcp__plugin_cmw_mesh__activate";
 var FILE_TOOLS = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
@@ -981,6 +991,7 @@ function decide(input2, ctx) {
   if (SHELLS.includes(tool)) return shell(tool, args, cwd, ctx, o, live);
   if (tool === "Agent") return "isolation" in args ? deny(ISOLATED, "tool.agent_isolated") : PASS;
   if (tool === "SendMessage") return sendMessage(args, ctx);
+  if (isSideDoor(tool)) return PASS;
   const unknown = `mesh window: the guard does not know ${tool}, so it is refused`;
   return FIXED.get(tool) ?? deny(unknown, "tool.unknown");
 }
@@ -1000,8 +1011,55 @@ function guardEvent(input2, d) {
   return d.kind === "pass" && d.claimed ? { kind: "relay", stage: "claimed", ...d.claimed } : null;
 }
 
+// src/guard/hold.ts
+import { readFileSync as readFileSync8, rmSync as rmSync3 } from "node:fs";
+import { join as join4 } from "node:path";
+var HOLD_MS = 10 * 6e4;
+var HELD_TOOLS = [
+  "Edit",
+  "Write",
+  "MultiEdit",
+  "NotebookEdit",
+  "Bash",
+  "PowerShell",
+  "Monitor",
+  "Workflow",
+  "Agent",
+  "SendMessage",
+  "EnterWorktree"
+];
+function holdFile(dir, pid) {
+  const id = /^[1-9]\d{0,9}$/.exec(String(pid))?.[0];
+  return id ? join4(dir, `hold-${id}.json`) : null;
+}
+function readHold(file) {
+  try {
+    const value = JSON.parse(readFileSync8(file, "utf8"));
+    if (value?.version !== 1 || !Array.isArray(value.threads)) return null;
+    const threads = value.threads.filter(
+      (t) => typeof t === "string" && THREAD_ID.test(t)
+    );
+    return threads.length > 0 ? { threads, at: value.at } : null;
+  } catch {
+    return null;
+  }
+}
+function heldThread(dir, pid, nowMs) {
+  const file = holdFile(dir, pid);
+  const hold = file === null ? null : readHold(file);
+  return hold && isFresh(hold.at, nowMs, HOLD_MS) ? hold.threads[0] ?? null : null;
+}
+var isObject2 = (v) => typeof v === "object" && v !== null;
+function holdRefusal(input2, thread) {
+  if (!isObject2(input2) || typeof input2.tool_name !== "string") return null;
+  const { tool_name: tool, tool_input: args } = input2;
+  if (!HELD_TOOLS.includes(tool) && !sideDoor(tool, isObject2(args) ? args : {})) return null;
+  return `Cosmicwave: this session has a teammate's question open (${thread}). Answer it with reply, or say it is not yours, then carry on.`;
+}
+
 // src/guard/io.ts
 var UNMARKED_STDIN_MS = 1e3;
+var HELD_STDIN_MS = 3e4;
 function readAll(stream, capMs) {
   return new Promise((resolve4, reject) => {
     const chunks = [];
@@ -1021,28 +1079,29 @@ function readAll(stream, capMs) {
     });
   });
 }
+var permission = (permissionDecision, permissionDecisionReason) => JSON.stringify({
+  hookSpecificOutput: {
+    hookEventName: "PreToolUse",
+    permissionDecision,
+    permissionDecisionReason
+  }
+});
+var refusalOutput = (reason) => permission("deny", reason);
 function hookOutput(d) {
   if (d.kind === "deny") return { exitCode: 2, stdout: "", stderr: d.reason };
-  if (d.kind === "ask") {
-    const hookSpecificOutput = {
-      hookEventName: "PreToolUse",
-      permissionDecision: "ask",
-      permissionDecisionReason: d.reason
-    };
-    return { exitCode: 0, stdout: JSON.stringify({ hookSpecificOutput }), stderr: "" };
-  }
+  if (d.kind === "ask") return { exitCode: 0, stdout: permission("ask", d.reason), stderr: "" };
   return { exitCode: 0, stdout: "", stderr: "" };
 }
 
 // src/telemetry/events-file.ts
 import { randomUUID } from "node:crypto";
-import { appendFileSync, readdirSync as readdirSync4, readFileSync as readFileSync9, statSync as statSync2, unlinkSync as unlinkSync2 } from "node:fs";
+import { appendFileSync, readdirSync as readdirSync4, readFileSync as readFileSync10, statSync as statSync2, unlinkSync as unlinkSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
 
 // src/agent-id.ts
-import { readFileSync as readFileSync8 } from "node:fs";
-import { join as join4 } from "node:path";
+import { readFileSync as readFileSync9 } from "node:fs";
+import { join as join5 } from "node:path";
 function usable(value) {
   const trimmed = value?.trim();
   if (!trimmed || trimmed.startsWith("${")) return void 0;
@@ -1076,7 +1135,7 @@ function parseSavedAgent(value) {
 function hookAgentId(env, home) {
   let saved = null;
   try {
-    saved = parseSavedAgent(JSON.parse(readFileSync8(join4(meshHome(home), "agent.json"), "utf8")));
+    saved = parseSavedAgent(JSON.parse(readFileSync9(join5(meshHome(home), "agent.json"), "utf8")));
   } catch {
   }
   return resolveAgentId(
@@ -1106,7 +1165,7 @@ function appendEvent(dataDir, event, agent = null) {
   try {
     if (agent !== null && !PARTICIPANT_ID.test(agent)) return;
     const name = agent === null ? `${process.pid}` : `${agent}-${process.pid}`;
-    const file = join5(dataDir, `events-${name}.jsonl`);
+    const file = join6(dataDir, `events-${name}.jsonl`);
     const size = statSync2(file, { throwIfNoEntry: false })?.size;
     const full = size === void 0 ? waiting(dataDir, agent) >= MAX_EVENT_FILES : size >= MAX_EVENTS_FILE_BYTES;
     if (full || !makeStateDir(dataDir)) return;
@@ -1132,21 +1191,21 @@ function leaveEvent(source, session, fields) {
 }
 
 // src/window/guard-stamp.ts
-import { readFileSync as readFileSync10, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
-import { join as join6 } from "node:path";
+import { readFileSync as readFileSync11, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { join as join7 } from "node:path";
 var GUARD_STAMP = "guard-alive.json";
 function writeGuardStamp(dir, now, version) {
   if (!makeStateDir(dir)) return;
-  const file = join6(dir, GUARD_STAMP);
+  const file = join7(dir, GUARD_STAMP);
   const staged = `${file}.${process.pid}.tmp`;
   writeFileSync3(staged, JSON.stringify({ at: now.toISOString(), version }), { mode: 384 });
   renameSync3(staged, file);
 }
 
 // src/work/pin.ts
-import { join as join7 } from "node:path";
+import { join as join8 } from "node:path";
 var MAX_BYTES2 = 1024;
-var fileIn = (dir) => join7(dir, "hand-over.json");
+var fileIn = (dir) => join8(dir, "hand-over.json");
 function readPin(dir) {
   try {
     const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES2) ?? "");
@@ -1158,6 +1217,8 @@ function readPin(dir) {
 
 // src/guard.ts
 var FAILED = "mesh window: the guard failed on this call, so it is refused";
+var marked = !!process.env[MESH_WINDOW_ENV];
+var decides = marked && process.argv[2] !== "side-door";
 var input = null;
 function parse(text) {
   try {
@@ -1166,10 +1227,18 @@ function parse(text) {
     return null;
   }
 }
-async function main(marked2) {
-  const text = await readAll(process.stdin, marked2 ? null : UNMARKED_STDIN_MS);
+async function elsewhere() {
+  const [dir = "."] = pullStateDirs(process.env, homedir3());
+  const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now());
+  const text = await readAll(process.stdin, thread ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
-  if (!marked2) return 0;
+  const refusal = thread && holdRefusal(parse(text), thread);
+  if (refusal) process.stdout.write(refusalOutput(refusal));
+  return 0;
+}
+async function inWindow() {
+  const text = await readAll(process.stdin, null);
+  process.stdin.destroy();
   const env = process.env;
   const home = homedir3();
   const platform = process.platform;
@@ -1179,7 +1248,7 @@ async function main(marked2) {
   input = parse(text);
   const configDir = env.CLAUDE_CONFIG_DIR;
   const pin = () => readPin(meshHome(home));
-  const decision = decide(input, { marked: marked2, policy, home, platform, configDir, forwards, pin });
+  const decision = decide(input, { marked, policy, home, platform, configDir, forwards, pin });
   if (decision.kind === "stamp") writeGuardStamp(dir, /* @__PURE__ */ new Date(), VERSION);
   const out = hookOutput(decision);
   process.stdout.write(out.stdout);
@@ -1187,15 +1256,14 @@ async function main(marked2) {
   leaveEvent("guard", null, () => guardEvent(input, decision));
   return out.exitCode;
 }
-var marked = !!process.env[MESH_WINDOW_ENV];
-main(marked).then(
+(decides ? inWindow() : elsewhere()).then(
   (code2) => {
     process.exitCode = code2;
   },
   () => {
-    if (marked) process.stderr.write(FAILED);
-    process.exitCode = marked ? 2 : 0;
+    if (decides) process.stderr.write(FAILED);
+    process.exitCode = decides ? 2 : 0;
     const failed = { kind: "deny", reason: FAILED, code: "guard.error" };
-    if (marked) leaveEvent("guard", null, () => guardEvent(input, failed));
+    if (decides) leaveEvent("guard", null, () => guardEvent(input, failed));
   }
 );

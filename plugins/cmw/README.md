@@ -211,9 +211,13 @@ after `/clear` and after compaction, and `activate` repeats them.
 - It never activates with `pull: true`.
 
 **The worktree guard** is `dist/guard.js`, a `PreToolUse` hook on edits, Bash, PowerShell, Monitor,
-`EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents` and `activate`.
+`EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents` and `activate`, and on the
+tools that only a held session is refused (next point).
 - Claude Code runs it in every session, which costs a `node` start (about 50–100 ms) per edit,
-  shell call, subagent or workflow call. Outside the mesh window it does nothing else.
+  shell call, subagent, workflow or skill call, and per call of the desktop app's own tools, its
+  terminal, computer control and scheduling. Outside the mesh window it does one thing: while a
+  private session has a teammate's question open, it refuses that session these tools until it replies,
+  you type a prompt or 10 minutes pass ([what this can't stop](../../docs/security.md#the-answer-hold)).
 - In the window it refuses edits outside its mesh worktrees, and in every mode any command that
   names a secret file, or transcripts, typed prompts, file history, session records or plugins' data
   in Claude's folder, prints a stored credential, dumps the whole environment or reads a
@@ -331,6 +335,7 @@ modes, so there your user profile's permissions protect them.
   for the note and the relay;
 - `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume` and
   `work_note`: written at session start and at each prompt, deleted at session end;
+- `hold-<pid>.json`, the threads a private session has to answer before it edits or runs anything;
 - `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed;
 - `guard-alive.json`, the guard's stamp for `activate`, with its version;
 - `events-<agent>-<pid>.jsonl`, the guard's and hook's timeline events (codes and counts, at most

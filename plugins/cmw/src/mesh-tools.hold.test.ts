@@ -1,0 +1,65 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { heldThread } from './guard/hold';
+import { message } from './inbox/session-inbox.fixture';
+import { meshTools } from './mesh-tools';
+import { openSession } from './session';
+import { config, fakeHub, logger } from './session.fixture';
+
+vi.mock('@cosmicwave/bus', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@cosmicwave/bus')>()),
+  connectBus: vi.fn(),
+}));
+// Never the real home, whatever the platform reads it from.
+const os = vi.hoisted(() => ({ home: '' }));
+vi.mock('node:os', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:os')>()),
+  homedir: () => os.home,
+}));
+
+let data: string;
+beforeEach(() => {
+  os.home = mkdtempSync(join(tmpdir(), 'am-tools-hold-'));
+  data = join(os.home, 'data');
+  vi.stubEnv('CLAUDE_PLUGIN_DATA', data);
+  vi.stubEnv('CLAUDE_PROJECT_DIR', os.home);
+  vi.stubEnv('CLAUDE_CODE_MESSAGING_SOCKET', '');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(os.home, { recursive: true, force: true });
+});
+
+const thread = {
+  ...{ id: 'thr-41', kind: 'conversation', subject: 'Login', createdBy: 'bob-agent', depth: 0 },
+  ...{ createdAt: '2026-10-22T08:00:00.000Z', updatedAt: '2026-10-22T09:00:00.000Z' },
+  ...{ parentId: null, participants: ['alice-agent', 'bob-agent'], taskId: null, planId: null },
+  ...{ status: 'open', messageCount: 1 },
+};
+const sent = { threadId: 'thr-41', messageId: 'msg-1', deliveredTo: ['bob-agent'], held: false };
+
+/** A session's tools, against a hub that marks thr-41 as one it may only answer. */
+async function tools(marker: string) {
+  vi.stubEnv('COSMICWAVE_MESH_WINDOW', marker);
+  const { answers } = fakeHub(['s-aaaaaaaaaaaa']);
+  answers['thread.get'] = { thread, messages: [message('m1', 'thr-41')], answerOnly: true };
+  answers['message.send'] = sent;
+  const session = await openSession(config, logger);
+  return meshTools(session, config.agentId, { push: async () => undefined, logger });
+}
+
+it("holds this session's Claude Code process in the plugin's data folder, until it replies", async () => {
+  const { call } = await tools('');
+  expect((await call('thread', { thread_id: 'thr-41' })).isError).toBeUndefined();
+  expect(heldThread(data, process.ppid, Date.now())).toBe('thr-41');
+  expect((await call('reply', { thread_id: 'thr-41', text: 'yes' })).isError).toBeUndefined();
+  expect(heldThread(data, process.ppid, Date.now())).toBeNull();
+});
+
+it('writes no hold in a session that says it is the mesh window, verified or not', async () => {
+  const { call } = await tools('a'.repeat(32));
+  expect((await call('thread', { thread_id: 'thr-41' })).isError).toBeUndefined();
+  expect(existsSync(join(data, `hold-${process.ppid}.json`))).toBe(false);
+});

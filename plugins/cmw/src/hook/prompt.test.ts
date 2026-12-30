@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LocalSession } from '../relay/local-session';
 import { pointerText } from '../relay/pointer';
 import {
+  byOwner,
   crossSessionTurn,
   NOT_MESH,
   type PromptInput,
@@ -181,5 +182,24 @@ describe('promptContext', () => {
     for (const text of ['', '{', 'not json', '{"prompt":"fix the bug"']) {
       expect(unreadInput(text, false, true)).toBeNull();
     }
+  });
+});
+
+describe('byOwner', () => {
+  it('takes a prompt for the owner unless it plainly starts as something else', () => {
+    for (const prompt of ['go on', '', '/cmw:hand-over off', 'about <channel source="x">: go on'])
+      expect(byOwner(prompt), prompt).toBe(true);
+  });
+
+  it.each([
+    ['the pointer, verified', turn(WIN, POINTER)],
+    ['another session', turn(OTHER, 'hi')],
+    ['a malformed turn', `\n <cross-session-message from=x>hi`],
+    ['a channel push', '<channel source="plugin:cmw:mesh" from="bob-agent">\nhi\n</channel>'],
+    ['a background task', '  <task-notification>\n<task-id>b1</task-id>\n</task-notification>'],
+    ['no text', undefined],
+    ['no text at all', 5],
+  ])('not %s', (_what, prompt) => {
+    expect(byOwner(prompt)).toBe(false);
   });
 });

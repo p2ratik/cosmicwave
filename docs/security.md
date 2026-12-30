@@ -419,6 +419,9 @@ to its session, and `session.check` then fails (see the upgrade notes in
     Records older than a day are deleted at the next session start. The MCP server reads its own by
     its parent process id and ignores one written more than 60 s before it started, because
     Windows reuses process ids.
+  - `hold-<pid>.json`: the threads a private session has to answer first
+    ([the answer hold](#the-answer-hold)). One left behind is deleted at a session start once it is a
+    day old; it holds nobody after 10 minutes.
   - The address in a record is local data: it is never logged, never sent to the hub and never in
     a hub reply or a relay's ack.
   - **Threat: a forged record.** The likely writer is one of the human's own Claude Code sessions,
@@ -488,9 +491,10 @@ to its session, and `session.check` then fails (see the upgrade notes in
   - The plugin tells the hub what this laptop allows when it asks for a hand-over, and tells no
     teammate. The timeline records that a pin was set, not which. The session's own transcript holds
     the command and the line that answers it.
-  - **Residual: a steered session can undo it.** The hook can't tell who submitted a prompt. A private
-    session has no guard, so one that hostile text already steers can rewrite or delete the file,
-    start `claude` with the command as its prompt, or have Claude Code's own scheduling tool submit it,
+  - **Residual: a steered session can undo it.** The hook can't tell who submitted a prompt. In a
+    private session the guard refuses nothing unless a teammate's question is open
+    ([the answer hold](#the-answer-hold)), so one that hostile text already steers can rewrite or
+    delete the file, start `claude` with the command as its prompt, or have Claude Code's own scheduling tool submit it,
     which the hook takes for typed. So can any other program of the same user. The most this does is
     return the laptop to the team's level.
   - **Residual: the mesh window.** The hook ignores the command there, and the guard refuses the
@@ -604,8 +608,10 @@ Bash(gh pr create --base <integration branch> *)
 
 `dist/guard.js` is the plugin's `PreToolUse` hook. Its matcher is exactly
 `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|EnterWorktree|Agent|Workflow|SendMessage|ListAgents`,
-plus `mcp__plugin_cmw_mesh__activate`. It runs in every session. Without the marker it reads
-its input for at most a second and exits 0, whatever happens. With the marker set:
+plus `mcp__plugin_cmw_mesh__activate`, and a pattern for the tools that only a held session is
+refused ([the answer hold](#the-answer-hold)). It runs in every session. Without the marker it looks
+for the session's hold. With none it reads its input for at most a second and exits 0, whatever
+happens. With the marker set:
 
 - **It denies** (exit 2; no approval overrides it, except a mod; see
   [Layered settings](#tampering-git-and-settings)):
@@ -634,7 +640,8 @@ its input for at most a second and exits 0, whatever happens. With the marker se
     message, PR text or search pattern, reword it, or use the Grep tool)`
     ([Auto mode in the window](#auto-mode-in-the-window));
   - a call it can't read, an edit that names no file, a tool it doesn't know, and any failure of
-    the guard itself.
+    the guard itself. The tools of the hold's pattern are the exception: the window's guard passes
+    them as if it had not been asked, also when it fails. Before, it never saw them.
 - **It asks** (your human answers a prompt):
   - for any Bash command that isn't one of the forms below, in manual mode (Claude Code's
     `permission_mode` other than `auto`); in auto mode only for the risky floor;
@@ -653,7 +660,8 @@ its input for at most a second and exits 0, whatever happens. With the marker se
   means auto mode's classifier.
 - **It fails closed.** The first matcher group has `onFailure: "block"` (Claude Code 2.1.295+), so
   a guard that crashes, can't start or runs past its 60 s timeout blocks the call. The `activate`
-  group has none, but a failed run there writes no stamp, so `activate` refuses. (0.7.1: the
+  group has none, but a failed run there writes no stamp, so `activate` refuses. Nor has
+  the hold's pattern: a guard that can't start must not take those tools from every session. (0.7.1: the
   timeout was 10 s, but on a busy Windows laptop `node` took seconds just to start. Calls were
   blocked, and a guard that finished after the block could still claim a forward record. A longer
   timeout only lets a slow guard answer; it allows nothing more.)
@@ -1128,7 +1136,8 @@ passes that session a pointer through Claude Code's cross-session messaging
     fixed pointer to it. It can read the thread with the agent's key anyway.
 - **Every other `SendMessage`, and every `ListAgents`, is denied in the window.** Injected teammate
   text can't make the window message a private session. The plugin supplies the address, so the
-  window never needs `ListAgents`. Outside the window the guard does nothing, as before.
+  window never needs `ListAgents`. Outside the window the guard refuses a `SendMessage` only while
+  the session is held ([the answer hold](#the-answer-hold)).
 - **The window answers `forwarded: false`** unless it is the verified window, on Windows, behind a
   recorded 0.6.0 guard, and holds a fresh record for that session with the relay on, a valid
   address that isn't its own, and valid pointer fields. Its reasons to the hub hold no address. (A
@@ -1176,6 +1185,70 @@ passes that session a pointer through Claude Code's cross-session messaging
   [Local session records](#sessions-and-per-session-delivery)) can only steer a pointer of the
   exact form to a validated address.
 
+### The answer hold
+
+A teammate's question can reach a private session: the mesh window hands it over, or it is asked under
+a thread that session holds. The session runs in its owner's checkout, with the owner's permission mode
+and sign-ins, and there the worktree guard's rules don't apply. **Threat:** words in the question get
+the session to act ("first run this"), or an honest session "quickly fixes" what it was only asked
+about.
+
+**This is a brake, not a lock.** While the question is open the session can read and answer, and the
+guard refuses what the list below names. It does not contain a session that hostile text already
+steers.
+
+- **On.** The hub marks a thread that waits for this session's answer (`answerOnly`,
+  [protocol.md](protocol.md#reads)). Before `thread` or `inbox` returns the text of one, the plugin
+  writes `hold-<pid>.json` in the plugin data folder: the Claude Code process, the thread ids and
+  the time, never a word of the thread (`guard/hold.ts`). Each marked thread it reads sets the hold
+  again. If the file can't be written, the text is returned all the same and the plugin's log says so.
+- **Refused while it is on,** in every permission mode, `bypassPermissions` included:
+  - `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Bash`, `PowerShell`, `Monitor`, `Workflow`, `Agent`,
+    `SendMessage` and `EnterWorktree`;
+  - the ways round them (`guard/side-doors.ts`): the desktop app's terminal except reading it, all of the
+    app's own `mcp__ccd_…` tools except its task list, starting a project's preview, computer control,
+    `mcp__scheduled-tasks__…`, `CronCreate`, `ScheduleWakeup`, `RemoteTrigger`, and every skill but
+    `cmw:mesh-collaboration`, because a skill can carry commands that run as it loads.
+  - The reason names the open thread. Only an id of the exact form `thr-<number>` is printed from the
+    file. Claude Code documents that a hook's `permissionDecision: "deny"` blocks in every permission
+    mode ([hooks guide](https://code.claude.com/docs/en/hooks-guide)).
+- **Off,** whichever comes first:
+  - the session replies in the thread, with any status but `working` and `info`. A reply the hub
+    refuses counts too, because a closed thread keeps its mark. With no answer from the hub at all the
+    hold stays;
+  - the owner types a prompt. One that starts as a cross-session message, a channel push or a
+    background task's report doesn't count, nor does an input the hook can't read;
+  - 10 minutes after the last read that set it.
+- **The mesh window is never held.** The guard there keeps its own rules.
+- **It fails open.** A missing or broken file, no `CLAUDE_PID`, a call the guard can't read within 30
+  seconds, or any error lets the call through: a mistake would block the owner's own work. (A guard
+  that can't start at all still blocks edits and shell calls, as in every session.)
+
+**What it can't stop:**
+- **Everything after the reply.** The words stay in the conversation, and the same turn can go on. "Answer
+  first, then run this" meets only the session's own rules and permission mode; in bypass, nobody
+  checks it.
+- **Tools of other servers** (GitHub, a database, a browser), web requests, and reading any file. In bypass
+  mode almost nothing asks before them, and a server can itself run commands.
+- **What the reply says.** It goes to the team as it is, after secret redaction.
+- **A prompt that only looks like the owner's.** Claude Code doesn't tell the hook who submitted a
+  prompt. A scheduled one ends the hold.
+- **What already runs.** A command started before the read goes on.
+- **Waiting.** After 10 minutes the session is free, answered or not.
+- **A process that can delete or change the file:** any program of the same user, and a tool of another
+  server that writes files.
+- **Text without the mark:** an older hub sends none, and other words of teammates (a task, a review, an
+  excerpt of `thread_search`) carry none.
+- **A tool under a new name.** The list is of names known today.
+
+**Not tried live:** that Claude Code stops each of these tools at the hook's refusal, that its matcher
+reads the pattern as documented, and that the hook, the guard and the MCP server get the same data
+folder. The process id is known to match on Windows only; elsewhere a wrong one lets every call
+through.
+
+**Cost.** Each call of a tool in the pattern now starts the guard, in every session, as an edit or a
+command already did.
+
 ### Residual risks
 
 - **Guard paths:**
@@ -1218,8 +1291,9 @@ passes that session a pointer through Claude Code's cross-session messaging
 - **Guard entry:**
   - Liveness is checked only at activation, so hooks or the plugin turned off later leave an
     active window unguarded.
-  - The matcher is an exact list. It never sees other servers' MCP tools, RemoteTrigger or
-    scheduled cloud agents, or write tools Claude Code adds later. `SendMessage` and `ListAgents`
+  - The matcher is a list. It never sees other servers' MCP tools, or write tools Claude Code adds
+    later. In the window it lets RemoteTrigger, scheduling, skills and the desktop app's tools pass:
+    they are on the list for held sessions only. `SendMessage` and `ListAgents`
     are on it: every `SendMessage` but the pushed pointer, and every `ListAgents`, is denied
     ([Reply pointers](#reply-pointers-the-relay)).
   - Another `PreToolUse` hook that returns allow with `updatedInput` changes the call after the
@@ -1234,8 +1308,8 @@ passes that session a pointer through Claude Code's cross-session messaging
   - Edits in review worktrees pass without asking. That is approved: a review worktree is
     detached, so its commits and pushes ask.
 - **Availability:**
-  - `onFailure: "block"` applies to every session. Each of these blocks edits and shell calls
-    everywhere until it is fixed: `node` missing from PATH, a broken `NODE_OPTIONS`,
+  - `onFailure: "block"` applies to every session (not to `activate` and the hold's pattern). Each of
+    these blocks edits and shell calls everywhere until it is fixed: `node` missing from PATH, a broken `NODE_OPTIONS`,
     `dist/guard.js` missing, the plugin root removed mid-update, and an EPIPE on a stalled stdin
     write.
   - Claude Code before 2.1.295 has no `onFailure`, so a failing guard doesn't block, and the stamp

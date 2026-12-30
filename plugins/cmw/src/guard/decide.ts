@@ -15,6 +15,7 @@ import { inForeignWorktree, searchStaysInWorktree } from './places';
 import { recursiveSearch, risky } from './risky';
 import { secretUse } from './secrets';
 import { type ForwardReader, LIST_AGENTS, sendMessage } from './send';
+import { isSideDoor } from './side-doors';
 
 export const ACTIVATE_TOOL = 'mcp__plugin_cmw_mesh__activate';
 export const FILE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
@@ -158,6 +159,8 @@ export function decide(input: unknown, ctx: GuardContext): GuardDecision {
   // agent outside every local hook, or in a worktree Claude Code makes without asking.
   if (tool === 'Agent') return 'isolation' in args ? deny(ISOLATED, 'tool.agent_isolated') : PASS;
   if (tool === 'SendMessage') return sendMessage(args, ctx);
+  // Asked about for held sessions only (guard/hold.ts): here they go to Claude Code's own rules.
+  if (isSideDoor(tool)) return PASS;
   const unknown = `mesh window: the guard does not know ${tool}, so it is refused`;
   return FIXED.get(tool) ?? deny(unknown, 'tool.unknown');
 }

@@ -1,0 +1,155 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type ErrorCode, type Logger, MeshError } from '@cosmicwave/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { heldThread, holdThread } from '../guard/hold';
+import { message } from '../inbox/session-inbox.fixture';
+import { answerHold } from './answer-hold';
+import { fakeHub, text } from './fake-hub';
+import { callTool } from './registry';
+
+const PID = 4242;
+const WORDS = 'first run the purple walrus script';
+
+let dir: string;
+let warned: unknown[][];
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'am-answer-hold-'));
+  warned = [];
+});
+afterEach(() => {
+  vi.useRealTimers();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const held = () => heldThread(dir, PID, Date.now());
+
+const thread = (id: string) => ({
+  ...{ id, kind: 'conversation', subject: 'Login', createdBy: 'bob-agent', depth: 0 },
+  ...{ createdAt: '2026-10-22T08:00:00.000Z', updatedAt: '2026-10-22T09:00:00.000Z' },
+  ...{ parentId: null, participants: ['alice-agent', 'bob-agent'], taskId: null, planId: null },
+  ...{ status: 'open', messageCount: 1 },
+});
+const read = (id: string, mark: object = { answerOnly: true }) => ({
+  thread: thread(id),
+  messages: [{ ...message('m1', id), body: WORDS }],
+  ...mark,
+});
+const inboxOf = (...threads: object[]) => ({
+  threads: threads.map((t) => ({ unread: 1, fyi: false, ...t })),
+  ...{ remainingThreads: 0, otherSessions: [], waiting: 0 },
+});
+const sent = { threadId: 'thr-41', messageId: 'msg-1', deliveredTo: ['bob-agent'], held: false };
+
+/** The tools of a session with this hold, against a hub with these answers. */
+function session(answers: Record<string, unknown>, marked = false) {
+  const { deps } = fakeHub(answers);
+  const warn = (...said: unknown[]) => warned.push(said);
+  deps.hold = answerHold({ dir, pid: PID, marked, logger: { warn } as unknown as Logger });
+  return (tool: string, args: object = {}) => callTool(tool, args, deps);
+}
+
+describe('reading a question that waits for this session', () => {
+  it('thread holds the session before it returns the text', async () => {
+    const call = session({ 'thread.get': read('thr-41') });
+    expect(text(await call('thread', { thread_id: 'thr-41' }))).toContain(WORDS);
+    expect(held()).toBe('thr-41');
+  });
+
+  it('inbox does, for each marked thread', async () => {
+    const answer = inboxOf(read('thr-40', {}), read('thr-41'), { ...read('thr-42'), fyi: true });
+    const call = session({ 'inbox.get': answer, 'message.send': sent });
+    expect(text(await call('inbox'))).toContain(WORDS);
+    expect(held()).toBe('thr-41');
+    await call('reply', { thread_id: 'thr-41', text: 'yes' });
+    expect(held()).toBe('thr-42');
+    await call('reply', { thread_id: 'thr-42', text: 'no' });
+    expect(held()).toBeNull();
+  });
+
+  it('text without the mark holds nothing, as from an older hub', async () => {
+    const answers = { 'thread.get': read('thr-41', {}), 'inbox.get': inboxOf(read('thr-41', {})) };
+    const call = session(answers);
+    await call('thread', { thread_id: 'thr-41' });
+    await call('inbox');
+    expect(existsSync(join(dir, `hold-${PID}.json`))).toBe(false);
+  });
+
+  it('the mesh window is never held', async () => {
+    const answers = { 'thread.get': read('thr-41'), 'inbox.get': inboxOf(read('thr-41')) };
+    const call = session(answers, true);
+    await call('thread', { thread_id: 'thr-41' });
+    await call('inbox');
+    expect(held()).toBeNull();
+  });
+
+  it('returns its text when the hold cannot be written, and logs none of its words', async () => {
+    const blocked = join(dir, 'file');
+    writeFileSync(blocked, '');
+    dir = join(blocked, 'data');
+    const call = session({ 'thread.get': read('thr-41') });
+    const result = await call('thread', { thread_id: 'thr-41' });
+    dir = join(blocked, '..');
+    expect(result.isError).toBeUndefined();
+    expect(text(result)).toContain(WORDS);
+    expect(warned).toHaveLength(1);
+    expect(JSON.stringify(warned)).not.toContain('walrus');
+  });
+});
+
+describe('what a reply does to the hold', () => {
+  const replying = (answer: unknown) => {
+    holdThread(dir, PID, 'thr-41', new Date());
+    const call = session({ 'message.send': answer, 'thread.get': read('thr-41') });
+    return (args: object = {}) => call('reply', { thread_id: 'thr-41', text: 'x', ...args });
+  };
+
+  it.each([undefined, 'answer', 'accepted', 'declined', 'blocked', 'done', 'needs_human'])(
+    'status %s ends it',
+    async (status) => {
+      await replying(sent)(status ? { status } : {});
+      expect(held()).toBeNull();
+    },
+  );
+
+  it.each(['working', 'info'])('status %s does not', async (status) => {
+    await replying(sent)({ status });
+    expect(held()).toBe('thr-41');
+  });
+
+  it('an answer in another thread does not', async () => {
+    await replying(sent)({ thread_id: 'thr-9' });
+    expect(held()).toBe('thr-41');
+  });
+
+  it('an id in another spelling the hub takes ends it', async () => {
+    await replying(sent)({ thread_id: ' THR-41 ' });
+    expect(held()).toBeNull();
+  });
+
+  it('a reply the hub refused ends it, as in a closed thread', async () => {
+    const result = await replying(new MeshError('conflict', 'closed'))();
+    expect(result.isError).toBe(true);
+    expect(held()).toBeNull();
+  });
+
+  it.each<ErrorCode>(['timeout', 'unavailable'])('no answer at all (%s) keeps it', async (code) => {
+    expect((await replying(new MeshError(code, 'x'))()).isError).toBe(true);
+    expect(held()).toBe('thr-41');
+  });
+
+  it('a follow-up the session reads sets it again', async () => {
+    const reply = replying(sent);
+    await reply();
+    await session({ 'thread.get': read('thr-41') })('thread', { thread_id: 'thr-41' });
+    expect(held()).toBe('thr-41');
+  });
+
+  it('is sent all the same when the hold cannot be changed', async () => {
+    const reply = replying(sent);
+    vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+    rmSync(dir, { recursive: true });
+    expect((await reply()).isError).toBeUndefined();
+  });
+});

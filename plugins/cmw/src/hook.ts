@@ -3,7 +3,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { meshHome } from '@cosmicwave/common/mesh-home';
 import { hookAgentId } from './agent-id';
-import { type PromptLine, promptContext, unreadInput } from './hook/prompt';
+import { clearHold } from './guard/hold';
+import { byOwner, type PromptLine, promptContext, unreadInput } from './hook/prompt';
 import {
   announce,
   isStateFile,
@@ -34,9 +35,10 @@ import { setPin } from './work/set-pin';
  * for the MCP server and session end deletes it. Each run also keeps a few facts about any session
  * but the mesh window in a file on the laptop (work/keep-facts.ts), never the prompt's text, and now
  * and then a prompt there gets a line that asks for the session's work note. A prompt that is exactly
- * `/cmw:hand-over off`, `answer` or `follow` sets this laptop's pin (work/pin.ts). It prints nothing
- * otherwise, never fails the prompt and always exits 0. A line it adds leaves a timeline event
- * (which line and a count, never the prompt). Node built-ins only: it runs on every prompt.
+ * `/cmw:hand-over off`, `answer` or `follow` sets this laptop's pin (work/pin.ts). A prompt its owner
+ * may have typed ends the hold of a session with a teammate's question open (guard/hold.ts). It
+ * prints nothing otherwise, never fails the prompt and always exits 0. A line it adds leaves a
+ * timeline event (which line and a count, never the prompt). Node built-ins only: it runs on every prompt.
  */
 
 const EVENTS = new Set(['UserPromptSubmit', 'SessionStart', 'SessionEnd']);
@@ -228,6 +230,11 @@ async function main(): Promise<void> {
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
   const [dir] = dirs;
   if (dir) recordConversation(event, dir, input);
+  // Whoever types at the session decides there, so a teammate's open question stops holding it. An
+  // input that could not be read (input is null) has no prompt, and ends nothing.
+  if (dir && event === 'UserPromptSubmit' && byOwner(input?.prompt)) {
+    clearHold(dir, process.env.CLAUDE_PID);
+  }
   // Before the work note's line, which a pin on `off` stops.
   const pin = event === 'UserPromptSubmit' ? pinLine(input?.prompt, dirs) : null;
   const keep = () => keepFacts(input, process.env, homedir());

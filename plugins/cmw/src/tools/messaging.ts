@@ -93,17 +93,19 @@ export const messagingTools = [
       pr_url: z.string().optional(),
     }),
     mutating: true,
-    run: async (args, { hub }, key) => {
-      const r = await hub.call(
-        'message.send',
-        {
-          kind: 'reply',
-          threadId: args.thread_id,
-          body: args.text,
-          ...(args.status ? { status: args.status } : {}),
-          ...(args.pr_url ? { prUrl: args.pr_url } : {}),
-        },
-        withKey(key),
+    run: async (args, { hub, hold }, key) => {
+      const r = await hold.answering(args.thread_id, args.status, () =>
+        hub.call(
+          'message.send',
+          {
+            kind: 'reply',
+            threadId: args.thread_id,
+            body: args.text,
+            ...(args.status ? { status: args.status } : {}),
+            ...(args.pr_url ? { prUrl: args.pr_url } : {}),
+          },
+          withKey(key),
+        ),
       );
       return `Replied in ${r.threadId} to ${r.deliveredTo.join(', ') || 'no agents'} (${r.messageId}).`;
     },
@@ -141,6 +143,7 @@ export const messagingTools = [
     run: async (args, deps) => {
       const { hub, agentId } = deps;
       const r = await hub.call('inbox.get', { limit: args.limit ?? 10, perThread: 5 });
+      deps.hold.open(r.threads.filter((t) => t.answerOnly).map((t) => t.thread.id));
       const others = r.otherSessions;
       if (r.threads.length === 0 && others.length === 0 && !r.waiting)
         return 'Inbox zero — nothing unread.';
@@ -182,6 +185,7 @@ export const messagingTools = [
         threadId: args.thread_id,
         limit: args.limit ?? 30,
       });
+      if (r.answerOnly) deps.hold.open([r.thread.id]);
       return closedAsker(formatThread(r.thread, r.messages, deps.agentId), r.messages, deps);
     },
   }),
