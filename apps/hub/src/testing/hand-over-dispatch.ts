@@ -80,6 +80,9 @@ export function createHandOverDispatch() {
   const peek = (session: string) =>
     run(session, 'inbox.peek', threadHandlers(messaging)['inbox.peek'], {});
 
+  const inbox = (session: string) =>
+    run(session, 'inbox.get', threadHandlers(messaging)['inbox.get'], { limit: 20, perThread: 5 });
+
   /** The window hands the thread over. */
   const handOver = (t: number, sessionId = p): HandOverRow => {
     (h.handOvers as HandOversService).pass({
@@ -203,6 +206,7 @@ export function createHandOverDispatch() {
     escalate,
     read,
     peek,
+    inbox,
     handOver,
     undo,
     insert,

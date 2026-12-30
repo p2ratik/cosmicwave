@@ -10,11 +10,11 @@ import type { HubContext } from '../../context';
 import type {
   ControlService,
   CreateThreadInput,
-  HandOvers,
   MessagingService,
   PostInput,
   PostResult,
   PresenceService,
+  ReadHandOvers,
   Said,
   SessionsService,
   ThreadOwner,
@@ -53,8 +53,8 @@ export class MessagingServiceImpl implements MessagingService {
   readonly #post: PostContext;
   #ownerOf: (threadId: number, agentId: string) => ThreadOwner | null = () => null;
   #releasedRead: ReleasedReader = () => null;
-  /** Told each page of a thread a session was shown; wired once the hand-overs module exists. */
-  pageRead: HandOvers['read'] = () => {};
+  /** Wired once the hand-overs module exists. */
+  handOvers: ReadHandOvers = { read: () => {}, answerOnly: () => false };
 
   constructor(ctx: HubContext, deps: MessagingDeps) {
     this.ctx = ctx;
@@ -240,8 +240,8 @@ export class MessagingServiceImpl implements MessagingService {
     this.#releasedRead = reader;
   }
 
-  setPageReader(reader: HandOvers['read']): void {
-    this.pageRead = reader;
+  setHandOvers(handOvers: ReadHandOvers): void {
+    this.handOvers = handOvers;
   }
 
   /**

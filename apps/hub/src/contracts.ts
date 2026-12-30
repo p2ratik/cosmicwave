@@ -21,7 +21,7 @@ import type {
 } from '@cosmicwave/protocol';
 
 /** Hand-overs, messaging, sessions and the outbox have their own files, to keep this one small. */
-export type { Below, HandOvers } from './hand-overs.contracts';
+export type { Below, HandOvers, ReadHandOvers } from './hand-overs.contracts';
 export type {
   CreateThreadInput,
   MessagingService,

@@ -165,7 +165,7 @@ export class FakeMessaging implements MessagingService {
 
   setReleasedReader(): void {}
 
-  setPageReader(): void {}
+  setHandOvers(): void {}
 
   /** Messages delivered to one participant, in order. */
   deliveredTo(participantId: string): MeshMessage[] {

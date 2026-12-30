@@ -35,7 +35,10 @@ export interface HandOvers {
    * would have gone to two sessions.
    */
   sessionsChanged(): void;
-  /** Whether the session may answer in the thread and do nothing else for it. */
+  /**
+   * Whether the session may only answer in the thread and do nothing else for it, because a
+   * teammate's words wait there. Ask before a read is noted.
+   */
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean;
   /**
    * Before a flush delivers: ends hand-overs that a waiting message overtook, takes back the pointers
@@ -47,3 +50,6 @@ export interface HandOvers {
     waiting: readonly SessionDelivery[],
   ): Promise<ReadonlySet<string>> | null;
 }
+
+/** The part that reading a thread needs. */
+export type ReadHandOvers = Pick<HandOvers, 'read' | 'answerOnly'>;

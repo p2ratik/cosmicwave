@@ -6,12 +6,14 @@ import type { Below, HandOvers, Said } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
 import type { RouteSession } from '../sessions/routing';
+import { answerOnly } from './answer-only';
 import { leftOpen, noAnswerYet, passedOn, type Side, tellAgent, tellOthers } from './endings';
 import { FollowUps } from './follow-ups';
 import { type HandOverRow, HandOversRepo, type PassedBy } from './hand-overs.repo';
 import { leavesNoGap } from './pages';
 import { messageOf, Pointers, type PointersDeps, pointerOf } from './pointers';
 import { effectOf } from './posted';
+import { readerFacts } from './reader';
 import {
   endOf,
   gone,
@@ -181,8 +183,9 @@ export class HandOversService implements HandOvers {
     this.#sweep((row, sessions) => gone(row, sessions));
   }
 
-  answerOnly(): boolean {
-    return false;
+  answerOnly(agentId: string, sessionId: string, threadId: number): boolean {
+    const rows = this.#repo.of(agentId, threadId);
+    return answerOnly(readerFacts(this.#deps, { agentId, threadId }, sessionId, rows));
   }
 
   prepare(agentId: string, waiting: readonly SessionDelivery[]) {

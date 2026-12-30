@@ -11,7 +11,7 @@ import type {
   ThreadSummary,
   Trust,
 } from '@cosmicwave/protocol';
-import type { HandOvers } from './hand-overs.contracts';
+import type { ReadHandOvers } from './hand-overs.contracts';
 import type { SessionsService, ThreadOwner } from './sessions.contracts';
 
 export interface ThreadRecord {
@@ -123,6 +123,6 @@ export interface MessagingService {
   setOwnerReader(reader: (threadId: number, agentId: string) => ThreadOwner | null): void;
   /** Wired likewise: what a session's inbox or thread read shows of a closed asker's thread. */
   setReleasedReader(reader: SessionsService['readReleased']): void;
-  /** Wired likewise: told each page of a thread a session was shown. */
-  setPageReader(reader: HandOvers['read']): void;
+  /** Wired likewise: what a session's reads tell the hand-overs, and ask them. */
+  setHandOvers(handOvers: ReadHandOvers): void;
 }
