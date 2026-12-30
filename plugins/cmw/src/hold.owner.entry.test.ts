@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { heldThread } from './guard/hold';
+import { heldThread } from './guard/hold.fixture';
 import { ANSWER_ONLY_RULE } from './hook/prompt';
 import { message } from './inbox/session-inbox.fixture';
 import { meshTools } from './mesh-tools';

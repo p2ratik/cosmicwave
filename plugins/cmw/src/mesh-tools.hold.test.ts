@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { heldThread, openHold } from './guard/hold';
+import { openHold } from './guard/hold';
+import { heldThread } from './guard/hold.fixture';
 import { ANSWER_ONLY_RULE } from './hook/prompt';
 import { message } from './inbox/session-inbox.fixture';
 import { meshTools } from './mesh-tools';

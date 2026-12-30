@@ -125,10 +125,6 @@ export function openHold(
   return thread === undefined ? null : { thread, checksSkills: hold.checksSkills };
 }
 
-/** The thread of `openHold`. */
-export const heldThread = (...of: Parameters<typeof openHold>): string | null =>
-  openHold(...of)?.thread ?? null;
-
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** Why a session held for `thread` may not make this call, or null when it may. The mode plays no

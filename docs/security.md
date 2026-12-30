@@ -1392,7 +1392,10 @@ steers.
     (`allowed-tools`), until the owner's next message after that turn. For tools of other servers, which
     the hold doesn't refuse, nobody is then asked. After the reply that goes for edits and commands too.
   - **A subagent.** A skill can start one (`context: fork`), though the hold refuses `Agent`. The hold refuses
-    that one's edits and commands as well, but it can go on after the hold.
+    that one's edits and commands as well, but it can go on after the hold. The agent it names (`agent:`)
+    can bring hooks and MCP servers of its own, whose commands the plugin doesn't see either (from the
+    documentation, which doesn't say whether that holds for a skill's subagent). Of an agent in the
+    project's folder both count only once the owner has trusted that folder, and of a plugin's agent never.
   - **Its words.** They stay in the conversation, and the session may follow them once the hold is over.
     While it is on, the calls the session makes because of them are checked like any other.
 - **Everything after the reply.** The words stay in the conversation, and the same turn can go on. "Answer

@@ -11,15 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LEGACY_HOME_DIR } from '@cosmicwave/common/mesh-home';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  clearHold,
-  HELD_TOOLS,
-  HOLD_MS,
-  heldThread,
-  holdRefusal,
-  holdThread,
-  releaseThread,
-} from './hold';
+import { clearHold, HELD_TOOLS, HOLD_MS, holdRefusal, holdThread, releaseThread } from './hold';
+import { heldThread } from './hold.fixture';
 
 const PID = 4242;
 const NOW = new Date('2026-12-30T10:00:00.000Z');
