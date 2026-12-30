@@ -8,10 +8,10 @@ const UNKNOWN =
   'local sessions: unknown. This window was started in a folder that holds several projects; start it inside one to see your sessions there.';
 
 /**
- * How many of this agent's private sessions (fresh records) in the window's own `project` work in
- * `repo`, a worktree inside the project included, and how many have unread mesh replies. A count
- * and a status, never paths: the window tells its human and never messages them. `project` is the
- * window's root, or null when it was started in no project.
+ * How many of this agent's private sessions (fresh records) work in the window's own `project`,
+ * its subfolders and the worktrees inside it included, when that is `repo`, and how many have
+ * unread mesh replies. A count and a status, never paths: the window tells its human and never
+ * messages them. `project` is the window's root, or null when it was started in no project.
  */
 export function localSessionsLine(
   repo: string,
@@ -24,13 +24,14 @@ export function localSessionsLine(
   },
 ): string {
   if (deps.project === null) return UNKNOWN;
-  const want = repoKey(repo);
+  // The project's own origin: a session's folder may lie below it, where there is no `.git`.
+  const inRepo = originRepo(deps.project, true)?.toLowerCase() === repoKey(repo);
   const mine = readLocalSessions(deps.dataDir, deps.now).filter(
     (s) =>
+      inRepo &&
       s.prefix === deps.prefix &&
       s.agentId === deps.agentId &&
-      projectOf(s.projectDir, deps) === deps.project &&
-      originRepo(s.projectDir, true)?.toLowerCase() === want,
+      projectOf(s.projectDir, deps) === deps.project,
   );
   if (mine.length === 0) {
     return "local sessions: none of your sessions in this window's project are in this repo.";

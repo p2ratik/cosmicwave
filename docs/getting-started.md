@@ -327,9 +327,11 @@ it couldn't. It doesn't if another mesh window you started meanwhile is live: it
   `kubectl`, `aws`, `ssh` and the like) and recursive searches (`grep -r`) outside a task worktree.
   In manual mode it also asks for PowerShell commands and anything else not on its list.
 - **Refused outright, in every mode:** commands that name secret files (`.env` files, keys,
-  `~/.ssh`, `~/.aws`, credentials, shell histories, browser profiles, `~/.cosmicwave/`) or your other
-  sessions' transcripts and records in Claude's folder, print a stored credential
-  (`gh auth token`), dump the whole environment or read a secret-named variable (`$GITHUB_TOKEN`); edits outside its mesh worktrees, in `~/.cosmicwave/`, or in any `.git` folder.
+  `~/.ssh`, `~/.aws`, credentials, shell histories, browser profiles, `~/.cosmicwave/`), or
+  transcripts, typed prompts, file history, session records or plugins' data in Claude's folder;
+  that print a stored credential (`gh auth token`), dump the whole environment or read a
+  secret-named variable (`$GITHUB_TOKEN`); edits outside its mesh worktrees, in `~/.cosmicwave/`, or
+  in any `.git` folder.
   `.env.example` is blocked too: paste what the window needs from it yourself. So is a commit
   message that names a secret file: the window rewords it.
 - It never runs in bypass mode. The details and their limits are in

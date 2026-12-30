@@ -81,6 +81,20 @@ describe('localSessionsLine', () => {
     expect(localSessionsLine('acme/web', deps(web))).toBe(ONE);
   });
 
+  it('counts a session in a subfolder of the project, or of a worktree inside it', () => {
+    const web = checkout('web', 'git@github.com:Acme/Web.git');
+    const wt = worktree(web, 'wt', join(web, '.claude', 'worktrees', 'wt'));
+    for (const top of [web, wt]) {
+      const site = join(top, 'apps', 'site');
+      mkdirSync(site, { recursive: true });
+      record(site);
+    }
+    expect(localSessionsLine('acme/web', deps(web))).toBe(
+      'local sessions: 2 of your sessions are in this repo (0 with unread mesh replies); tell your human, never message them.',
+    );
+    expect(localSessionsLine('acme/api', deps(web))).toBe(NONE);
+  });
+
   it('does not count a session of the same repository in another clone or an outside worktree', () => {
     const web = checkout('web', 'git@github.com:Acme/Web.git');
     const clone = checkout('web-2', 'git@github.com:Acme/Web.git');

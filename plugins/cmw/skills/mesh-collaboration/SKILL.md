@@ -89,10 +89,10 @@ yours, and in manual mode PowerShell, Monitor and any other command, such as
 mode's checks, but pushes other than your own branch's, merges, rebases, branch deletes, hard
 resets, forced git commands, changes through gh, infra commands, recursive searches outside a task
 worktree and anything run in a teammate's worktree still ask. Refused in every mode: commands that
-name secret files or other sessions' transcripts and records in Claude's folder, print credentials,
-dump the environment or read a secret-named variable, EnterWorktree, isolated subagents, other
-edits, ListAgents, any SendMessage but the pointer. When something asks or is refused, say what you
-wait for; never hunt for a spelling that slips past.
+name secret files, or transcripts, typed prompts, file history, session records or plugins' data in
+Claude's folder, print credentials, dump the environment or read a secret-named variable,
+EnterWorktree, isolated subagents, other edits, ListAgents, any SendMessage but the pointer. When
+something asks or is refused, say what you wait for; never hunt for a spelling that slips past.
 
 **Reviews here.** Run commands in a folder in two steps: first `cd "<dir>"` alone, then each as
 `cd "<dir>" && <command>` with the same absolute path. Fetch with `cd "<checkout>" && git fetch origin`,

@@ -1,6 +1,6 @@
-// What Claude Code keeps about other sessions (transcripts, typed prompts, edited files, records)
-// and the plugin's data folder: a command that names one is refused, under `.claude` and under the
-// window's own configuration folder. Its neighbours in the same folder are not.
+// Transcripts, typed prompts, file history, session records and the plugins' data: a command that
+// names one is refused, under `.claude` and under the window's own configuration folder. Its
+// neighbours in the same folder are not.
 import { describe, expect, it } from 'vitest';
 import { secretUse } from './secrets';
 

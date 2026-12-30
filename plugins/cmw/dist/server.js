@@ -50968,9 +50968,9 @@ function projectKey(root) {
 var UNKNOWN = "local sessions: unknown. This window was started in a folder that holds several projects; start it inside one to see your sessions there.";
 function localSessionsLine(repo, deps) {
   if (deps.project === null) return UNKNOWN;
-  const want = repoKey(repo);
+  const inRepo = originRepo(deps.project, true)?.toLowerCase() === repoKey(repo);
   const mine = readLocalSessions(deps.dataDir, deps.now).filter(
-    (s) => s.prefix === deps.prefix && s.agentId === deps.agentId && projectOf(s.projectDir, deps) === deps.project && originRepo(s.projectDir, true)?.toLowerCase() === want
+    (s) => inRepo && s.prefix === deps.prefix && s.agentId === deps.agentId && projectOf(s.projectDir, deps) === deps.project
   );
   if (mine.length === 0) {
     return "local sessions: none of your sessions in this window's project are in this repo.";

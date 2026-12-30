@@ -100,8 +100,8 @@ gh (`workflow run`, `release create|delete`, `api` writes, `pr review --approve`
 recursive `Select-String`) outside a mesh worktree, and any command run in or naming a worktree
 that isn't on the window's own branch. Refused in every mode: a command naming a secret file
 (`.env` and `*.env` files, keys, `~/.ssh`, `~/.aws`, `~/.cosmicwave`, credentials files, shell
-histories and the like) or what Claude Code keeps about other sessions (transcripts, `history.jsonl`,
-`file-history`, `sessions` and `plugins/data` in its folder), printing a credential (`gh auth token`,
+histories and the like) or, in Claude's folder, transcripts, `history.jsonl`,
+`file-history`, `sessions` or `plugins/data`, printing a credential (`gh auth token`,
 `git credential fill`), dumping the environment (`printenv`, `env`, `export -p`, `set`, `Get-ChildItem env:`, `node -p
 process.env`) or reading a secret-named variable (`$GITHUB_TOKEN`, `$env:API_KEY`); the window's
 settings also deny reading those paths with Read, Grep and Glob. Other single variables and

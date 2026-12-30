@@ -551,15 +551,14 @@ Bash(gh pr create --base <integration branch> *)
   `ConsoleHost_history.txt`), `~/.cosmicwave/**`, `~/.agentmesh/**` (its old name; see
   [The laptop folder after the rename](#the-laptop-folder-after-the-rename)),
   `~/.claude/.credentials.json`, `~/.claude.json`,
-  and the Chrome, Edge and Firefox profiles on Windows, macOS and Linux. Under `~/.claude/`, what
-  Claude Code keeps about every session: `projects/**/*.jsonl`, `history.jsonl`, `file-history/**`,
-  `sessions/**` and `plugins/data/**`
-  ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). With `CLAUDE_CONFIG_DIR`
-  set, also that account's `.credentials.json`, `.claude.json` and the same five paths, as absolute
-  `//` POSIX paths. A
-  deny rule blocks in every mode; a `Read` rule also covers Grep and Glob (best effort) and stops
-  Edit and Write on the path. `.env.example` and the like are blocked too: the human pastes what
-  the window needs from them.
+  and the Chrome, Edge and Firefox profiles on Windows, macOS and Linux. Under `~/.claude/`,
+  every session's transcripts, typed prompts, file history and session records, and the plugins'
+  data: `projects/**/*.jsonl`, `history.jsonl`, `file-history/**`, `sessions/**` and
+  `plugins/data/**` ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). With
+  `CLAUDE_CONFIG_DIR` set, also that account's `.credentials.json`, `.claude.json` and the same five
+  paths, as absolute `//` POSIX paths. A deny rule blocks in every mode; a `Read` rule also covers
+  Grep and Glob (best effort) and stops Edit and Write on the path. `.env.example` and the like are
+  blocked too: the human pastes what the window needs from them.
 - Claude Code runs some read-only commands (`ls`, `cd`, `pwd`, read-only `git`) without an allow
   rule. The guard lets them through only in its read forms.
 - Edits in a mesh worktree are expected to run without a prompt: Claude Code exempts "Claude's own
@@ -699,7 +698,7 @@ command off the guard's list.
     - a secret file named anywhere in the command, also across a line continuation (`*.env`
       matches neither a folder such as a `.env/` virtualenv nor `process.env` or
       `import.meta.env` in code);
-    - what Claude Code keeps about other sessions
+    - transcripts, typed prompts, file history, session records and the plugins' data
       ([below](#other-sessions-files-and-the-mesh-window));
     - a stored credential printed: `gh auth token`, `gh auth status --show-token|-t`,
       `git credential fill|get` and `git credential-<helper> get`;
@@ -799,8 +798,11 @@ teammate's text that steers the window could have it open a private session's co
   - `file-history/` and `sessions/`: files as they were before edits, and session records;
   - `plugins/data/`: the plugins' data. This plugin's records there name folders and messaging
     addresses.
-- **Mitigation: the settings' `Read` rules** cover Claude Code's Read, Grep and Glob (best effort for
-  the last two), and stop Edit and Write there. They cover no command.
+- **Mitigation: the settings' `Read` rules** stop Claude Code's Read tool, and Edit and Write there;
+  Grep and Glob as a best effort. In a Bash command it can analyze, Claude Code may also apply them to
+  redirections and to file commands it recognises (`cat`, `head`, `tail`, `sed`, `tee`), but its
+  documentation names commands that still get through: a recursive `grep` that doesn't name the file,
+  and a script that opens it.
 - **Mitigation: the guard** covers Bash, PowerShell and Monitor commands (`secret.path`). It matches
   the command's text, so it refuses the spellings it lists and no others:
   - the Claude folder right before the path: `.claude` after any home (`~`, `$HOME`,
@@ -808,33 +810,43 @@ teammate's text that steers the window could have it open a private session's co
     variable itself (`$CLAUDE_CONFIG_DIR`, `${CLAUDE_CONFIG_DIR:-…}`, `$env:CLAUDE_CONFIG_DIR`,
     `%CLAUDE_CONFIG_DIR%`);
   - either slash, also doubled, any case, with or without quotes around the path;
-  - for transcripts, `.claude/projects` and then `.jsonl` anywhere later in the same simple command,
-    so a path of any length, one with wildcards (`projects/*/*.jsonl`), and
+  - for transcripts, `.claude/projects` and after it `.jsonl`, with no `;`, `&`, `|` or line break
+    between them: a path of any length, one with wildcards (`projects/*/*.jsonl`), and
     `find ~/.claude/projects -name '*.jsonl'`.
 - **Threat: a long command stalling this check.** It searches for one step after the other, each from
   where the one before it ended, and caps no length. On 400 KB commands made to be slow (a repeated
   folder, a near miss at the end, long runs of slashes, dots, quotes or separators) the whole secret
   check took at most about 0.4 s, and twice the length about twice as long. Inputs not tried are not
   proven.
-- **What stays open:**
-  - **Another project's memory files and saved tool output**, also under `~/.claude/projects`. The
-    window needs its own there, and a deny rule can't make an exception, so neither layer refuses any.
-  - **A command that hides the path**, in auto mode: a variable, a `cd` into the folder first, an
-    encoded or built-up name, quotes or `..` in the middle of the path, a Windows short name, a link,
-    a script. Auto mode's classifier alone judges it. In manual mode it asks, though after a `cd` a
-    plain `ls` still lists names.
-  - **A command that names only a folder above the files, or a wildcard for a listed name**, such as
-    `rg word ~/.claude/projects`, `cp -r ~/.claude x`, `cat ~/.claude/projects/x/*`,
-    `cat ~/.claude/*.jsonl` or `cat ~/.claude/{history.jsonl,x}`. In auto mode a
-    recursive search in the forms above asks; the rest goes to the classifier. In manual mode they
-    ask.
+- **What stays open.** The guard checks commands, never Read, Grep or Glob. In auto mode it passes the
+  commands below, except where it says it asks; auto mode's classifier then judges them, and by
+  default it doesn't block reading a transcript. In every other mode the guard asks for them.
+  - **Other files in the Claude folder**, which neither the rules nor the guard name. Another project's
+    memory files and saved tool output (which can hold a long message you typed) are under
+    `projects/` too; the window needs its own there, and a deny rule can't make an exception. Claude
+    Code also documents `paste-cache/`, `uploads/`, `plans/`, `tasks/`, `debug/`, `usage-data/`,
+    `feedback-bundles/` and `backups/`, among others. A transcript it set aside as
+    `<session>.jsonl.superseded-<time>` is refused by the guard, but the `Read` rule may not match it.
+  - **A command that names only a folder above the files**, as before this change. Passed in auto
+    mode, with `<projects>` for `~/.claude/projects`: `rg word <projects>`, `cat <projects>/x/*`,
+    `find <projects> … -exec cat`, `cp -r`, `tar`, `ls`, `git grep --no-index` and
+    `Get-ChildItem -Recurse <projects> | Get-Content`. Asked for in every mode: `grep -r`, `rg` with
+    `--hidden`, `-u` or `--no-ignore`, `findstr /s` and a recursive `Select-String`.
+  - **A transcript named in another order or across a break:** `.jsonl` before the folder
+    (`rg -g '*.jsonl' word <projects>`, `Get-ChildItem -Filter *.jsonl <projects>`); a `;`, `&` or
+    `|` between them, even in quotes or in `2>&1`; a PowerShell line continued with a backtick.
+  - **A command that hides the path:** a wildcard or braces for a listed name (`~/.claude/*.jsonl`,
+    `~/.claude/{history.jsonl,x}`), a variable, a `cd` into the folder first (by its
+    absolute path that passes in every mode, and so does a plain `ls` there), an encoded or built-up name, quotes or `..` in the middle of the path, a
+    Windows short name, a link, a script.
   - **A second Claude folder on the laptop.** The rules name `~/.claude` and the window's own folder.
     Another account's folder is not refused, unless it has the same last name (the guard only).
   - **A window set up earlier** gets the new `Read` rules only when `/cmw:window` is run again and the
     window restarted. The guard's part comes with the plugin update.
   - What the hub shows every session of the agent, such as the ids of the human's other sessions that
     hold threads, is unchanged.
-- **Over-refusals:** a commit message or search pattern that names one of these paths; a project's own
+- **Over-refusals:** a commit message or search pattern that names one of these paths; a command that
+  reads an allowed file under `projects/` and names any `.jsonl` after it; a project's own
   `.claude/sessions/` or `.claude/history.jsonl`; and, when the last name of `CLAUDE_CONFIG_DIR` is a
   common word, any folder of that name with one of these paths in it.
 
@@ -1557,7 +1569,7 @@ the guard and hook bundles stay built-ins only).
 | `command.not_listed` | A Bash command that isn't one of the guard's forms (asks, outside auto mode). |
 | `command.needs_approval` | A test on a branch the window didn't write or outside a worktree; outside auto mode, every PowerShell and Monitor command; in auto mode, any unlisted command that runs in or names a worktree that isn't on the window's own branch (asks). |
 | `command.risky` | In auto mode, a command on the floor: a push other than the window's own-branch form, a merge, a rebase other than onto the integration branch, a branch delete, a hard reset, a forced git command, `git checkout --` or `.`, `git restore`, `git stash drop` or `clear`, a change through gh, an infra command, or a recursive search outside a mesh worktree (asks). |
-| `secret.path` | A Bash, PowerShell or Monitor command names a secret file from the shared list, or what Claude Code keeps about other sessions (denies, in every mode). |
+| `secret.path` | A Bash, PowerShell or Monitor command names a secret file from the shared list, or transcripts, typed prompts, file history, session records or the plugins' data in Claude's folder (denies, in every mode). |
 | `secret.credential` | A command prints a stored credential: `gh auth token`, `gh auth status --show-token`, `git credential fill` or `get`, `git credential-<helper> get` (denies, in every mode). |
 | `secret.env_dump` | A command dumps the whole environment (`printenv`, `env`, `export -p`, `set`, `Get-ChildItem env:`, `node -p process.env` and the like) or reads a secret-named variable (`$GITHUB_TOKEN`, `$env:API_KEY`, `%NPM_TOKEN%`) (denies, in every mode). |
 | `tool.unknown` | A tool the guard doesn't know. |

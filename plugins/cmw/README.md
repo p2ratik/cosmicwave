@@ -215,12 +215,13 @@ after `/clear` and after compaction, and `activate` repeats them.
 - Claude Code runs it in every session, which costs a `node` start (about 50–100 ms) per edit,
   shell call, subagent or workflow call. Outside the mesh window it does nothing else.
 - In the window it refuses edits outside its mesh worktrees, and in every mode any command that
-  names a secret file or your other sessions' transcripts and records in Claude's folder, prints a
-  stored credential, dumps the whole environment or reads a secret-named variable
-  ([what it doesn't see](../../docs/security.md#other-sessions-files-and-the-mesh-window)).
-  A window you set up earlier gets the matching rules for Read, Grep and Glob only when you run
-  `/cmw:window` again. In manual mode it asks before commands that aren't on its list; in auto mode (Claude Code's `permission_mode` on the call) it hands them to auto mode,
-  except risky ones, which still ask. It passes one `SendMessage` per reply pointer the plugin pushed, exactly as pushed, and
+  names a secret file, or transcripts, typed prompts, file history, session records or plugins' data
+  in Claude's folder, prints a stored credential, dumps the whole environment or reads a
+  secret-named variable ([what it doesn't see](../../docs/security.md#other-sessions-files-and-the-mesh-window)).
+  A window you set up earlier gets the matching `Read` rules only when you run `/cmw:window` again.
+  In manual mode it asks before commands that aren't on its list; in auto mode (Claude Code's
+  `permission_mode` on the call) it hands them to auto mode, except risky ones, which still ask. It
+  passes one `SendMessage` per reply pointer the plugin pushed, exactly as pushed, and
   refuses every other one and `ListAgents`. `activate` there refuses unless the guard stamped an
   `activate` call in the last 2 minutes (`guard-alive.json`).
 - It fails closed (`onFailure: "block"`, Claude Code 2.1.295+). If `node` or `dist/guard.js` is
