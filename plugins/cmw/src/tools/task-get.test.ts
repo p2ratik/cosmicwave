@@ -45,9 +45,8 @@ async function run(repo: string | null, state: 'verified' | 'marked' | 'none', a
   return text(await callTool('task_get', { task_id: 'task-3' }, deps));
 }
 
-const NONE = "local sessions: none of your sessions in this window's project are in this repo.";
-const UNKNOWN =
-  'local sessions: unknown. This window was started in a folder that holds several projects; start it inside one to see your sessions there.';
+const NONE =
+  "local sessions: none of your sessions in or below this window's folder are in this repo.";
 
 describe('task_get in the mesh window', () => {
   it('ends with the checkout line, with forward slashes, then the local sessions line', async () => {
@@ -56,13 +55,10 @@ describe('task_get in the mesh window', () => {
     expect(out.endsWith(`\ncheckout: ${web}\n${NONE}`)).toBe(true);
   });
 
-  it('knows no local sessions in a folder that only holds repositories', async () => {
+  it("counts this agent's fresh private sessions in the task's repo, in the folder of repositories too", async () => {
     const web = join(folder, 'web').replaceAll('\\', '/');
-    const out = await run('acme/web', 'verified');
-    expect(out.endsWith(`\ncheckout: ${web}\n${UNKNOWN}`)).toBe(true);
-  });
-
-  it("counts this agent's fresh private sessions in the task's repo", async () => {
+    const before = await run('acme/web', 'verified');
+    expect(before.endsWith(`\ncheckout: ${web}\n${NONE}`)).toBe(true);
     const record = {
       agentId: 'alice-agent',
       prefix: 'mesh',
@@ -80,9 +76,12 @@ describe('task_get in the mesh window', () => {
       join(folder, 'sess-mesh-alice-agent-s-aaaaaaaaaaaa.json'),
       JSON.stringify(record),
     );
-    expect(await run('acme/web', 'verified', 'web')).toMatch(
-      /\nlocal sessions: 1 of your sessions is in this repo \(1 with unread mesh replies\); tell your human, never message them\.$/,
-    );
+    for (const at of ['web', '']) {
+      expect(await run('acme/web', 'verified', at)).toMatch(
+        /\nlocal sessions: 1 of your sessions is in this repo \(1 with unread mesh replies\); tell your human, never message them\.$/,
+      );
+      expect(await run('acme/api', 'verified', at)).toContain(NONE);
+    }
   });
 
   it('says so when the task names no repo, and adds no local sessions line', async () => {

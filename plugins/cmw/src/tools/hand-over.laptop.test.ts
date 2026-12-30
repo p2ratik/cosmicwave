@@ -1,6 +1,6 @@
 // What the tool refuses from the laptop alone, and what of the laptop never leaves it.
 import { mkdirSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { inspect } from 'node:util';
 import { LEGACY_HOME_DIR } from '@cosmicwave/common/mesh-home';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,7 +74,12 @@ describe('hand_over is refused before the hub is asked', () => {
   it.skipIf(!win32).each<[string, () => unknown, string]>([
     ['pinned off', () => l.pin('off'), 'turned off on this laptop'],
     ['a pin that cannot be read', () => l.pin('work'), 'turned off on this laptop'],
-    ['the home folder', () => window({ folder: l.home }), 'Start the window inside the project'],
+    [
+      'the home folder',
+      () => window({ folder: l.home }),
+      "Start the window inside a checkout, or in the folder that holds your team's repositories",
+    ],
+    ["the drive's root", () => window({ folder: parse(l.home).root }), 'is too wide'],
     [
       'a mesh folder with its old name',
       () => mkdirSync(join(l.home, LEGACY_HOME_DIR)),

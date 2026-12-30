@@ -104,11 +104,12 @@ function list(place: Place): Listed[] {
   });
 }
 
-/** The facts of every conversation of one project; no other project's file is opened. */
-export function readFacts(place: Place, project: string): Facts[] {
+/** The facts of every conversation of the agent, whatever its project: a file's name has only a hash
+ * of that, so the folder is known once it is read. Opens no note. */
+export function readFacts(place: Place): Facts[] {
   return list(place)
-    .filter((f) => f.kind === 'facts' && f.project === project && !f.staged)
-    .map((f) => readFactsOf(place, project, f.conversation))
+    .filter((f) => f.kind === 'facts' && !f.staged)
+    .map((f) => readFactsOf(place, f.project, f.conversation))
     .filter((facts) => facts !== null);
 }
 

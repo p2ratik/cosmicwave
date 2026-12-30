@@ -46,10 +46,8 @@ export function stateOf(
 }
 
 export interface ReceiveContext extends StateContext {
-  /** The root of the window's own project, or null for none. */
-  project: string | null;
-  /** `projectOf`: both folders are resolved anew, whatever a file's name says. */
-  rootOf(folder: string): string | null;
+  /** `rootWithin` for the window: both folders are resolved anew, whatever a file's name says. */
+  within(folder: string): string | null;
   pin: HandOverLevel | null;
 }
 
@@ -59,10 +57,9 @@ export type Refusal = 'pin' | 'project' | 'closed' | 'unreachable';
 /** The first check that keeps the window from asking this session, or null when it may. */
 export function refusalOf(facts: Facts, record: LocalSession, ctx: ReceiveContext): Refusal | null {
   if (ctx.pin === 'off') return 'pin';
-  const { project, rootOf } = ctx;
-  // Exactly the same root: never fold case here (work/project.ts).
-  const same = [record.projectDir, facts.folder].every((folder) => rootOf(folder) === project);
-  if (project === null || !same) return 'project';
+  // Both count, and in one project: the note is filed under the facts', the session runs in the record's.
+  const root = ctx.within(facts.folder);
+  if (root === null || ctx.within(record.projectDir) !== root) return 'project';
   const { state } = stateOf(facts, record, ctx);
   return state === 'open' ? null : state;
 }

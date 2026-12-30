@@ -58,7 +58,10 @@ const deps = (project: string | null) => ({
 });
 beforeEach(() => mkdirSync(join(root, 'home')));
 
-const NONE = "local sessions: none of your sessions in this window's project are in this repo.";
+const NONE =
+  "local sessions: none of your sessions in or below this window's folder are in this repo.";
+const TWO =
+  'local sessions: 2 of your sessions are in this repo (0 with unread mesh replies); tell your human, never message them.';
 const ONE =
   'local sessions: 1 of your sessions is in this repo (0 with unread mesh replies); tell your human, never message them.';
 
@@ -89,9 +92,7 @@ describe('localSessionsLine', () => {
       mkdirSync(site, { recursive: true });
       record(site);
     }
-    expect(localSessionsLine('acme/web', deps(web))).toBe(
-      'local sessions: 2 of your sessions are in this repo (0 with unread mesh replies); tell your human, never message them.',
-    );
+    expect(localSessionsLine('acme/web', deps(web))).toBe(TWO);
     expect(localSessionsLine('acme/api', deps(web))).toBe(NONE);
   });
 
@@ -104,13 +105,37 @@ describe('localSessionsLine', () => {
     expect(localSessionsLine('acme/web', deps(clone))).toBe(ONE);
   });
 
-  it('compares projects exactly, never folding their case', () => {
+  it('in a folder of repositories, counts by the origin each session itself is in', () => {
+    const web = checkout('work/web', 'git@github.com:Acme/Web.git');
+    const api = checkout('work/api', 'git@github.com:Acme/Api.git');
+    const site = join(web, 'apps', 'site');
+    const notes = join(root, 'work', 'notes');
+    for (const at of [site, notes]) mkdirSync(at, { recursive: true });
+    for (const folder of [site, api, notes]) record(folder);
+    record(checkout('work2', 'git@github.com:Acme/Web.git'));
+    const work = join(root, 'work');
+    expect(localSessionsLine('acme/web', deps(work))).toBe(ONE);
+    expect(localSessionsLine('acme/api', deps(work))).toBe(ONE);
+    expect(localSessionsLine('acme/docs', deps(work))).toBe(NONE);
+    // A worktree beside its checkout, and a second clone: of the same repository, and below.
+    record(worktree(web, 'wt', join(work, 'web-wt')));
+    expect(localSessionsLine('acme/web', deps(work))).toBe(TWO);
+  });
+
+  it("a repository inside the window's checkout is counted as its own, not as the checkout's", () => {
+    const web = checkout('web', 'git@github.com:Acme/Web.git');
+    record(checkout('web/vendor/lib', 'git@github.com:Acme/Lib.git'));
+    expect(localSessionsLine('acme/web', deps(web))).toBe(NONE);
+    expect(localSessionsLine('acme/lib', deps(web))).toBe(ONE);
+  });
+
+  it('compares folders exactly, never folding their case', () => {
     const web = checkout('web', 'git@github.com:Acme/Web.git');
     record(web);
     expect(localSessionsLine('acme/web', deps(join(root, 'WEB')))).toBe(NONE);
   });
 
-  it('says none when no session of the project is in the repo, or there are no records', () => {
+  it('says none when no session of the window is in the repo, or there are no records', () => {
     const api = checkout('api', 'git@github.com:Acme/Api.git');
     record(api);
     expect(localSessionsLine('acme/web', deps(api))).toBe(NONE);
@@ -122,7 +147,7 @@ describe('localSessionsLine', () => {
   it('says unknown when the window is in no project', () => {
     record(checkout('web', 'git@github.com:Acme/Web.git'));
     expect(localSessionsLine('acme/web', deps(null))).toBe(
-      'local sessions: unknown. This window was started in a folder that holds several projects; start it inside one to see your sessions there.',
+      "local sessions: unknown. This window's folder is too wide or can't be read (your home folder, one above it, a drive's root or a network folder); started in a checkout, or in the folder that holds your team's repositories, it counts your sessions there.",
     );
   });
 });

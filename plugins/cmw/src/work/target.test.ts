@@ -68,10 +68,17 @@ describe('stateOf', () => {
 });
 
 describe('mayReceive', () => {
-  const rootOf = (folder: string) => (folder.startsWith('/work/app') ? '/work/app' : null);
-  const ctx = { project: '/work/app', rootOf, alive: true, accepts: false, pin: null };
+  // Of a window in /work: two repositories, and nothing else.
+  const roots = ['/work/app', '/work/web'];
+  const within = (folder: string) => roots.find((r) => `${folder}/`.startsWith(`${r}/`)) ?? null;
+  const ctx = { within, alive: true, accepts: false, pin: null };
 
-  it('a session of the same project, wherever in it, with no pin or one that allows answers', () => {
+  it('one in another repository that the window counts too', () => {
+    const web = [facts({ folder: '/work/web/src' }), record({ projectDir: '/work/web' })] as const;
+    expect(mayReceive(...web, ctx)).toBe(true);
+  });
+
+  it('a session the window counts, wherever in its project, with no pin or one that allows answers', () => {
     expect(mayReceive(facts(), record(), ctx)).toBe(true);
     expect(mayReceive(facts(), record(), { ...ctx, pin: 'answer' })).toBe(true);
     const worktree = '/work/app/.claude/worktrees/x';
@@ -82,12 +89,12 @@ describe('mayReceive', () => {
 
   it.each<[string, string, Partial<Facts>, Partial<LocalSession>, Partial<typeof ctx> | object]>([
     ['the pin is off', 'pin', {}, {}, { pin: 'off' }],
-    ['the window is in another project', 'project', {}, {}, { project: '/work/web' }],
-    ['the window is in no project', 'project', {}, {}, { project: null }],
-    ['no folder is in a project', 'project', {}, {}, { project: null, rootOf: () => null }],
+    ['neither folder counts for the window', 'project', {}, {}, { within: () => null }],
+    ['the folder in the record does not', 'project', {}, { projectDir: '/other/web' }, {}],
+    ['the folder in the facts does not', 'project', { folder: '/other/web' }, {}, {}],
+    // Both count, but the note and the facts are then not the ones of the session that runs.
     ['the record names another project', 'project', {}, { projectDir: '/work/web' }, {}],
     ['the facts name another project', 'project', { folder: '/work/web' }, {}, {}],
-    ['roots that differ in case', 'project', {}, {}, { project: '/work/App' }],
     ['it is closed', 'closed', { endedAt: ago(1000) }, {}, {}],
     ['it cannot be reached', 'unreachable', { mode: 'plan' }, {}, {}],
   ])('not when %s', (_what, check, f, r, c) => {

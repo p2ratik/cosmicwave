@@ -21,12 +21,14 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    ask them to confirm their private sessions use the same one. If they don't, stop: they run
    `/cmw:window` in a session under that folder instead.
 3. Ask for the team folder (default "$ARGUMENTS", else the current folder). Say what the choice
-   decides: a window hands a teammate's question only to the user's own sessions in its own project.
-   Started inside a checkout, that is every session in that checkout and the worktrees inside it, and
-   it can count them too. Started in the folder that holds all the repos, it still takes team work for every
-   one of them, but that folder counts as a project of its own: only a session started in exactly that
-   folder can be handed a question, none in the repos below. Recommend the project's checkout if the team works in one repo, else the folder that holds
-   them. They can start it elsewhere on any day: `claude-mesh` starts in the folder they are in.
+   decides: a window hands a teammate's question only to the user's own sessions in or below its folder,
+   and counts only those. Started inside a checkout, that is every session in that checkout. Started in
+   the folder that holds all the repos, it is every session in any of them. Say the risk of that too: a
+   question about one repo can then reach a session that works in another, and its answer goes to the
+   team; whoever wants the repos kept apart starts the window inside one. The home folder, a drive's root
+   and a network folder are too wide: there it finds no session. Recommend the project's checkout if
+   the team works in one repo, else the folder that holds them. They can start it elsewhere on any day:
+   `claude-mesh` starts in the folder they are in.
 4. Ask for the exact test command lines. Explain that they run without a prompt on the window's own
    branches and with a prompt on everyone else's. Suggest the repo’s install command (such as
    `pnpm install --frozen-lockfile`) as one of them: a new worktree has no dependencies. Each is

@@ -12,7 +12,7 @@ import { levelNotice } from './level';
 
 const NOTICE =
   "The team's hand-over level is now **answer** (it was off). Your mesh window may now pass " +
-  "teammates' questions to the session of yours that knows the answer, in the same project. If " +
+  "teammates' questions to the session of yours in or below its folder that knows the answer. If " +
   'this laptop accepts messages between sessions, that includes sessions with permission prompts ' +
   'off. Questions under a thread that a session already holds reach it as before. To turn the new ' +
   'part off on this laptop, type /cmw:hand-over off in any session but the mesh window. ' +

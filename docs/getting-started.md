@@ -204,11 +204,14 @@ written before it joined; if it can't find them, it asks you to run it in a new 
 for:
 - your team's folder. We recommend the folder that holds the team's repos, so every repo is in
   reach; one repo checkout works too, and is better if your team works in one repo. The window hands a
-  teammate's question only to your own sessions in its own project
-  ([below](#three-kinds-of-session)). Started inside a checkout, that is every session in that
-  checkout, and it can tell you how many of them work in a task's repo. Started in the folder of all
-  repos, it still takes team work for each, but can ask only a session you started in exactly that
-  folder, none in the repos below.
+  teammate's question only to your own sessions in or below its folder
+  ([below](#three-kinds-of-session)), and tells you how many of them work in a task's repo. Started
+  inside a checkout, that is every session in that checkout; started in the folder of all repos, every
+  session in any of them. A worktree or a link counts by where its files really are.
+  **What the wider folder risks:** a question about one repo can reach a session that works in another,
+  and what that session knows can go into an answer the whole team reads. The window chooses by the work
+  notes, and nothing checks which repo a question is about. To keep repos apart, start the window inside
+  one. Your home folder, a drive's root and a network folder are too wide: from there it finds no session.
 - the exact test commands the window may run on its own branches, such as
   `pnpm install --frozen-lockfile` and `pnpm test`. Only these exact strings run without a prompt
   in manual mode; in auto mode other commands on its own branches go to auto mode's checks. Each
@@ -400,7 +403,7 @@ runs. It answers with `reply` in that thread.
   the answer.
 
 **Your window hands questions to the session that knows** (on Windows only for now). When a teammate
-asks something your mesh window can't answer, it looks at your open sessions in its project. If the
+asks something your mesh window can't answer, it looks at your open sessions in or below its folder. If the
 work note of one plainly covers the question, or one holds a thread on the topic, the window hands it
 over: that session gets a pointer as
 above, reads the question and answers in the same thread. If it can't be handed over, the window tells
@@ -443,8 +446,8 @@ mesh window is set up.
 - Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
 - They are for your own mesh window, which reads them to choose who gets a question (above). It sees only
-  sessions in the project it was started in: from a folder that holds several projects it finds none of
-  theirs, only one started in exactly that folder.
+  sessions in or below the folder it was started in ([which folder to choose](#your-mesh-window)). To
+  find them it reads the facts of all your sessions on this laptop, and only those sessions' notes.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 

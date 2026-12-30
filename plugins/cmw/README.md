@@ -134,8 +134,9 @@ setting), Claude Code starts it in manual mode. Secrets and personal data are re
 mode.
 
 **Start it each day** in a terminal, in the folder that holds your team's repos or inside one checkout. It
-hands teammates' questions only to your sessions in its own project: from inside a checkout, those in
-that checkout; from the folder of all repos, only one started in exactly that folder.
+hands teammates' questions only to your sessions in or below its folder: from inside a checkout, those
+in that checkout; from the folder of all repos, those in any of them. There, a question about one repo can
+reach a session that works in another; start the window inside one repo to keep them apart.
 
 ```bash
 claude-mesh                        # in the current folder
@@ -204,8 +205,8 @@ after `/clear` and after compaction, and `activate` repeats them.
   reads a thread (`thread`) before answering a reply meant for its earlier session.
 - Before it starts a task it reads the task and its thread, asks the creator anything unclear,
   and checks for overlap: leases, everyone's tasks, and `task_get`'s count of your private
-  sessions in that repo. It counts only those in the window's own project, so a window started in a
-  folder of several repos says `unknown`. It tells you; it never messages your sessions.
+  sessions in that repo. It counts only those in or below the window's folder, and says `unknown` in
+  your home folder, a drive's root or a network folder. It tells you; it never messages your sessions.
 - A teammate's question it can't answer it hands to your private session whose work note plainly covers
   it, or that holds a thread on the topic ([below](#other-sessions)). When it can't, it tells the asker to
   ask again under the thread such a session holds, or, without one, asks you. Its rules say never to
@@ -254,7 +255,7 @@ Every other session starts **private** (inactive): the tools work, but nothing i
 and teammates do not see it. It can `ask` a teammate, and the answer comes back to it. A teammate's
 question in a new thread under one it holds (one it started, or took with `/cmw:take`) comes to it
 too, while your mesh window runs, and is that session's to answer. And on Windows the window can hand it a
-teammate's question on a topic it knows, when both are in the same project; that comes by the
+teammate's question on a topic it knows, when it is in or below the window's folder; that comes by the
 pointer only. The session is told to answer such a question and do nothing else for it, and the guard
 refuses it edits and commands until it has replied, you type a prompt or 10 minutes pass, unless
 you started the turn by typing or handing over is `off` ([above](#your-mesh-window)). They arrive like this:
@@ -436,7 +437,7 @@ keeps none itself). The plugin never sends them to the hub, a log or a teammate;
 teammates see. [Where they are kept, and their limits](../../docs/security.md#sessions-and-per-session-delivery).
 
 `hand_over` works in the mesh window only, and on Windows only for now. For a teammate's question the
-window can't answer, it lists your sessions in the window's project with their work notes; called
+window can't answer, it lists your sessions in or below the window's folder with their work notes; called
 again with one of them, it sends that session a pointer to the thread, and the session answers there.
 [What the window checks, and what leaves the laptop](../../docs/security.md#reply-pointers-the-relay).
 

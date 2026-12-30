@@ -50,8 +50,8 @@ nothing yourself. Your rules give the exact forms the guard passes: use them to 
    hub or a rule. No checkout named: ask your human for the path. Never clone.
 3. Check for overlap: `leases(repo)`, `task_list(assignee: "all")`, and task_get's
    `local sessions:` line. That line counts only your human's sessions that run the mesh
-   plugin in this window's own project (`unknown` when it was started in a folder of several
-   projects), so it is never the whole picture. Tell your human about any overlap in one line, and
+   plugin in or below this window's folder (`unknown` when that is a home folder, a drive's root or
+   a network folder), so it is never the whole picture. Tell your human about any overlap in one line, and
    never message their sessions.
 4. `task_act(accept)` when you start the task, not before: accept moves it to in progress. Tasks
    that wait their turn stay assigned, with a queued note (below). Decline or hand off at once what
@@ -70,7 +70,7 @@ nothing yourself. Your rules give the exact forms the guard passes: use them to 
    isn't its work, or the asker says it already tried that thread (never send anyone round twice).
    Your own human's question you always answer yourself.
 3. **Hand it over** when you don't know, before you guess, or tell the asker to wait:
-   `hand_over(thread_id)` lists your human's sessions in this project with their notes. Pick one
+   `hand_over(thread_id)` lists your human's sessions in or below this window's folder with their notes. Pick one
    only if its note plainly covers the question, or if `thread_search` named it as the live private
    holder of a thread on this topic: you get one choice per message. If two fit, the one whose note is
    closest to the question; if they are equal, the one with the newest prompt. Call `hand_over` again

@@ -20,7 +20,7 @@ with the owner's permission mode and sign-ins.
 - **Sessions write a note.** `work_note` keeps two lines on the laptop: what the session does now, and
   what it can answer about. The plugin sends them nowhere. The mesh window keeps none.
 - **The window picks, and never guesses.** `hand_over(thread_id)` asks the hub whether the thread
-  may go, then lists the human's sessions in the window's project with their notes. With a session's id
+  may go, then lists the human's sessions in or below the window's folder with their notes. With a session's id
   it hands the thread to that one: one whose note plainly covers the question, or that already holds a
   thread on the topic. The window gets one choice per message. When none fits, or nothing can be
   handed over, it sends the asker to the thread a live private session holds on the topic (ADR 0018),
@@ -30,9 +30,14 @@ with the owner's permission mode and sign-ins.
   that same agent. Never a task, a review, a plan, a broadcast, anything external, or a thread this
   agent opened. It says in the thread
   that the question was passed on, and nothing about a session.
-- **The laptop checks what the hub can't know:** the same project, compared exactly as the disk spells
-  it, the session's process and permission mode, and the laptop's pin. A refusal tells the hub nothing
-  about the session.
+- **The laptop checks what the hub can't know:** that the session is in or below the window's folder, its
+  process and permission mode, and the laptop's pin. A refusal tells the hub nothing about the session.
+- **The window's folder is its reach.** That is the checkout it was started in, or outside one the folder
+  itself, so the folder that holds a team's repositories reaches the sessions of each. Both folders are
+  compared where the disk really has them, part by part and exactly as it spells them. Nothing beside or
+  above the window's folder counts, nor anything whose place is in doubt. A home folder, a drive's root and
+  a network folder are too wide to count for anyone. The price: a question about one repository can reach
+  a session that works in another.
 - **The mode comes from a prompt.** Claude Code names it only there, so a session is asked after its first
   prompt. After `/clear` or `/resume` in a running Claude Code it is asked at once, by the mode seen at
   that process's last prompt. The exception is a resumed conversation that was last in plan mode, or whose
@@ -74,6 +79,9 @@ with the owner's permission mode and sign-ins.
   window to unguarded sessions, which its guard exists to refuse, and the answer would lose its author.
 - **The thread becomes the session's.** Then `off` would no longer stop what follows, and a wrong choice
   would stay until somebody noticed.
+- **Only sessions of the window's own checkout.** Most people keep a team's repositories side by side and
+  start one window above them, and that window could then ask nobody. Whoever wants the narrower reach
+  starts the window inside one checkout.
 - **No time limit, as in ADR 0018.** There the asker chose the thread. Here the window chose, and may
   have chosen badly.
 - **Leave out sessions with permission prompts off.** They are asked only where their owner accepts
@@ -89,9 +97,9 @@ with the owner's permission mode and sign-ins.
   read in a turn the owner started. See
   [security.md](../security.md#teammates-questions-in-private-sessions-the-threats).
 - The notes are read by the window's model, which could repeat one. Only a rule forbids it.
-- A window hands over only within its own project: the checkout it was started in. One in the folder that
-  holds several takes team work as before, but that folder is a project of its own, so it can ask only
-  a session started in exactly that folder, and none in the checkouts below.
+- Where the window is started decides who can be asked. Above several repositories nothing checks which of
+  them a question is about: the window goes by the notes, and what a session knows of one repository can
+  go into an answer about another, which the whole team reads.
 - Every session but the window is asked for a note now and then, which costs a line in its prompt and
   a tool call.
 - Tools on the hold's list that started no guard before now start one, in every session.

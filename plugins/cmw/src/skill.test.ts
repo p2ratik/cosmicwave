@@ -125,8 +125,10 @@ describe('the skill: a question handed over', () => {
   it('tells who sets up a window what each folder can hand over, and when a pointer is dropped', () => {
     const setup = readFileSync(join(import.meta.dirname, '../skills/window/SKILL.md'), 'utf8');
     const text = setup.replace(/\s*\n\s*/g, ' ');
-    expect(text).toContain('started in exactly that folder');
-    expect(text).toContain('still takes team work');
+    expect(text).toContain('sessions in or below its folder');
+    expect(text).toContain('it is every session in any of them');
+    expect(text).toContain('can then reach a session that works in another');
+    expect(text).toContain('starts the window inside one');
     expect(text).not.toContain('hands nothing over');
     expect(text).not.toContain('nothing is handed over');
     expect(text).toContain('`hold` or `refuse`');

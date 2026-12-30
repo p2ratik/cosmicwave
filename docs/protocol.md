@@ -429,7 +429,7 @@ the mesh is paused, it waits. `forwarded: false` ends the hand-over as `refused`
 hub tries again at the next tick.
 
 Before it pushes one, the window's plugin also checks what only its laptop knows: the pin, that the
-session is in the window's project, that it is still there, and its permission mode
+session is in or below the window's folder, that it is still there, and its permission mode
 ([security.md](security.md#reply-pointers-the-relay)). When any of that fails, or the pointer can't
 be written down or pushed, the reason is always `not allowed on this laptop`, so the hub learns
 nothing about the session. A window whose guard is older than 0.10.0 refuses every hand-over, saying

@@ -318,8 +318,8 @@ Run `pnpm check` before calling anything done.
     inside the thread. `mesh validate` warns about other services that can act as humans.
   - Context: a private session's `task_create` reaches the window, its description a redacted
     handoff note. Thread headers show `parent`, `task_list` takes `all`, and the window's
-    `task_get` counts the human's private sessions in the task's repo that are in the window's own
-    project.
+    `task_get` counts the human's private sessions in the task's repo that are in or below the window's
+    folder.
   - `peers` shows away sessions and when they close; closing a terminal sends `session.bye`; a new
     mesh window takes over away windows' threads; `window init` warns about a shell function or
     alias named `claude-mesh`.
@@ -412,13 +412,15 @@ Run `pnpm check` before calling anything done.
     last prompt, but not a resumed one that was last in plan mode or an unknown one, unless this process had
     it open before. After a resume the process's own `sess-…json` must name the conversation it left, since
     a fresh `claude --resume` looks the same. In doubt it is unknown until the first prompt.
-  - The folder rule (`work/project.ts`): two sessions are in one project only when their roots are the
-    same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.
+  - The folder rule (`rootWithin` in `work/project.ts`): a session counts for the window when its real
+    folder is the window's project root (the checkout, else the folder itself) or lies below it, compared
+    part by part as the disk spells it. In doubt it doesn't. The list, the check when the pointer goes and
+    `task_get`'s local sessions line all use it; the last counts by each session's own origin.
   - The pin (`work/{pin,set-pin}.ts`): `/cmw:hand-over off|answer|follow`, typed alone in any session
     but the window, keeps this laptop below the team's `handOver.level`. The prompt hook writes it
     (`~/.cosmicwave/hand-over.json`), never a mesh tool; `docs/security.md` lists what can undo it.
   - `hand_over` (`tools/hand-over.ts`, `work/list.ts`): the window's tool, on Windows only. After the
-    hub's yes it lists the human's sessions in this project with their notes, as quoted data; with a
+    hub's yes it lists the human's sessions in or below its folder with their notes, as quoted data; with a
     session it has the hub note the hand-over, then pushes the fixed pointer, or takes it back. The
     hub gets the thread, the session and the pin only.
   - The answer hold (`guard/{hold,side-doors}.ts`, `tools/answer-hold.ts`): while a private session has

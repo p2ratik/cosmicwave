@@ -63,12 +63,12 @@ describe('the two files of a conversation', () => {
     expect(writeNote(place, note())).toBe(true);
     expect(fs.readdirSync(place.dir).sort()).toEqual([FACTS_FILE, NOTE_FILE]);
     expect(readBoth()).toEqual([facts(), note()]);
-    expect(readFacts(place, PROJECT)).toEqual([facts()]);
+    expect(readFacts(place)).toEqual([facts()]);
   });
 
   it('are nothing when they are not there', () => {
     expect(readBoth()).toEqual([null, null]);
-    expect(readFacts(place, PROJECT)).toEqual([]);
+    expect(readFacts(place)).toEqual([]);
   });
 
   it.skipIf(process.platform === 'win32')(
@@ -111,7 +111,7 @@ describe('the two files of a conversation', () => {
     const { project, conversation } = facts({ [part]: bad });
     expect(readFactsOf(from, project, conversation)).toBeNull();
     expect(readNote(from, project, conversation)).toBeNull();
-    expect(readFacts(from, project)).toEqual([]);
+    expect(readFacts(from)).toEqual([]);
     expect(fs.lstatSync).not.toHaveBeenCalled();
   });
 
@@ -135,7 +135,7 @@ describe('a file someone else could have written', () => {
   ])('is ignored when its content names another: %o', (other) => {
     put2(JSON.stringify(facts(other)), JSON.stringify(note(other)));
     expect(readBoth()).toEqual([null, null]);
-    expect(readFacts(place, PROJECT)).toEqual([]);
+    expect(readFacts(place)).toEqual([]);
   });
 
   it.each(['', '{', 'null', '[]', '"text"', '{}', JSON.stringify(facts()).slice(0, -9)])(
@@ -143,7 +143,7 @@ describe('a file someone else could have written', () => {
     (text) => {
       put2(text, text);
       expect(readBoth()).toEqual([null, null]);
-      expect(readFacts(place, PROJECT)).toEqual([]);
+      expect(readFacts(place)).toEqual([]);
     },
   );
 
@@ -214,7 +214,7 @@ describe('a file someone else could have written', () => {
     fs.mkdirSync(at(NOTE_FILE));
     vi.mocked(fs.readFileSync).mockClear();
     expect(readBoth()).toEqual([null, null]);
-    expect(readFacts(place, PROJECT)).toEqual([]);
+    expect(readFacts(place)).toEqual([]);
     expect(fs.readFileSync).not.toHaveBeenCalled();
   });
 
@@ -231,29 +231,35 @@ describe('a file someone else could have written', () => {
     fs.mkdirSync(place.dir, { recursive: true });
     fs.symlinkSync(join(base, 'elsewhere.json'), at(FACTS_FILE), 'file');
     expect(readFactsOf(place, PROJECT, CONVERSATION)).toBeNull();
-    expect(readFacts(place, PROJECT)).toEqual([]);
+    expect(readFacts(place)).toEqual([]);
   });
 });
 
 describe('readFacts', () => {
-  it("gives every conversation of the project, and opens no other project's or agent's file", () => {
+  it("gives every conversation of the agent, in every project, and opens no note and no other agent's file", () => {
     const longer = `${AGENT}-${PROJECT}`; // Its names start as this agent's do for this project.
     const second = facts({ conversation: OTHER_CONVERSATION });
     writeFacts(place, facts());
     writeFacts(place, second);
     writeNote(place, note());
-    writeFacts(place, facts({ project: OTHER_PROJECT }));
+    const elsewhere = facts({ project: OTHER_PROJECT });
+    writeFacts(place, elsewhere);
     for (const agent of ['bob', longer]) writeFacts({ ...place, agentId: agent }, facts({ agent }));
     put(at(`${FACTS_FILE}.99.tmp`), JSON.stringify(facts()));
     expect(fs.readdirSync(place.dir)).toHaveLength(7);
 
     vi.mocked(fs.lstatSync).mockClear();
     vi.mocked(fs.readFileSync).mockClear();
-    const found = readFacts(place, PROJECT);
-    const byId = (a: { conversation: string }, b: { conversation: string }) =>
-      a.conversation.localeCompare(b.conversation);
-    expect(found.sort(byId)).toEqual([facts(), second].sort(byId));
-    const mine = [FACTS_FILE, FACTS_FILE.replace(CONVERSATION, OTHER_CONVERSATION)].map(at).sort();
+    const found = readFacts(place);
+    expect(found).toHaveLength(3);
+    expect(found).toEqual(expect.arrayContaining([facts(), second, elsewhere]));
+    const mine = [
+      FACTS_FILE,
+      FACTS_FILE.replace(CONVERSATION, OTHER_CONVERSATION),
+      FACTS_FILE.replace(PROJECT, OTHER_PROJECT),
+    ]
+      .map(at)
+      .sort();
     for (const touch of [fs.lstatSync, fs.readFileSync]) {
       expect(
         vi

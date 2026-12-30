@@ -324,7 +324,7 @@ Upgrade the hub first, then the plugins, soon after each other:
 
 Each member then updates the plugin, runs `/cmw:window` again (the window's settings have new rules)
 and restarts the window and their open sessions. A window hands questions
-only to [sessions in its own project](getting-started.md#your-mesh-window), on Windows only for now.
+only to [sessions in or below its folder](getting-started.md#your-mesh-window), on Windows only for now.
 
 ## Checking and changing a setup deploy
 
