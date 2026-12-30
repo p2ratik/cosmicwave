@@ -59,6 +59,8 @@ export interface AgentEnv {
   home?: string;
   /** Set last, e.g. the mesh window marker or a CLAUDE_PLUGIN_DATA of the test's own. */
   extraEnv?: Record<string, string>;
+  /** What Node runs in the place of the bundled plugin's server, with its arguments. */
+  args?: string[];
 }
 
 /**
@@ -80,7 +82,7 @@ export async function spawnAgent(env: AgentEnv): Promise<Agent> {
   const dataDir = mkdtempSync(join(tmpdir(), 'am-e2e-data-'));
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [PLUGIN],
+    args: env.args ?? [PLUGIN],
     env: {
       ...inherited,
       // Never the real home: the plugin moves ~/.agentmesh to ~/.cosmicwave when it starts.
