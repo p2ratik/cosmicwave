@@ -21,6 +21,9 @@ export const CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  */
 export const CLAUDE_SESSION_SLACK_MS = 60_000;
 
+/** Each prompt waits for the write: a file that can't be replaced may cost it this long, no more. */
+const GIVE_UP_MS = 500;
+
 /** Records left behind by a crash are deleted after this long. */
 const RECORD_MAX_AGE_MS = 24 * 3600_000;
 /** These conversation records, the private sessions' own (relay/local-session.ts) and their answer
@@ -35,7 +38,9 @@ export function claudeSessionFile(pid: unknown): string | null {
 }
 
 /** Writes the record (0600); nothing for a bad process id. Without a good conversation id, as from an
- * input the hook couldn't read, the old record stays but is no longer the owner's. */
+ * input the hook couldn't read, the old record stays but is no longer the owner's. A compaction runs in
+ * the middle of a turn, so its own conversation's record is left alone: rewriting it could undo what a
+ * prompt's hook writes beside it, and a new time could revive a record the server had rejected. */
 export function writeClaudeSession(
   dir: string,
   pid: unknown,
@@ -48,12 +53,13 @@ export function writeClaudeSession(
   const id = input.session_id;
   if (typeof id !== 'string' || !CLAUDE_SESSION_ID.test(id)) {
     const old = readRecord(file);
-    if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }));
+    if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }), GIVE_UP_MS);
     return;
   }
+  if (input.source === 'compact' && readRecord(file)?.session_id === id) return;
   const source = typeof input.source === 'string' ? input.source.slice(0, 32) : null;
   const record = { session_id: id, source, owner: input.owner === true, at: now.toISOString() };
-  if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record));
+  if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record), GIVE_UP_MS);
 }
 
 /** A record's parsed contents, or null when it is missing or not JSON. */

@@ -1238,7 +1238,8 @@ steers.
     Which of the two happens has not been seen.
   - In doubt the hold starts: no record, a broken one, one of another process, one written more than 60 s
     before the plugin's server started, one of an older hook, or a prompt the hook couldn't read. A
-    session start counts as no prompt, the one after a compaction included.
+    session start counts as no prompt. A compaction inside the conversation is not a new turn: whose
+    turn it is stays as it was.
 - **Only while handing over is on,** for the team and on this laptop. While `handOver.level` is `off`, the
   hub marks no thread. While this laptop's pin is `off`, the plugin ignores the mark: it writes no hold,
   shows the thread without the sentence that a question is only ever answered, and the guard refuses
@@ -1303,7 +1304,10 @@ steers.
   thread is then the session's own, and later questions there come without the hold.
 - **What the reply says.** It goes to the team as it is, after secret redaction.
 - **A prompt that only looks like the owner's.** Claude Code doesn't tell the hook who submitted a
-  prompt. A scheduled one ends the hold, and none starts in its turn.
+  prompt. Any automatic prompt whose beginning the plugin doesn't know counts as the owner's, a scheduled
+  one for example: it ends the hold, and none starts in its turn. The other way round, a background task's
+  report that arrives in the middle of what the owner ordered counts as a new prompt that isn't theirs, so
+  the hold can come back before that work is done.
 - **What already runs.** A command started before the read goes on.
 - **Waiting.** After 10 minutes the session is free, answered or not.
 - **A process that can delete or change the file,** or set the pin to `off`: any program of the same user,

@@ -315,6 +315,7 @@ function promptContext({
 import { readdirSync as readdirSync2, readFileSync as readFileSync5, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
 import { join as join5 } from "node:path";
 var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var GIVE_UP_MS2 = 500;
 var RECORD_MAX_AGE_MS = 24 * 36e5;
 var RECORD_FILE = /^(?:cc-\d{1,10}|sess-[a-z0-9_-]+|hold-\d{1,10})\.json(?:(?:\.\d+)?\.tmp)?$/;
 function claudeSessionFile(pid) {
@@ -329,12 +330,13 @@ function writeClaudeSession(dir, pid, input, now) {
   const id = input.session_id;
   if (typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) {
     const old = readRecord(file);
-    if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }));
+    if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }), GIVE_UP_MS2);
     return;
   }
+  if (input.source === "compact" && readRecord(file)?.session_id === id) return;
   const source = typeof input.source === "string" ? input.source.slice(0, 32) : null;
   const record = { session_id: id, source, owner: input.owner === true, at: now.toISOString() };
-  if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record));
+  if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record), GIVE_UP_MS2);
 }
 function readRecord(file) {
   try {
@@ -977,7 +979,7 @@ import { rmSync as rmSync5 } from "node:fs";
 import { join as join7 } from "node:path";
 var COMMAND = /^\/cmw:hand-over (off|answer|follow)[ \r\n]*$/;
 var MAX_BYTES = 1024;
-var GIVE_UP_MS2 = 500;
+var GIVE_UP_MS3 = 500;
 function pinCommand(prompt) {
   const word = typeof prompt === "string" ? COMMAND.exec(prompt)?.[1] : void 0;
   return word ?? null;
@@ -1003,7 +1005,7 @@ function writePin(dir, command) {
   }
   makeStateDir(dir);
   replaceFile(file, `${JSON.stringify({ version: 1, level: command })}
-`, GIVE_UP_MS2);
+`, GIVE_UP_MS3);
 }
 
 // src/work/remind.ts

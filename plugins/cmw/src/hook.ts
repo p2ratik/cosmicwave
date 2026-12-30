@@ -136,7 +136,8 @@ function promptLine(prompt: unknown, dirs: readonly string[]): Added | null {
  * The conversation id by `CLAUDE_PID`, for this process's MCP server; best effort. Written at each
  * prompt too: a server that started late (a join, a restart) takes the start's record for a dead
  * process's, and the hook can't tell when that server started. A prompt also says whether it may be
- * the owner's; a start, or an input that can't be read, never does.
+ * the owner's; a start, or an input that can't be read, never does. A compaction is no new turn: it
+ * leaves its conversation's record as the last prompt wrote it.
  */
 function recordConversation(dir: string, input: Input | null): void {
   const pid = process.env.CLAUDE_PID;

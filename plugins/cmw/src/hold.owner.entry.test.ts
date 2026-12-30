@@ -142,6 +142,16 @@ it('a session start is not a prompt; the next one typed is', async () => {
   expect(await read()).toBeNull();
 }, 60_000);
 
+it('a compaction in the middle of the owner’s turn does not end it, nor make another turn theirs', async () => {
+  const read = await session();
+  prompt(TYPED);
+  event('SessionStart', { source: 'compact' });
+  expect(await read()).toBeNull();
+  prompt(POINTER);
+  event('SessionStart', { source: 'compact' });
+  expect(await read()).toBe('thr-41');
+}, 60_000);
+
 it('writes down whose prompt it seems to be, and nothing of its text', () => {
   const record = () => JSON.parse(readFileSync(join(data, `cc-${PID}.json`), 'utf8'));
   const base = { session_id: ID, source: 'prompt', at: expect.any(String) };

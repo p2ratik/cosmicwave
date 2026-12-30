@@ -1,4 +1,5 @@
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -116,6 +117,39 @@ describe('the conversation record', () => {
     writeClaudeSession(dir, 4242, { session_id: undefined, source: undefined }, later);
     const record = JSON.parse(readFileSync(join(dir, 'cc-4242.json'), 'utf8'));
     expect(record).toEqual({ ...typed, owner: false, at: NOW.toISOString() });
+  });
+
+  it('a compaction leaves the record of its own conversation as it is', () => {
+    const file = join(dir, 'cc-4242.json');
+    const start = new Date(NOW.getTime() + 90_000);
+    const compact = (session_id = UUID) =>
+      writeClaudeSession(dir, 4242, { session_id, source: 'compact' }, start);
+    for (const owner of [true, false]) {
+      writeClaudeSession(dir, 4242, { session_id: UUID, source: 'prompt', owner }, NOW);
+      const before = readFileSync(file, 'utf8');
+      compact();
+      expect(readFileSync(file, 'utf8')).toBe(before);
+    }
+    // A server that takes the prompt's record for a dead process's still does.
+    expect(readClaudeSession(dir, 4242, start.getTime())).toBeNull();
+    const next = '7d1e0c3a-2b4f-4e6a-8c9d-1a2b3c4d5e6f';
+    const at = start.toISOString();
+    writeClaudeSession(dir, 4242, { session_id: UUID, source: 'prompt', owner: true }, NOW);
+    compact(next);
+    const nobodys = { session_id: next, source: 'compact', owner: false, at };
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(nobodys);
+    rmSync(file);
+    compact();
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...nobodys, session_id: UUID });
+  });
+
+  // Every prompt waits for this write. Windows refuses to rename onto a folder as onto a busy file.
+  it('gives up soon when the record cannot be replaced', () => {
+    mkdirSync(join(dir, 'cc-4242.json'));
+    const began = Date.now();
+    expect(() => writeClaudeSession(dir, 4242, input, NOW)).toThrow();
+    expect(Date.now() - began).toBeLessThan(1_500);
+    expect(readdirSync(dir)).toEqual(['cc-4242.json']);
   });
 
   it('prunes records older than a day, and nothing else', () => {
