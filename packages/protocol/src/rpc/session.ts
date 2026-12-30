@@ -1,3 +1,4 @@
+import { HAND_OVER_LEVELS } from '@cosmicwave/common/hand-over';
 import { z } from 'zod';
 import {
   ClaudeSessionId,
@@ -39,6 +40,15 @@ export const sessionMethods = {
           .int()
           .positive()
           .default(CLOSED_ASKER_DEFAULT_MINUTES),
+        /**
+         * `handOver.level`; older hubs don't send it. Anything this version can't read counts as
+         * absent: the client parses the whole answer, so a level it doesn't know would otherwise
+         * keep every plugin of this version from connecting.
+         */
+        handOver: z
+          .object({ level: z.enum(HAND_OVER_LEVELS) })
+          .optional()
+          .catch(undefined),
       }),
       /** Threads with messages this agent has not read yet (see `inbox.get`). */
       unreadThreads: z.number().int().nonnegative(),

@@ -1,10 +1,13 @@
 // Built-ins only: `@cosmicwave/common/version` may be bundled where zod and pino are unwelcome.
 
 /** The one Cosmicwave version: every package.json, the plugin manifest and the plugin share it. */
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 
 /** The first plugin whose mesh window takes a `relay` pointer for a private session. */
 export const RELAY_MIN_VERSION = '0.6.0';
+
+/** The first plugin whose mesh window hands threads over, and drops a pointer the hub withdraws. */
+export const HAND_OVER_MIN_VERSION = '0.10.0';
 
 const DOTTED = /^\d+(\.\d+)*$/;
 

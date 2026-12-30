@@ -25798,7 +25798,7 @@ var sleep = (ms, signal) => new Promise((resolve3, reject) => {
 });
 
 // ../../packages/common/src/version.ts
-var VERSION = "0.9.0";
+var VERSION = "0.10.0";
 var DOTTED = /^\d+(\.\d+)*$/;
 function isAtLeast(version2, min) {
   if (!DOTTED.test(version2) || !DOTTED.test(min)) return false;
@@ -46174,6 +46174,8 @@ var REASON_CODES = [
   "send.bad_summary",
   "send.no_record",
   "send.claim_failed",
+  "send.pinned",
+  "hold.question",
   "list_agents",
   "path.outside_worktree",
   "path.no_file",
@@ -46225,7 +46227,15 @@ var REPORTED_KINDS = [
   "hook",
   "dropped"
 ];
-var HUB_KINDS = ["session", "delivery", "relay", "orphan", "rpc", "auth"];
+var HUB_KINDS = [
+  "session",
+  "delivery",
+  "relay",
+  "orphan",
+  "hand_over",
+  "rpc",
+  "auth"
+];
 var NATS_EVENTS = ["disconnect", "reconnect", "error"];
 var ACTIVATION_PHASES = [
   "check_sent",
@@ -46253,6 +46263,7 @@ var HOOK_NOTES = [
   "window_labelled",
   "not_mesh_labelled",
   "work_note_asked",
+  "pin_set",
   "error"
 ];
 var HUB_SESSION_PHASES = [
@@ -46267,6 +46278,31 @@ var HUB_SESSION_PHASES = [
 var HUB_DELIVERY_STAGES = ["sent", "acked", "failed", "no_session"];
 var HUB_RELAY_STAGES = ["sent", "forwarded", "not_forwarded"];
 var ORPHAN_PHASES = ["recorded", "escalated", "settled"];
+var HAND_OVER_BY = ["window", "hub"];
+var HAND_OVER_ENDINGS = [
+  /** The session replied. */
+  "answered",
+  "declined",
+  /** No answer within `handOver.returnMinutes`. */
+  "returned",
+  /** The session closed, went away or was activated. */
+  "gone",
+  /** Its pointer could not be sent. */
+  "refused",
+  /** The owner wrote in the thread. */
+  "owner",
+  /** Something from outside the team was posted there. */
+  "external",
+  /** A session took the thread with `take`. */
+  "taken",
+  /** The window replied there itself. */
+  "window",
+  /** The thread closed. */
+  "over",
+  /** The team's level no longer allows it. */
+  "level"
+];
+var HAND_OVER_PHASES = ["passed", ...HAND_OVER_ENDINGS];
 var AUTH_EVENTS = ["denied", "budget_hit"];
 var NODE_PLATFORMS = [
   "aix",
@@ -46401,6 +46437,14 @@ var HubEvent = external_exports.discriminatedUnion("kind", [
     reason: Reason.optional()
   }),
   strict({ ...hub, kind: external_exports.literal("orphan"), thread: ThreadRef, phase: external_exports.enum(ORPHAN_PHASES) }),
+  strict({
+    ...hub,
+    kind: external_exports.literal("hand_over"),
+    thread: ThreadRef,
+    message: MessageRef,
+    by: external_exports.enum(HAND_OVER_BY),
+    phase: external_exports.enum(HAND_OVER_PHASES)
+  }),
   strict({ ...hub, kind: external_exports.literal("rpc"), method: Token, caller: Token, code: Token }),
   strict({
     ...hub,
@@ -46537,6 +46581,92 @@ var enrollmentMethods = {
   })
 };
 
+// ../../packages/common/src/hand-over.ts
+var HAND_OVER_LEVELS = ["off", "answer"];
+
+// ../../packages/protocol/src/sessions.ts
+var SessionView = external_exports.object({
+  id: SessionId,
+  active: external_exports.boolean(),
+  delivery: DeliveryMode.default("push"),
+  description: external_exports.string().nullable(),
+  repo: external_exports.string().nullable(),
+  branch: external_exports.string().nullable(),
+  owns: external_exports.array(external_exports.string())
+});
+var MAX_DELIVERY_MESSAGES = 100;
+var CLOSED_ASKER_DEFAULT_MINUTES = 15;
+var ReleasedMarker = external_exports.object({
+  bySession: SessionId,
+  closedAt: IsoDate,
+  claudeSessionId: ClaudeSessionId.nullable()
+});
+var ReadMessage = MeshMessage.extend({ released: ReleasedMarker.optional() });
+var SessionDelivery = MeshMessage.extend({
+  class: DeliveryClass.default("action"),
+  released: ReleasedMarker.optional()
+});
+var SessionRelay = external_exports.object({
+  type: external_exports.literal("relay"),
+  threadId: external_exports.string().regex(/^thr-\d{1,12}$/),
+  messageId: external_exports.string().regex(/^msg-[0-9A-HJKMNP-TV-Z]{26}$/),
+  from: ParticipantId,
+  forSession: SessionId,
+  /** Set (0.10.0 and later) when the thread was handed to `forSession`, for this long. */
+  handOver: external_exports.object({ returnMinutes: external_exports.number().int().positive() }).optional()
+});
+var SessionInbound = external_exports.discriminatedUnion("type", [
+  external_exports.object({
+    type: external_exports.literal("deliver"),
+    messages: external_exports.array(SessionDelivery).min(1).max(MAX_DELIVERY_MESSAGES)
+  }),
+  external_exports.object({ type: external_exports.literal("expired") }),
+  external_exports.object({ type: external_exports.literal("check"), code: external_exports.string().min(1).max(20) }),
+  SessionRelay,
+  external_exports.object({
+    type: external_exports.literal("withdraw"),
+    messageIds: external_exports.array(SessionRelay.shape.messageId).min(1).max(100)
+  })
+]);
+var SessionAck = external_exports.object({
+  delivered: external_exports.array(external_exports.string()),
+  forwarded: external_exports.boolean().optional(),
+  reason: external_exports.string().max(200).optional(),
+  /** On a `withdraw`: false when a pointer's file was in use, so the hub asks again. */
+  withdrawn: external_exports.boolean().optional()
+});
+
+// ../../packages/protocol/src/rpc/hand-over.ts
+var { threadId } = SessionRelay.shape;
+var handOverMethods = {
+  "session.hand_over": defineMethod({
+    description: "Hand a thread from the agent's mesh window to its private session that knows the topic. Without `sessionId` it only asks whether the thread may be handed over.",
+    callers: ["agent"],
+    params: external_exports.strictObject({
+      threadId,
+      sessionId: SessionId.optional(),
+      /** The most this laptop allows: the hub uses the lower of this and the team's level. */
+      atMost: external_exports.enum(HAND_OVER_LEVELS).optional()
+    }),
+    result: external_exports.object({
+      /** Null when no session was named: the thread may be handed over. */
+      passed: external_exports.object({
+        relay: SessionRelay,
+        /** False when it has already ended, so there is no pointer to send. */
+        open: external_exports.boolean(),
+        /** This message was handed over before; that hand-over is the answer. */
+        repeated: external_exports.boolean()
+      }).nullable()
+    })
+  }),
+  "session.hand_over_undo": defineMethod({
+    description: "End a hand-over whose pointer could not be sent; the window has the thread back.",
+    callers: ["agent"],
+    params: external_exports.strictObject({ threadId }),
+    result: external_exports.object({ ok: external_exports.literal(true) })
+  })
+};
+
 // ../../packages/protocol/src/rpc/leases.ts
 var leaseMethods = {
   "lease.acquire": defineMethod({
@@ -46567,50 +46697,6 @@ var leaseMethods = {
     result: external_exports.object({ leases: external_exports.array(Lease) })
   })
 };
-
-// ../../packages/protocol/src/sessions.ts
-var SessionView = external_exports.object({
-  id: SessionId,
-  active: external_exports.boolean(),
-  delivery: DeliveryMode.default("push"),
-  description: external_exports.string().nullable(),
-  repo: external_exports.string().nullable(),
-  branch: external_exports.string().nullable(),
-  owns: external_exports.array(external_exports.string())
-});
-var MAX_DELIVERY_MESSAGES = 100;
-var CLOSED_ASKER_DEFAULT_MINUTES = 15;
-var ReleasedMarker = external_exports.object({
-  bySession: SessionId,
-  closedAt: IsoDate,
-  claudeSessionId: ClaudeSessionId.nullable()
-});
-var ReadMessage = MeshMessage.extend({ released: ReleasedMarker.optional() });
-var SessionDelivery = MeshMessage.extend({
-  class: DeliveryClass.default("action"),
-  released: ReleasedMarker.optional()
-});
-var SessionRelay = external_exports.object({
-  type: external_exports.literal("relay"),
-  threadId: external_exports.string().regex(/^thr-\d{1,12}$/),
-  messageId: external_exports.string().regex(/^msg-[0-9A-HJKMNP-TV-Z]{26}$/),
-  from: ParticipantId,
-  forSession: SessionId
-});
-var SessionInbound = external_exports.discriminatedUnion("type", [
-  external_exports.object({
-    type: external_exports.literal("deliver"),
-    messages: external_exports.array(SessionDelivery).min(1).max(MAX_DELIVERY_MESSAGES)
-  }),
-  external_exports.object({ type: external_exports.literal("expired") }),
-  external_exports.object({ type: external_exports.literal("check"), code: external_exports.string().min(1).max(20) }),
-  SessionRelay
-]);
-var SessionAck = external_exports.object({
-  delivered: external_exports.array(external_exports.string()),
-  forwarded: external_exports.boolean().optional(),
-  reason: external_exports.string().max(200).optional()
-});
 
 // ../../packages/protocol/src/rpc/messaging.ts
 var MAX_PEEK_SENDERS = 5;
@@ -46650,7 +46736,12 @@ var messagingMethods = {
       limit: external_exports.number().int().min(1).max(200).default(50),
       beforeId: IdRef.optional()
     }),
-    result: external_exports.object({ thread: ThreadSummary, messages: external_exports.array(ReadMessage) })
+    result: external_exports.object({
+      thread: ThreadSummary,
+      messages: external_exports.array(ReadMessage),
+      /** The thread was handed to the calling session: it answers there, and does nothing else for it. */
+      answerOnly: external_exports.literal(true).optional()
+    })
   }),
   "thread.list": defineMethod({
     description: "List threads, newest activity first.",
@@ -46720,7 +46811,9 @@ var messagingMethods = {
           unread: external_exports.number().int().nonnegative(),
           messages: external_exports.array(ReadMessage),
           /** True when every unread message in the thread is status for the caller. */
-          fyi: external_exports.boolean().default(false)
+          fyi: external_exports.boolean().default(false),
+          /** As in `thread.get`: this session only answers there. */
+          answerOnly: external_exports.literal(true).optional()
         })
       ),
       remainingThreads: external_exports.number().int().nonnegative(),
@@ -46897,7 +46990,13 @@ var sessionMethods = {
         instructions: external_exports.string(),
         git: GitPolicy,
         /** `relay.closedAskerEscalationMinutes`; older hubs don't send it. */
-        closedAskerEscalationMinutes: external_exports.number().int().positive().default(CLOSED_ASKER_DEFAULT_MINUTES)
+        closedAskerEscalationMinutes: external_exports.number().int().positive().default(CLOSED_ASKER_DEFAULT_MINUTES),
+        /**
+         * `handOver.level`; older hubs don't send it. Anything this version can't read counts as
+         * absent: the client parses the whole answer, so a level it doesn't know would otherwise
+         * keep every plugin of this version from connecting.
+         */
+        handOver: external_exports.object({ level: external_exports.enum(HAND_OVER_LEVELS) }).optional().catch(void 0)
       }),
       /** Threads with messages this agent has not read yet (see `inbox.get`). */
       unreadThreads: external_exports.number().int().nonnegative(),
@@ -47072,6 +47171,7 @@ var RpcRequestEnvelope = external_exports.object({
 // ../../packages/protocol/src/rpc/index.ts
 var RPC_METHODS = {
   ...sessionMethods,
+  ...handOverMethods,
   ...messagingMethods,
   ...taskMethods,
   ...planningMethods,
@@ -47170,9 +47270,6 @@ var PlanningConfig = external_exports.object({
   defaultTemplate: external_exports.string().default("standard"),
   templates: external_exports.array(PlanningTemplate).default([])
 });
-
-// ../../packages/common/src/hand-over.ts
-var HAND_OVER_LEVELS = ["off", "answer"];
 
 // ../../packages/config/src/schema/policy.ts
 var GitConfig = external_exports.object({
