@@ -112,6 +112,7 @@ export function buildModules(
     messaging: messaging.service,
     sessions,
     control: control.service,
+    presence: presence.service,
     transport: nats.sessionTransport ?? null,
   });
   handOverService = handOvers.service;

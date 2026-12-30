@@ -3,6 +3,7 @@
  * each other's internals or tables. Internal ids are integers; protocol ids
  * (`thr-12`, `task-42`, `plan-7`) are produced only at the edges.
  */
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type {
   DeliveryMode,
   HubEvent,
@@ -94,6 +95,9 @@ export interface ControlService {
   pause(by: string, reason: string | null): void;
   /** Returns how many held deliveries were released. */
   resume(by: string): number;
+  /** The hand-over level the hub last ran with; null when none was kept. */
+  handOverLevel(): HandOverLevel | null;
+  setHandOverLevel(level: HandOverLevel): void;
   setRef(system: string, entityType: string, entityId: string, ref: string): void;
   getRef(system: string, entityType: string, entityId: string): string | null;
   findRef(system: string, ref: string): { entityType: string; entityId: string } | null;

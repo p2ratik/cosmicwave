@@ -126,6 +126,7 @@ export function createDispatchHarness(
     messaging: h.messaging,
     sessions,
     control: h.control,
+    presence: h.presence,
     transport,
   }).service;
   handOverService = handOvers;

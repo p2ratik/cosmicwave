@@ -2,7 +2,7 @@ import { MINUTE_MS } from '@cosmicwave/common';
 import { describe, expect, it } from 'vitest';
 import { testTeamConfig } from '../../testing/fixtures';
 import { createHandOverDispatch, JUST_STARTED_MS } from '../../testing/hand-over-dispatch';
-import type { DispatchHarness } from '../../testing/services';
+import { createDispatchHarness, type DispatchHarness } from '../../testing/services';
 
 type Harness = ReturnType<typeof createHandOverDispatch>;
 
@@ -196,6 +196,18 @@ describe('every message of a teammate reaches exactly one session', () => {
     expect(h.row(t).ended).toBe('level');
     expect(pushes(all, h, next)).toEqual([[h.w], [h.w], [h.w]]);
     expect(lines(h, next)).toEqual([[h.w, 'action']]);
+  });
+
+  it('a hub that starts with the level lowered ends the row before anything goes', async () => {
+    const { h, t, all } = await withTwoWaiting();
+    const lowered = testTeamConfig({ handOver: { level: 'off' } });
+    const next = createDispatchHarness(lowered, { db: h.ctx.db, clock: h.clock });
+    expect(h.row(t)).toMatchObject({ ended: 'level', withdraw: 1 });
+    expect(next.transport.sends).toEqual([]);
+    await h.kicked();
+    expect(pushes(all, h, next)).toEqual([[h.w], [h.w], [h.w]]);
+    expect(lines(h, next)).toEqual([[h.w, 'action']]);
+    expect(next.transport.relays).toEqual([]);
   });
 
   it.each([

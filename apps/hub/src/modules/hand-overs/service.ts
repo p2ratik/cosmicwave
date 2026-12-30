@@ -163,6 +163,13 @@ export class HandOversService implements HandOvers {
     this.#pointers.tick();
   }
 
+  /** A hub has just started: nobody could answer while it was down, and the level may be lower now. */
+  restarted(): void {
+    // With the level off every open row ends, whatever else holds.
+    if (this.#ctx.loaded.config.handOver.level === 'off') this.#sweep(() => true);
+    this.refresh();
+  }
+
   /** Every open row gets its full time again, and its pointer is owed again. */
   refresh(): void {
     this.#repo.refresh(this.#due(this.#now()));
