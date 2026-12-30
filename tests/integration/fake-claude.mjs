@@ -13,6 +13,8 @@ const started = {
 spawnSync(process.execPath, [hook], {
   env: { ...process.env, CLAUDE_PID: String(process.pid) },
   input: JSON.stringify(started),
+  // Its errors go where the server's log goes, so that a test sees both.
+  stdio: ['pipe', 'ignore', 'inherit'],
 });
 const plugin = spawn(process.execPath, [server], { stdio: 'inherit' });
 plugin.on('exit', (code) => process.exit(code ?? 1));

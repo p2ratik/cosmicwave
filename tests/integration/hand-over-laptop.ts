@@ -1,6 +1,14 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -36,6 +44,32 @@ export interface PrivateSession extends Agent {
   address: string;
   /** The human's next prompt there: the hook runs as Claude Code runs it; returns what it adds. */
   prompt(text: string, mode?: string): Promise<string>;
+  /** All that the hook printed at those prompts, its errors too. */
+  hookOutput(): string;
+}
+
+/** Gone, or on its way out: Windows refuses to open a file that is being replaced. */
+const VANISHED = ['ENOENT', 'EPERM', 'EBUSY'];
+
+/**
+ * The text of every file in the folder whose name begins with `start`, while plugins still write
+ * there. One can be renamed between the listing and the read, so then the folder is listed again.
+ */
+export function everyFile(dir: string, start = ''): string {
+  const read: string[] = [];
+  for (let pass = 0; pass < 100; pass++) {
+    let vanished = false;
+    for (const name of readdirSync(dir).filter((n) => n.startsWith(start))) {
+      try {
+        read.push(readFileSync(join(dir, name), 'utf8'));
+      } catch (error) {
+        if (!VANISHED.includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+        vanished = true;
+      }
+    }
+    if (!vanished) return read.join('\n');
+  }
+  throw new Error(`the files in ${dir} never held still`);
 }
 
 /**
@@ -103,6 +137,7 @@ export function laptops(prefix: string) {
         () => readLocalSessions(data, Date.now()).find((s) => s.claudeSessionId === conversation),
         { timeout: 15_000 },
       );
+      const printed: string[] = [];
       const prompt = async (text: string, permission_mode = mode) => {
         const input = {
           ...{ hook_event_name: 'UserPromptSubmit', session_id: conversation, cwd: folder },
@@ -116,11 +151,13 @@ export function laptops(prefix: string) {
           },
         });
         run.child.stdin?.end(JSON.stringify(input));
-        const { stdout } = await run;
+        const { stdout, stderr } = await run;
+        printed.push(input.hook_event_name, stdout, stderr);
         return stdout ? String(JSON.parse(stdout).hookSpecificOutput.additionalContext) : '';
       };
       await prompt('Start on the export.');
-      return { ...agent, id: record.hubSessionId, address: `uds:${pipe}`, prompt };
+      const hookOutput = () => printed.join('\n');
+      return { ...agent, id: record.hubSessionId, address: `uds:${pipe}`, prompt, hookOutput };
     };
 
     /** The mesh window, started in that project and activated; `released` runs an older plugin. */
@@ -149,7 +186,9 @@ export function laptops(prefix: string) {
       mkdirSync(join(home, '.claude'), { recursive: true });
       writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify(value));
     };
-    return { data, project, session, window, settings };
+    /** The work notes kept on this laptop, as their files have them. */
+    const notes = () => everyFile(join(home, '.cosmicwave', 'run', 'work'), 'note-');
+    return { data, project, session, window, settings, notes };
   };
 
   const close = async () => {

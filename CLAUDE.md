@@ -462,15 +462,16 @@ Run `pnpm check` before calling anything done.
     `cmw timeline` (text and `--json`); a member and an admin who aren't viewers are refused;
     the CLI exits 1 on a refused key (no credentials shown) and in bounded time when the hub is
     unreachable; an offline plugin ships its buffer when it reconnects.
-  - Handing over, on the wire (raw clients for the plugin, so CI's Linux runs it): ask, hand over,
-    answer; a follow-up; a session that closes; a hub restart; a window that says 0.9.0. With the
-    bundled plugin CI also checks that `hand_over` refuses off Windows, that a marker in a work note
-    reaches no message, event, log or table, and this plugin against a hub without the new method
-    and fields.
-  - Handing over with the bundled plugin (Windows with a NATS server only, so CI skips it): the list,
-    the one pointer, the follow-up, the pin, bypass mode, a window in another project, a closed
-    session, a hub restart. The released 0.9.0 plugin's window needs the tag `v0.9.0`, which CI's
-    checkout lacks. Neither has run against a real nats-server yet.
+  - Handing over, in CI on Linux with a real nats-server:
+    - on the wire, with raw clients for the plugin: ask, hand over, answer; a follow-up; a session
+      that closes; a hub restart; a window that says it is 0.9.0;
+    - with the bundled plugin: `hand_over` refuses off Windows, and a marker in a saved work note is
+      in no message, event, log or table (in CI the note exists but is never listed);
+    - the bundled plugin against this hub without the hand-over method and fields, as in 0.9.0.
+  - Handing over with the bundled plugin on Windows (the list, the one pointer, the follow-up, the
+    pin, bypass mode, a window in another project, a closed session, a hub restart), and the released
+    0.9.0 plugin's window against this hub: CI skips both, and they have only run on a stand-in for
+    NATS, never on a real nats-server.
 - **Live deployment:**
   - Hub image built on the VM; NATS requires TLS.
   - Laptop → TLS → hub RPC works (~100–300 ms).

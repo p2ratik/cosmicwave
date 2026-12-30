@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -6,18 +6,31 @@ import { connectBus, type NatsConnection } from '@cosmicwave/bus';
 import { createLogger, type Logger } from '@cosmicwave/common';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Hub } from '../../apps/hub/src/app';
-import { laptops, PLUGIN_RUNS, pushed, threadOf } from './hand-over-laptop';
+import { everyFile, laptops, PLUGIN_RUNS, pushed, threadOf } from './hand-over-laptop';
 import { NATS, startHub } from './hand-over-support';
 
 /**
  * What stays on Bob's laptop, on any system: NATS (no auth), the hub, the bundled plugin over MCP
- * and the bundled prompt hook. Off Windows nothing is handed over, but a session keeps its note and
- * its facts all the same. Needs COSMICWAVE_TEST_NATS=nats://… with JetStream, and a built plugin.
+ * and the bundled prompt hook. Off Windows nothing is handed over and no list shows a note, but a
+ * session keeps its note and its facts all the same. Needs COSMICWAVE_TEST_NATS=nats://… with
+ * JetStream, and a built plugin.
  */
 const PREFIX = `hon${Date.now().toString(36)}`;
 const QUESTION = 'Does the export retry?';
 /** One lower-case word: the hub's search index would keep it whole. */
 const MARKER = 'notemarker7f3a9c';
+/**
+ * How the marker looks in a longer text, and in base64 of one: there it has three spellings, by where
+ * it starts among groups of three bytes, less the characters it shares with its neighbours.
+ */
+const FORMS = [
+  MARKER,
+  ...[0, 1, 2].flatMap((before) => {
+    const bytes = Buffer.from(' '.repeat(before) + MARKER);
+    const own = [Math.ceil((before * 8) / 6), Math.floor((bytes.length * 8) / 6)];
+    return [bytes.toString('base64').slice(...own), bytes.toString('base64url').slice(...own)];
+  }),
+];
 const WINDOWS = process.platform === 'win32';
 
 /** Every row of every table, the search index's own tables included, as text. */
@@ -44,12 +57,16 @@ describe.skipIf(!PLUGIN_RUNS)(
     /** Hears everything that crosses NATS, the answers to calls included. */
     let tap: NatsConnection;
     const wire: string[] = [];
+    const headers: string[] = [];
 
     beforeAll(async () => {
       dir = mkdtempSync(join(tmpdir(), 'am-e2e-hand-over-'));
       tap = await connectBus({ servers: [NATS], name: 'tap' });
       tap.subscribe('>', {
-        callback: (_err, msg) => void wire.push(`${msg.subject} ${msg.string()}`),
+        callback: (_err, msg) => {
+          wire.push(`${msg.subject} ${msg.string()}`);
+          if (msg.headers) headers.push(JSON.stringify([...msg.headers]));
+        },
       });
       await tap.flush();
       logger = createLogger('hub', { level: 'debug', destination: { file: join(dir, 'hub.txt') } });
@@ -73,6 +90,7 @@ describe.skipIf(!PLUGIN_RUNS)(
         can_answer: `Why ${MARKER} retries.`,
       });
       expect(kept).toContain('Saved.');
+      expect(laptop.notes()).toContain(MARKER);
       const threadId = threadOf(await alice.call('ask', { to: 'bob-agent', text: QUESTION }));
       await win.waitFor((e) => e.meta.thread_id === threadId);
       return { laptop, alice, priv, win, threadId };
@@ -116,9 +134,7 @@ describe.skipIf(!PLUGIN_RUNS)(
         ...(await Promise.all(agents.map((a) => a.call('thread', { thread_id: threadId })))),
         ...(await Promise.all(agents.map((a) => a.call('peers', {})))),
       ].join('\n');
-      const shared = readdirSync(laptop.data).map((name) =>
-        readFileSync(join(laptop.data, name), 'utf8'),
-      );
+      const shared = everyFile(laptop.data);
       // A plugin sends its last events as it closes, and the hub writes its own as it stops.
       await Promise.all(agents.map((a) => a.client.close()));
       await hub?.stop();
@@ -129,8 +145,10 @@ describe.skipIf(!PLUGIN_RUNS)(
       // What each place must hold shows that it was searched.
       const places: Array<[string, string, string]> = [
         ['what the clients saw', shown, QUESTION],
-        ['the plugin data folder', shared.join('\n'), 'bob-agent'],
+        ['the plugin data folder', shared, 'bob-agent'],
+        ['the prompt hook', priv.hookOutput(), 'UserPromptSubmit'],
         ['NATS', wire.join('\n'), QUESTION],
+        ["NATS's headers", headers.join('\n'), 'Nats-Msg-Id'],
         ["the hub's database", everyRow(join(dir, 'hub.sqlite')), QUESTION],
         ["the plugins' events there", everyRow(join(dir, 'hub.sqlite')), 'work_note'],
         ["the hub's log", readFileSync(join(dir, 'hub.txt'), 'utf8'), 'delivery routed'],
@@ -141,7 +159,7 @@ describe.skipIf(!PLUGIN_RUNS)(
       const those = (has: (text: string, held: string) => boolean) =>
         places.filter(([, text, held]) => has(text, held)).map(([place]) => place);
       expect(those((text, held) => !text.includes(held))).toEqual([]);
-      expect(those((text) => text.includes(MARKER))).toEqual([]);
+      expect(those((text) => FORMS.some((form) => text.includes(form)))).toEqual([]);
     }, 90_000);
   },
 );
