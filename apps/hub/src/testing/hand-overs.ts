@@ -16,7 +16,6 @@ export const theirs = (seq: number, more: Partial<Said> = {}): Said => ({
   toMe: true,
   action: true,
   external: false,
-  owner: false,
   messageKind: 'reply',
   status: null,
   ...more,

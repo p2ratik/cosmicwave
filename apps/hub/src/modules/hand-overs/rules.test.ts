@@ -131,6 +131,16 @@ describe('refusal()', () => {
     expect(refusal({ ...may, said })).toMatch(/finds no message here/);
   });
 
+  it('that it is turned off never has the window answer for a session that knows better', () => {
+    for (const off of [{ level: 'off' }, { atMost: 'off' }] as const) {
+      const why = refusal({ ...may, ...off });
+      expect(why).toContain(
+        'ask again under the thread a live private session of your human holds',
+      );
+      expect(why).not.toContain('answer yourself');
+    }
+  });
+
   it('says one plain sentence that names no session', () => {
     for (const [, more] of cases) {
       const sentence = refusal({ ...may, ...more }) ?? '';

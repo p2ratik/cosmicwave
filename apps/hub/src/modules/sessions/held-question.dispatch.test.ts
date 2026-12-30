@@ -1,4 +1,4 @@
-import type { RpcResult } from '@cosmicwave/protocol';
+import type { ReplyStatus, RpcResult } from '@cosmicwave/protocol';
 import { describe, expect, it } from 'vitest';
 import type { CallContext } from '../../contracts';
 import { createBobDispatchHarness } from '../../testing/services';
@@ -46,12 +46,13 @@ function setup(kind: 'conversation' | 'task' = 'conversation') {
       h.sessions.recordClaims(c, 'inbox.get', params, result);
       return result as RpcResult<'inbox.get'>;
     });
-  const answer = (session = p) =>
+  const answer = (session = p, status?: ReplyStatus) =>
     h.ctx.db.transaction(() => {
       const params = {
         kind: 'reply' as const,
-        body: 'here is the answer',
+        body: status ?? 'here is the answer',
         threadId: `thr-${child}`,
+        ...(status && { status }),
       };
       const c = call('message.send', session);
       const result = sendHandlers(messaging)['message.send'](params, c);
@@ -173,6 +174,61 @@ describe("a teammate's question under a thread a private session holds", () => {
     h.sessions.close('bob-agent', h.p);
     await h.outbox.flush();
     expect(h.pushedTo(h.w)).not.toContain(q.id);
+  });
+
+  // Neither says anything about the question: with it marked read, nobody would get it any more.
+  it.each(['working', 'info'] as const)(
+    '"%s" is no answer: closing then gives the question to the window, once',
+    async (status) => {
+      const h = setup();
+      const q = h.ask(h.child);
+      await h.outbox.flush();
+      h.read();
+      h.answer(h.p, status);
+      expect(h.messaging.isRead('bob-agent', q.id)).toBe(false);
+      await h.outbox.flush();
+      expect(h.pushedTo(h.w)).not.toContain(q.id);
+      expect(h.pointers()).toEqual([[q.id, h.p]]);
+      h.sessions.close('bob-agent', h.p);
+      await h.outbox.flush();
+      await h.outbox.flush();
+      expect(h.pushedTo(h.w).filter((id) => id === q.id)).toHaveLength(1);
+      expect(h.pending()).not.toContain(q.id);
+    },
+  );
+
+  it.each([
+    ['"working"', (h: ReturnType<typeof setup>) => void h.answer(h.p, 'working')],
+    ['an escalation', (h: ReturnType<typeof setup>) => void h.escalate()],
+  ])('reading the thread again after %s does not lose the question either', async (_what, say) => {
+    const h = setup();
+    const q = h.ask(h.child);
+    await h.outbox.flush();
+    h.read();
+    say(h);
+    h.read();
+    expect(h.inbox().threads.map((t) => t.thread.id)).toEqual([`thr-${h.child}`]);
+    expect(h.messaging.isRead('bob-agent', q.id)).toBe(false);
+    h.sessions.close('bob-agent', h.p);
+    await h.outbox.flush();
+    expect(h.pushedTo(h.w)).toContain(q.id);
+  });
+
+  it('the answer after "working" still marks the question read, and its owner then reads as ever', async () => {
+    const h = setup();
+    const q = h.ask(h.child);
+    await h.outbox.flush();
+    h.read();
+    h.answer(h.p, 'working');
+    h.answer();
+    expect(h.messaging.isRead('bob-agent', q.id)).toBe(true);
+    const next = h.reply(h.child);
+    await h.outbox.flush();
+    h.read();
+    expect(h.messaging.isRead('bob-agent', next.id)).toBe(true);
+    h.sessions.close('bob-agent', h.p);
+    await h.outbox.flush();
+    expect(h.pushedTo(h.w)).toEqual([]);
   });
 
   it('a reply into a thread another open session owns does not mark the question read', async () => {

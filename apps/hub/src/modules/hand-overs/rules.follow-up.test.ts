@@ -7,6 +7,7 @@ import {
   theirs,
   windowSession,
 } from '../../testing/hand-overs';
+import type { HandOverRow } from './hand-overs.repo';
 import { type FollowUpFacts, followUp } from './rules';
 
 const from = { id: 'alice-agent', kind: 'agent', displayName: 'Alice' } as const;
@@ -17,7 +18,8 @@ const facts: FollowUpFacts = {
   agentId: 'bob-agent',
   thread: { kind: 'conversation', status: 'open' },
   opening,
-  last,
+  said: [theirs(1), ours(2), theirs(3)],
+  rows: [last],
   batch: [theirs(3)],
   ownerWaiting: false,
   externalSince: false,
@@ -25,7 +27,11 @@ const facts: FollowUpFacts = {
   holder: 's-window',
   level: 'answer',
 };
-const next = (more: Partial<FollowUpFacts> = {}) => followUp({ ...facts, ...more })?.seq ?? null;
+const next = ({
+  last: row = last,
+  ...more
+}: Partial<FollowUpFacts> & { last?: HandOverRow } = {}) =>
+  followUp({ ...facts, rows: [row], ...more })?.seq ?? null;
 
 describe('followUp()', () => {
   it('the next message goes to the session that answered, whoever wrote it', () => {
@@ -56,6 +62,14 @@ describe('followUp()', () => {
     expect(next({ last: both, batch: [theirs(3), theirs(5)] })).toBe(5);
   });
 
+  it('what the session answered later, on its own, is not asked again', () => {
+    const later = [...facts.said, ours(4)];
+    expect(next({ said: later })).toBeNull();
+    expect(next({ said: later, batch: [theirs(3), theirs(5)] })).toBe(5);
+    // A progress report answers nothing.
+    expect(next({ said: [...facts.said, ours(4, { status: 'working' })] })).toBe(3);
+  });
+
   it.each([
     'declined',
     'returned',
@@ -80,16 +94,10 @@ describe('followUp()', () => {
   });
 
   it("the owner's message in the batch stops it, the owner's message from this morning does not", () => {
-    const word = theirs(3, { from: 'bob', kind: 'human', owner: true });
+    const word = theirs(3, { from: 'bob', kind: 'human' });
     expect(next({ batch: [word, theirs(4)], ownerWaiting: true })).toBeNull();
     // The owner of this morning is in no batch now, so nothing tells of it.
     expect(next({ batch: [theirs(4)] })).toBe(4);
-  });
-
-  it('whose decision a waiting message is comes from its own mark, not from who owns the agent now', () => {
-    const word = theirs(3, { from: 'bob', kind: 'human' });
-    expect(next({ batch: [{ ...word, owner: false }], ownerWaiting: true })).toBeNull();
-    expect(next({ batch: [{ ...word, owner: true }], ownerWaiting: false })).toBe(3);
   });
 
   it('an external message the window already read still stops it', () => {

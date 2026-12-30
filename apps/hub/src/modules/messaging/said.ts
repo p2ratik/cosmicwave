@@ -1,7 +1,6 @@
 import type { ParticipantKind } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
 import type { Said } from '../../contracts';
-import { decidesFor } from './decides';
 
 /** `saidIn` looks at no more than a thread's newest messages. */
 export const SAID_NEWEST = 200;
@@ -11,7 +10,7 @@ type SaidRow = Pick<Said, 'seq' | 'id' | 'at' | 'from' | 'messageKind' | 'status
 
 /** Leaves the bodies in the database: nobody who asks this needs them. */
 export function saidIn(
-  { db, index }: HubContext,
+  { db }: HubContext,
   threadId: number,
   agentId: string,
   kindOf: (participantId: string) => ParticipantKind,
@@ -34,6 +33,5 @@ export function saidIn(
       toMe: row.toMe === 1,
       action: row.action === 1,
       external: row.external === 1,
-      owner: decidesFor(index, row.from, [agentId]).length > 0,
     }));
 }

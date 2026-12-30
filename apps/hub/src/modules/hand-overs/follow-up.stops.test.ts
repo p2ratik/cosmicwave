@@ -71,6 +71,42 @@ describe('once the window got the next question, it gets those after it', () => 
   });
 });
 
+describe('what the session answered while the window was away', () => {
+  const alone = async () => {
+    const h = await answered();
+    h.sessions.close('bob-agent', h.w);
+    const second = h.reply(h.t).id;
+    await h.outbox.flush();
+    h.read(h.p, h.t);
+    h.say(h.p, h.t);
+    return { ...h, second };
+  };
+
+  it('goes to the window, not back to the session', async () => {
+    const h = await alone();
+    const w = h.meshWindow('0.10.0');
+    await h.outbox.flush();
+    await h.kicked();
+    expect(h.pointed()).toEqual([]);
+    expect(h.pushedTo(w)).toEqual([h.second]);
+    expect(h.waiting()).toEqual([]);
+  });
+
+  it('does not keep the next question from the session', async () => {
+    const h = await alone();
+    const third = h.reply(h.t).id;
+    const w = h.meshWindow('0.10.0');
+    await h.outbox.flush();
+    await h.kicked();
+    expect(h.pointed()).toEqual([[third, h.p]]);
+    expect(h.pushedTo(w)).toEqual([]);
+    h.read(h.p, h.t);
+    h.say(h.p, h.t);
+    await h.kicked();
+    expect(h.waiting()).toEqual([]);
+  });
+});
+
 it.each<[string, (h: Harness, t: number) => unknown]>([
   ["the owner's word", (h, t) => h.owner(t)],
   ['a progress report', (h, t) => h.reply(t, 'working')],

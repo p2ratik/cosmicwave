@@ -24,7 +24,7 @@ function setup() {
 }
 
 describe('said()', () => {
-  it("marks the owner's word, a status message, an external one and one sent to somebody else", () => {
+  it("tells apart a human's word, a status message, an external one and one sent to somebody else", () => {
     const { h, post, said } = setup();
     const ask = post('alice-agent', { kind: 'ask' });
     post('bob');
@@ -34,7 +34,7 @@ describe('said()', () => {
     post('alice-agent', { to: ['carol-agent'] });
     post('bob-agent', { status: 'answer' });
 
-    const plain = { mine: false, toMe: true, action: true, external: false, owner: false };
+    const plain = { mine: false, toMe: true, action: true, external: false };
     const [first, ...rest] = said();
     expect(first).toEqual({
       ...plain,
@@ -47,7 +47,7 @@ describe('said()', () => {
       status: null,
     });
     expect(rest).toMatchObject([
-      { ...plain, from: 'bob', kind: 'human', owner: true },
+      { ...plain, from: 'bob', kind: 'human' },
       { ...plain, from: 'carol', kind: 'human' },
       { ...plain, from: 'alice-agent', action: false, status: 'info' },
       { ...plain, from: h.messaging.hubId, kind: 'service', external: true, messageKind: 'event' },
@@ -60,14 +60,8 @@ describe('said()', () => {
     const { post, said } = setup();
     post('bob');
     post('alice-agent', { deliveryClass: (id) => (id === 'carol-agent' ? 'status' : 'action') });
-    expect(said('bob-agent').map((s) => [s.owner, s.action])).toEqual([
-      [true, true],
-      [false, true],
-    ]);
-    expect(said('carol-agent').map((s) => [s.owner, s.action])).toEqual([
-      [false, true],
-      [false, false],
-    ]);
+    expect(said('bob-agent').map((s) => s.action)).toEqual([true, true]);
+    expect(said('carol-agent').map((s) => s.action)).toEqual([true, false]);
   });
 
   it('a broadcast is to every agent it was delivered to', async () => {

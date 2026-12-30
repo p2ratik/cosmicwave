@@ -7,12 +7,7 @@ import { RefsRepo } from './refs.repo';
 import { readSetting, writeSetting } from './settings';
 
 const LEVEL_KEY = 'hand_over_level';
-const Level = z.enum(HAND_OVER_LEVELS);
-/** A hub that kept no notice stored the level alone. */
-const Kept = z.union([
-  z.object({ level: Level, notice: z.string().nullable() }),
-  Level.transform((level) => ({ level, notice: null })),
-]);
+const Kept = z.object({ level: z.enum(HAND_OVER_LEVELS), notice: z.string().nullable() });
 
 /** Kill switch (pause/resume) and external-id refs for bridges. */
 export class ControlServiceImpl implements ControlService {

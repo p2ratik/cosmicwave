@@ -1,8 +1,8 @@
 /** What a message of this agent does to the hand-overs of the thread it is posted in. Pure: no I/O. */
 import type { HandOverEnding } from '@cosmicwave/protocol';
 import type { Said } from '../../contracts';
+import { isAnswer } from './answers';
 import type { HandOverRow } from './hand-overs.repo';
-import { isAnswer } from './rules';
 
 export interface WordEffect {
   /** How it ends the thread's open row; null when it does not, or none is open. */

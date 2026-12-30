@@ -5,6 +5,7 @@ import type { Below, HandOvers, Said } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
 import type { RouteSession } from '../sessions/routing';
+import { toPass } from './answers';
 import { leftOpen, noAnswerYet, passedOn, type Side, tellAgent, tellOthers } from './endings';
 import { type HandOverCall, handOverFacts } from './facts';
 import { FollowUps } from './follow-ups';
@@ -22,7 +23,6 @@ import {
   refusal,
   refusedNow,
   repeated,
-  toPass,
 } from './rules';
 import { answeredUpTo } from './waiting';
 
@@ -224,7 +224,8 @@ export class HandOversService implements HandOvers {
   #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null, tell = false) {
     if (!this.#repo.close(row.id, ended, this.#now().toISOString(), answerSeq)) return;
     const side = { agentId: row.agent_id, threadId: row.thread_id };
-    const open = leftOpen(row, ended);
+    // Nobody is left to answer for an agent that was removed from the team.
+    const open = leftOpen(row, ended) && this.#ctx.index.agent(row.agent_id) !== undefined;
     if (open || tell) tellAgent(this.#deps, side);
     if (open) tellOthers(this.#ctx, this.#deps, side, noAnswerYet);
     this.#note(row, ended);

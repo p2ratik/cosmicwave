@@ -31,7 +31,7 @@ describe('whether a session may only answer in a thread', () => {
     [
       "a word of today's owner that was stored as nobody's decision",
       true,
-      { said: [theirs(1, { kind: 'human', owner: true })] },
+      { said: [theirs(1, { kind: 'human' })] },
     ],
     [
       'only what others said to each other',

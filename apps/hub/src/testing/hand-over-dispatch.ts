@@ -3,12 +3,12 @@ import type { LoadedConfig } from '@cosmicwave/config';
 import type { HubEvent, ReplyStatus, RpcMethodName } from '@cosmicwave/protocol';
 import { vi } from 'vitest';
 import type { CallContext, PostInput } from '../contracts';
+import { unanswered } from '../modules/hand-overs/answers';
 import {
   type HandOverRow,
   HandOversRepo,
   type PassedBy,
 } from '../modules/hand-overs/hand-overs.repo';
-import { unanswered } from '../modules/hand-overs/rules';
 import type { HandOversService } from '../modules/hand-overs/service';
 import type { MessagingServiceImpl } from '../modules/messaging/messaging.service';
 import { sendHandlers } from '../modules/messaging/send.handlers';

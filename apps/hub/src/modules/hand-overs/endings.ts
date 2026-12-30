@@ -2,8 +2,8 @@
 import type { HandOverEnding } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
 import type { MessagingService, SessionsService } from '../../contracts';
+import { asks } from './answers';
 import type { HandOverRow } from './hand-overs.repo';
-import { asks } from './rules';
 
 interface Deps {
   messaging: MessagingService;

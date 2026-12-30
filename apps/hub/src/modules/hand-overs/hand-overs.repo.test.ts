@@ -71,8 +71,6 @@ describe('HandOversRepo', () => {
       withdraw: 0,
     });
     expect(repo.open('bob-agent', t)).toEqual(made);
-    expect(repo.byMessage('bob-agent', made.message_seq, 'window')).toEqual(made);
-    expect(repo.byMessage('bob-agent', made.message_seq, 'hub')).toBeNull();
   });
 
   it('a second open row for a thread is refused', () => {
@@ -115,7 +113,7 @@ describe('HandOversRepo', () => {
     db.run("UPDATE sessions SET liveness = 'closed', closed_at = $at", { at: AT });
     const after = new Date(Date.parse(AT) + 30 * DAY_MS).toISOString();
     expect(sessions.pruneClosed(after)).toBe(1);
-    expect(repo.everTo('bob-agent', t, 's-aaaaaaaaaaaa')).toBe(true);
+    expect(repo.of('bob-agent', t)).toMatchObject([{ session_id: 's-aaaaaaaaaaaa' }]);
   });
 
   it('closing twice keeps the first ending', () => {
@@ -157,8 +155,6 @@ describe('HandOversRepo', () => {
     expect(repo.ever('bob-agent', other)).toBe(false);
     expect(repo.ever('alice-agent', t)).toBe(false);
     expect(repo.last('bob-agent', other)).toBeNull();
-    expect(repo.everTo('bob-agent', t, 's-aaaaaaaaaaaa')).toBe(true);
-    expect(repo.everTo('bob-agent', t, 's-cccccccccccc')).toBe(false);
   });
 
   it('what the session has read only moves forward', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { handOver, minute, ours, theirs } from '../../testing/hand-overs';
+import { answeredTo, unanswered } from './answers';
 import type { HandOverRow } from './hand-overs.repo';
-import { answeredTo, unanswered } from './rules';
 
 const ask = theirs(1, { messageKind: 'ask' });
 /** Message 1 went to the private session, which had read up to `read` when message `seq` closed it. */
@@ -160,7 +160,7 @@ describe('unanswered()', () => {
       theirs(2, { action: false, status: 'info' }),
       theirs(3, { external: true }),
       theirs(4, { from: 'carol', kind: 'human' }),
-      theirs(5, { from: 'bob', kind: 'human', owner: true }),
+      theirs(5, { from: 'bob', kind: 'human' }),
     ];
     expect(waiting(said, [])).toEqual([4, 5]);
   });

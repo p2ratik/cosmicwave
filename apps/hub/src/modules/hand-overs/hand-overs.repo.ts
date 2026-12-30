@@ -79,13 +79,6 @@ export class HandOversRepo {
     });
   }
 
-  byMessage(agentId: string, messageSeq: number, passedBy: PassedBy): HandOverRow | null {
-    return this.#one(
-      'agent_id = $agentId AND message_seq = $messageSeq AND passed_by = $passedBy',
-      { agentId, messageSeq, passedBy },
-    );
-  }
-
   /** Every agent's open rows, oldest first. */
   allOpen(): HandOverRow[] {
     return this.#db.all<HandOverRow>(
@@ -98,16 +91,6 @@ export class HandOversRepo {
       this.#db.get(
         'SELECT 1 FROM hand_overs WHERE agent_id = $agentId AND thread_id = $threadId LIMIT 1',
         { agentId, threadId },
-      ) !== undefined
-    );
-  }
-
-  everTo(agentId: string, threadId: number, sessionId: string): boolean {
-    return (
-      this.#db.get(
-        `SELECT 1 FROM hand_overs WHERE agent_id = $agentId AND thread_id = $threadId
-           AND session_id = $sessionId LIMIT 1`,
-        { agentId, threadId, sessionId },
       ) !== undefined
     );
   }

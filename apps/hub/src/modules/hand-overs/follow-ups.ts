@@ -4,10 +4,11 @@ import type { Said } from '../../contracts';
 import { internalId, threadKey } from '../../core/ids';
 import { SAID_NEWEST } from '../messaging/said';
 import type { RouteSession } from '../sessions/routing';
+import { asks } from './answers';
 import type { Side } from './endings';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import type { Pointers, PointersDeps } from './pointers';
-import { asks, followUp } from './rules';
+import { followUp } from './rules';
 import { overtakes } from './waiting';
 
 /** What the single writer of the rows does for this class, each in the caller's transaction. */
@@ -127,7 +128,8 @@ export class FollowUps {
       agentId,
       thread: messaging.thread(threadId),
       opening: messaging.opening(threadId),
-      last,
+      said,
+      rows: this.#repo.of(agentId, threadId),
       batch,
       ownerWaiting: forWindow.includes('owner'),
       externalSince:

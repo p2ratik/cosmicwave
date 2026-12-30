@@ -81,8 +81,6 @@ export interface Said {
   /** Its class for this agent is action, not status. */
   action: boolean;
   external: boolean;
-  /** From the human who owns this agent, whoever it was addressed to. */
-  owner: boolean;
   messageKind: MessageKind;
   /** A reply's status; null for every other kind. */
   status: ReplyStatus | null;

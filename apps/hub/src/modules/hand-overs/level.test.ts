@@ -15,7 +15,8 @@ const NOTICE =
   "teammates' questions to the session of yours that knows the answer, in the same project. If " +
   'this laptop accepts messages between sessions, that includes sessions with permission prompts ' +
   'off. Questions under a thread that a session already holds reach it as before. To turn the new ' +
-  'part off on this laptop, type /cmw:hand-over off in any session but the mesh window.';
+  'part off on this laptop, type /cmw:hand-over off in any session but the mesh window. Tell your ' +
+  'human this.';
 const EVERYONE = ['alice-agent', 'bob-agent', 'carol-agent'];
 
 describe('levelNotice', () => {

@@ -1,4 +1,5 @@
 import { MINUTE_MS } from '@cosmicwave/common';
+import { decodeInvite } from '@cosmicwave/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JUST_STARTED_MS } from '../../testing/hand-over-dispatch';
 import { createHandOverHub, type HandOverHub } from '../../testing/hand-over-hub';
@@ -16,7 +17,9 @@ afterEach(async () => {
 
 /** The running hub with a question of alice-agent handed to `p`, by the window or by the hub. */
 async function handed(by: PassedBy = 'window') {
-  const h = await createHandOverHub();
+  const h = await createHandOverHub({
+    enrollment: { natsUrl: 'tls://mesh.example.com:4222' },
+  });
   started = h;
   const pass = async (threadId: number) => {
     const { seq } = h.ask(threadId);
@@ -155,6 +158,35 @@ describe('a hand-over with no answer', () => {
     leaveTeam(h.hub.context, 'alice');
     await h.after(30 * MINUTE_MS);
     expect(h.told()).toEqual([[NEEDS_YOU, ['bob-agent']]]);
+  });
+
+  it.each<[string, (h: Handed, p: string) => Promise<void>]>([
+    ['it runs out', (h) => h.after(30 * MINUTE_MS)],
+    ['its session closes', async (h, p) => h.sessions.close('dana-agent', p)],
+  ])('of an agent removed from the team ends with no line (%s)', async (_how, end) => {
+    const h = await handed();
+    const as = { caller: 'discord-bridge', actAs: 'alice', session: null };
+    const who = { humanId: 'dana', displayName: 'Dana', discordUserId: '200000000000000001' };
+    const { code } = (await h.call('enrollment.invite', who, as)) as { code: string };
+    const { inviteId, secret } = decodeInvite(code);
+    await h.hub.services.enrollment.redeem({ inviteId, secret, nkey: `U${'D'.repeat(55)}` });
+    const w = h.activate(await h.session('dana-agent', { meshWindow: true }), 'dana-agent');
+    const p = await h.session('dana-agent');
+    const t = h.messaging.createThread({
+      kind: 'conversation',
+      subject: 'x',
+      createdBy: 'alice-agent',
+      participants: ['dana-agent'],
+    }).id;
+    h.ask(t);
+    await h.handOver(t, { sessionId: p }, { caller: 'dana-agent', session: w });
+    await h.call('enrollment.remove', { humanId: 'dana' }, as);
+    await end(h, p);
+    expect(h.rows().find((r) => r.agent_id === 'dana-agent')?.ended).not.toBeNull();
+    const said = h.lines().filter((l) => l.thread_id === t);
+    expect(said.map((l) => l.body)).toEqual([
+      "Dana's window passed this on. The answer comes here.",
+    ]);
   });
 
   it('that cannot be ended stops no other, and is tried again', async () => {

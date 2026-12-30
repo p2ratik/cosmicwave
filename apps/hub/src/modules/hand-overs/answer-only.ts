@@ -1,8 +1,8 @@
 /** Whether a session that reads a thread may only answer there. Pure: no I/O. */
 import type { Said } from '../../contracts';
 import type { RouteSession } from '../sessions/routing';
+import { answeredTo, asks } from './answers';
 import type { HandOverRow } from './hand-overs.repo';
-import { answeredTo, asks } from './rules';
 
 export interface ReaderFacts {
   /** The session that reads; undefined when the agent has no such open session. */

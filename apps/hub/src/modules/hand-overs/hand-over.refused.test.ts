@@ -192,7 +192,7 @@ describe('what', () => {
         h.sessions.take('bob-agent', await h.session(), thread);
         return { thread };
       },
-      /Another open session of your human holds this thread/,
+      /leave the answer to that session, or ask your human if it is gone\./,
     ],
     [
       'a thread another open session holds through its parent',
@@ -203,7 +203,7 @@ describe('what', () => {
         h.ask(thread);
         return { thread };
       },
-      /Another open session of your human holds this thread/,
+      /leave the answer to that session, or ask your human if it is gone\./,
     ],
     [
       'a thread with nothing unanswered',

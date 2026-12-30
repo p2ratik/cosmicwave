@@ -64,11 +64,3 @@ it('a notice that is out of date can still be read in its thread', () => {
   expect(last.messaging.opening(1)?.body).toContain('is now **answer**');
   expect(last.messaging.participants(1)).toContain('bob-agent');
 });
-
-it('a level that was kept without its notice still reads', () => {
-  const first = team();
-  first.ctx.db.run(`UPDATE settings SET value = '"answer"' WHERE key = 'hand_over_level'`);
-  const next = start('answer', first);
-  expect(next.messaging.opening(1)).toBeNull();
-  expect(start('answer', start('off', next)).messaging.opening(1)).not.toBeNull();
-});

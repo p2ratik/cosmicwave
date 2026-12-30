@@ -1,4 +1,5 @@
 import type { ReleasedMarker } from '@cosmicwave/protocol';
+import type { ThreadHolder } from '../../contracts';
 import { heldQuestion } from './held-question';
 import { toRouteSession } from './mappers';
 import { chainOwner, handedSession, type RouteInput, takesReleased } from './routing';
@@ -39,19 +40,31 @@ export function routeInput(
   };
 }
 
-/** The session that holds the thread for the agent now, and whether by a hand-over. */
+/**
+ * The session that holds the thread for the agent now, whether by a hand-over, and whether its read
+ * leaves the thread unread: a private session that does not own the thread, or that owns it by a
+ * word that did not answer the question asked under its own thread.
+ */
 export function threadHolder(
   repo: SessionsRepo,
   deps: SessionsDeps,
   agentId: string,
   threadId: number,
-): { sessionId: string; handedOver: boolean } | null {
+): ThreadHolder | null {
   const input = routeInput(repo, deps, agentId, threadId, deps.messaging.thread(threadId).taskId);
-  const owner = chainOwner(input);
-  // The session it is handed to comes first in the chain, so if there is one, it is the owner here.
-  return owner
-    ? { sessionId: owner.session.id, handedOver: handedSession(input) !== undefined }
-    : null;
+  const session = chainOwner(input)?.session;
+  if (!session) return null;
+  const unanswered = () => {
+    if (!input.heldQuestion || input.parentOwner !== session.id) return false;
+    const opening = deps.messaging.opening(threadId);
+    return opening !== null && !deps.messaging.isRead(agentId, opening.id);
+  };
+  return {
+    sessionId: session.id,
+    // The session it is handed to comes first in the chain, so if there is one, it is this one.
+    handedOver: handedSession(input) !== undefined,
+    question: !session.active && (input.threadOwner !== session.id || unanswered()),
+  };
 }
 
 /** Only an unowned thread whose latest releaser closed private had an asker that's gone. */
