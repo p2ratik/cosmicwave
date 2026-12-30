@@ -798,9 +798,14 @@ function readRecord(dir, name) {
     return null;
   }
 }
-function candidate(dir, name, now) {
+function fresh(dir, name, now) {
   const record = readRecord(dir, name);
-  if (!record || now > record.expiresAt || record.expiresAt - now > record.ttl) return [];
+  const ok = record && now <= record.expiresAt && record.expiresAt - now <= record.ttl;
+  return ok ? record : null;
+}
+function candidate(dir, name, now) {
+  const record = fresh(dir, name, now);
+  if (!record) return [];
   const { fields, handOver } = record;
   return [{ name, fields, ...handOver && { handOver } }];
 }

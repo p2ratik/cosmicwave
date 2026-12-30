@@ -196,9 +196,9 @@ describe('withdrawForwards', () => {
     for (const sentBefore of [false, true]) {
       handOver();
       if (sentBefore) expect(send()).toEqual(PASSED);
-      expect(forwardState(dir, HEX, NAME, Date.now())).toBe(sentBefore ? 'forwarded' : 'waiting');
+      expect(forwardState(dir, NAME, Date.now()) === 'forwarded').toBe(sentBefore);
       expect(withdrawForwards(dir, [ID])).toBe(true);
-      expect(forwardState(dir, HEX, NAME, Date.now())).toBeNull();
+      expect(forwardState(dir, NAME, Date.now())).toBeNull();
       handOver();
       expect(send()).toEqual(PASSED);
       expect(send()).toEqual(denied('send.no_record'));

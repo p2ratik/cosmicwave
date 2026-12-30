@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { Logger } from '@cosmicwave/common';
 import { HAND_OVER_MIN_VERSION, isAtLeast, RELAY_MIN_VERSION } from '@cosmicwave/common/version';
 import type { RelayAnswer, SessionRelay } from '@cosmicwave/protocol';
@@ -42,11 +43,17 @@ export interface WindowRelayDeps {
   recorder: Recorder;
 }
 
+/**
+ * The forward records whose pointers this process pushed, by path, with their expiry: one written
+ * anew is a new pointer. A window that restarted never saw the push, and its process has no entry.
+ */
+const pushedHere = new Map<string, number>();
+
 const NO_RECORD = 'no record for that session';
 /** All the hub hears when a hand-over fails here: which check it was would tell of the session. */
 const NOT_ALLOWED = 'not allowed on this laptop';
 
-/** The guard passed the pointer before, so nothing new was pushed. */
+/** The guard passed the pointer, or this process pushed it, so nothing new was pushed. */
 export const ALREADY: RelayAnswer = { forwarded: true, reason: 'already forwarded' };
 
 const no = (reason: string): RelayAnswer => ({ forwarded: false, reason });
@@ -97,6 +104,28 @@ export async function forwardRelay(
   return no(NOT_ALLOWED);
 }
 
+/**
+ * Has a record ready for a pointer that is pushed now and remembers the push; the answer instead when
+ * none is. A resend (a hub restart, a slow ack, the tool called again) pushes nothing new. A pointer
+ * another process of the window pushed keeps its record, and that record's end.
+ */
+function noteForward(
+  file: string,
+  name: string,
+  write: () => number,
+  { window, now }: WindowRelayDeps,
+): RelayAnswer | null {
+  const state = forwardState(window.dataDir, name, now);
+  if (state === 'forwarded') return ALREADY;
+  if (state !== null && pushedHere.get(file) === state) return ALREADY;
+  try {
+    pushedHere.set(file, state ?? write());
+    return null;
+  } catch {
+    return no('could not write the guard record');
+  }
+}
+
 async function forwardToSession(relay: SessionRelay, deps: WindowRelayDeps): Promise<RelayAnswer> {
   const { window, now } = deps;
   const { handOver } = relay;
@@ -112,22 +141,23 @@ async function forwardToSession(relay: SessionRelay, deps: WindowRelayDeps): Pro
   const text = pointerText(fields);
   const name = forwardFile(hex, relay.messageId, !!handOver);
   if (!text || !name) return no('the pointer fields are invalid');
-  const state = forwardState(window.dataDir, hex, name, now);
-  if (state === 'forwarded') return ALREADY;
-  // One still waiting is pushed again, because a window that restarted never saw it. It keeps its
-  // record and that record's end, and the guard passes it once however often it was pushed.
-  if (state === null) {
-    try {
+  const file = join(window.dataDir, name);
+  const known = noteForward(
+    file,
+    name,
+    () => {
       const life = Math.min((handOver?.returnMinutes ?? Infinity) * 60_000, FORWARD_TTL_MS);
       writeForward(window.dataDir, hex, fields, now + life, handOver);
-    } catch {
-      return no('could not write the guard record');
-    }
-  }
+      return now + life;
+    },
+    deps,
+  );
+  if (known) return known;
   const meta = { kind: 'relay', thread_id: relay.threadId, message_id: relay.messageId };
   try {
     await deps.push({ content: text, meta: { ...meta, forward_to: to } });
   } catch (err) {
+    pushedHere.delete(file);
     removeForward(window.dataDir, name);
     const ids = { thread: relay.threadId, message: relay.messageId };
     deps.logger.warn({ err, ...ids }, 'could not push a relay pointer');

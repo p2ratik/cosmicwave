@@ -1051,15 +1051,15 @@ passes that session a pointer through Claude Code's cross-session messaging
     it pushed the pointer: `fwd-<32 hex>-<message id>.json`, holding only `from`, the thread and
     the message id, valid for 24 hours. The guard trusts no text from the file: it rebuilds the
     pointer from those fields and requires `message` to equal it byte for byte. (0.7.1: it was 10
-    minutes, but Claude Code holds a push until the window can take it, and nothing could be counted on to
-    push it again. A window frozen by a console text selection took its pointers 20 minutes and 9 hours
+    minutes, but Claude Code holds a push until the window can take it, and nothing pushes it
+    again. A window frozen by a console text selection took its pointers 20 minutes and 9 hours
     late, and both were refused. The lifetime isn't a defence: the text, the address and the
     single claim are. Any of the human's sessions could write a fresh record anyway, so a longer
     lifetime gives a forged record no more reach;)
   - it claims the record by creating `<record>.claimed` exclusively. A rename isn't exclusive on
-    Windows. A replayed or parallel send finds the claim and is denied. So a pointer that is pushed
-    again before it was sent (after a restart of the window or the hub) still passes once: the push
-    goes through the plugin's checks again, but writes no new record while the old one holds.
+    Windows. A replayed or parallel send finds the claim and is denied. A window that
+    restarted before it sent a pointer gets it pushed once more, after the plugin's checks; that writes
+    no new record while the old one holds, so the pointer still passes once.
 - **A hand-over's pointer has a record of its own**, `hand-<32 hex>-<message id>.json`, with the
   same checks and these besides:
   - **The pin.** The guard reads `~/.cosmicwave/hand-over.json` at the send. When it says `off`, or
@@ -1135,7 +1135,7 @@ passes that session a pointer through Claude Code's cross-session messaging
 - **A hand-over's pointer that already went is not refused later.** The hub sends open pointers again
   after a restart. For one the guard has passed, the answer is then `already forwarded`, without these
   checks: a refusal would give the question back to the window while the session answers it. One not
-  sent yet is checked again, and then pushed again.
+  sent yet is checked again, and pushed again only if the window restarted since.
 - **A refused hand-over tells the hub nothing about the session.** Whichever of these checks fails,
   and also when the record or the push fails, the answer is `not allowed on this laptop`, and the
   window gets no note. Only what concerns the window itself has its own answer: not the mesh window,

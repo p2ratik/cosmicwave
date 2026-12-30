@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SessionRelay } from '@cosmicwave/protocol';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { win32 } from '../guard/paths.fixture';
 import { checkout } from '../work/project.fixture';
 import { CONVERSATION } from '../work/records.fixture';
@@ -183,15 +183,29 @@ describe.skipIf(!win32)('a hand-over on this laptop', () => {
     expect(JSON.stringify(l.logged)).not.toMatch(/MARK|cc-msg|settings/);
   });
 
-  it('sent twice at once it is pushed twice, and the guard passes it once; then not again', async () => {
-    const both = await Promise.all([forwardRelay(RELAY, l.deps()), forwardRelay(RELAY, l.deps())]);
-    expect(both).toEqual([FORWARDED, FORWARDED]);
+  it('sent twice at once, or again after the guard passed it, it is pushed once', async () => {
+    const again = { forwarded: true, reason: 'already forwarded' };
+    const both = [forwardRelay(RELAY, l.deps()), forwardRelay(RELAY, l.deps())];
+    expect(await Promise.all(both)).toEqual([FORWARDED, again]);
+    expect(claimForward(l.dataDir, NAME)).toBe(true);
+    expect(await forwardRelay(RELAY, l.deps())).toEqual(again);
+    expect(l.pushed).toHaveLength(1);
+  });
+
+  it('a window that restarted pushes it once more, and the guard passes it once', async () => {
+    await forwardRelay(RELAY, l.deps());
+    vi.resetModules();
+    const restarted = (await import('./window-relay')).forwardRelay;
+    expect(await restarted(RELAY, l.deps())).toEqual(FORWARDED);
     expect(l.pushed).toHaveLength(2);
     const sends = [1, 2].map(() => sendPointer(l.dataDir, { pin: () => null }).kind);
     expect(sends).toEqual(['pass', 'deny']);
-    const again = { forwarded: true, reason: 'already forwarded' };
-    expect(await forwardRelay(RELAY, l.deps())).toEqual(again);
-    expect(l.pushed).toHaveLength(2);
+    // Handed over anew by the restarted window, it is new to the first one as well.
+    expect(withdrawForwards(l.dataDir, [ID])).toBe(true);
+    const later = l.deps({ now: Date.now() + 1000 });
+    expect(await restarted(RELAY, later)).toEqual(FORWARDED);
+    expect(await forwardRelay(RELAY, later)).toEqual(FORWARDED);
+    expect(l.pushed).toHaveLength(4);
   });
 
   // A hub that starts again sends every open pointer once more, and a refusal gives the question back.

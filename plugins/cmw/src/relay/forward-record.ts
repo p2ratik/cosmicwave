@@ -118,10 +118,16 @@ function readRecord(dir: string, name: string): StoredForward | null {
 }
 
 /** One record, if it is unexpired (and expires within its lifetime) and valid. */
-function candidate(dir: string, name: string, now: number): ForwardCandidate[] {
+function fresh(dir: string, name: string, now: number): StoredForward | null {
   const record = readRecord(dir, name);
   // Nothing in the file is trusted: a hand-written far-future expiry must not live forever.
-  if (!record || now > record.expiresAt || record.expiresAt - now > record.ttl) return [];
+  const ok = record && now <= record.expiresAt && record.expiresAt - now <= record.ttl;
+  return ok ? record : null;
+}
+
+function candidate(dir: string, name: string, now: number): ForwardCandidate[] {
+  const record = fresh(dir, name, now);
+  if (!record) return [];
   const { fields, handOver } = record;
   return [{ name, fields, ...(handOver && { handOver }) }];
 }
@@ -229,19 +235,13 @@ export function handedOverBefore(dir: string, messageId: string): boolean {
 }
 
 /**
- * Where a pointer that may have been pushed before stands: `forwarded` once the guard passed it,
- * `waiting` while its record still lets the guard pass it. The record is read first: a guard that
- * takes it in between has made its marker by then.
+ * Where a pointer that may have been pushed before stands: `forwarded` once the guard passed it, and
+ * while its record still lets the guard pass it, when that record expires. The record is read first:
+ * a guard that takes it in between has made its marker by then.
  */
-export function forwardState(
-  dir: string,
-  hex: string,
-  name: string,
-  now: number,
-): 'forwarded' | 'waiting' | null {
-  const waiting = readForwards(dir, hex, now).some((c) => c.name === name);
-  if (existsSync(join(dir, `${name}${CLAIMED}`))) return 'forwarded';
-  return waiting ? 'waiting' : null;
+export function forwardState(dir: string, name: string, now: number): 'forwarded' | number | null {
+  const expiresAt = fresh(dir, name, now)?.expiresAt ?? null;
+  return existsSync(join(dir, `${name}${CLAIMED}`)) ? 'forwarded' : expiresAt;
 }
 
 /** Drops the window's claim markers older than the TTL, best effort: no live record needs them. */

@@ -193,17 +193,17 @@ describe.skipIf(!win32)('hand_over with a session', () => {
     expect(l.pushed).toEqual([]);
   });
 
-  it('the same call again pushes the pointer again until it was forwarded', async () => {
+  it('the same call twice pushes one pointer', async () => {
     const w = handOverWindow(l, { [ASK]: passed() });
+    await w.give();
     const words = await w.give();
-    expect(await w.give()).toBe(words);
-    expect(l.pushed).toHaveLength(2);
+    expect(words).toContain('its pointer was pushed here before, so nothing was pushed again');
+    expect(words).toContain('If you have not forwarded that push yet, do it now');
+    expect(words).toContain('Post nothing in the thread');
+    expect(l.pushed).toHaveLength(1);
     expect(claimForward(l.dataDir, NAME)).toBe(true);
-    const already = await w.give();
-    expect(already).toContain('its pointer was forwarded before, so nothing was pushed again');
-    expect(already).toContain('Post nothing in the thread');
-    expect(already).not.toContain('do it now');
-    expect(l.pushed).toHaveLength(2);
+    expect(await w.give()).toBe(words);
+    expect(l.pushed).toHaveLength(1);
     expect(w.methods()).not.toContain(UNDO);
   });
 

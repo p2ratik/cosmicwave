@@ -72,6 +72,12 @@ function deps(over: Partial<WindowRelayDeps> = {}): WindowRelayDeps {
   };
 }
 
+/** The relay of a new process of the window: it remembers nothing. */
+async function restart(): Promise<typeof forwardRelay> {
+  vi.resetModules();
+  return (await import('./window-relay')).forwardRelay;
+}
+
 const forwards = () => readdirSync(dataDir).filter((f) => f.startsWith('fwd-'));
 
 beforeEach(() => {
@@ -169,22 +175,40 @@ describe('the mesh window forwarding a relay', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain(HEX);
   });
 
-  // A window that restarted never saw the first push. The guard passes the pointer once all the same.
-  it('pushes a pointer again until the guard passed it, on the record it has', async () => {
-    const FORWARDED = { forwarded: true, reason: 'forwarded' };
-    const name = `fwd-${HEX}-${ID}.json`;
+  const FORWARDED = { forwarded: true, reason: 'forwarded' };
+  const again = { forwarded: true, reason: 'already forwarded' };
+  const name = `fwd-${HEX}-${ID}.json`;
+
+  // A hub restart or a slow ack resends the relay; this window has the push already.
+  it('pushes a pointer once, sent or not', async () => {
     expect(await forwardRelay(RELAY, deps())).toEqual(FORWARDED);
+    expect(await forwardRelay(RELAY, deps())).toEqual(again);
+    expect(claimForward(dataDir, name)).toBe(true);
+    expect(await forwardRelay(RELAY, deps())).toEqual(again);
+    expect(pushed).toHaveLength(1);
+    expect(forwards()).toEqual([`${name}.claimed`]);
+  });
+
+  it('a window that restarted pushes it once more, on the record it finds', async () => {
+    await forwardRelay(RELAY, deps());
     const record = readFileSync(join(dataDir, name), 'utf8');
-    expect(await forwardRelay(RELAY, deps({ now: now + 1000 }))).toEqual(FORWARDED);
+    const restarted = await restart();
+    expect(await restarted(RELAY, deps({ now: now + 1000 }))).toEqual(FORWARDED);
+    expect(await restarted(RELAY, deps({ now: now + 1000 }))).toEqual(again);
     expect(pushed).toHaveLength(2);
     expect(pushed[1]).toEqual(pushed[0]);
-    // It lives no longer for being pushed again.
+    // It lives no longer for being pushed again, and the guard passes it once.
     expect(readFileSync(join(dataDir, name), 'utf8')).toBe(record);
     expect([claimForward(dataDir, name), claimForward(dataDir, name)]).toEqual([true, false]);
-    const again = { forwarded: true, reason: 'already forwarded' };
-    expect(await forwardRelay(RELAY, deps())).toEqual(again);
+    expect(await (await restart())(RELAY, deps())).toEqual(again);
     expect(pushed).toHaveLength(2);
-    expect(forwards()).toEqual([`${name}.claimed`]);
+  });
+
+  it('a push that failed is no push: the next one goes', async () => {
+    const push = () => Promise.reject(new Error('transport closed'));
+    expect(await forwardRelay(RELAY, deps({ push }))).toMatchObject({ forwarded: false });
+    expect(await forwardRelay(RELAY, deps())).toEqual(FORWARDED);
+    expect(pushed).toHaveLength(1);
   });
 
   it('pushes again once the unclaimed record has expired', async () => {

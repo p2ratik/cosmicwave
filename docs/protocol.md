@@ -400,14 +400,14 @@ it with `thread`. The pointer's text is the same for a question ("answered in th
 checks it byte for byte. The hub sends one pointer per thread and asking session until that session reads
 the thread (for a held question, until it replies there). It marks the pair before the request; any answer keeps the mark, `forwarded: false`
 included, and a failed request (a timeout) removes it so the next flush tries again. The marks
-live in memory, so a hub restart may send one more (the window forwards it only once, below).
+live in memory, so a hub restart may send one more (the window pushes it only once, below).
 Relays never hold up a flush. An away owner gets none until it is live again.
 
 The window's plugin answers `forwarded: true` once it has pushed the pointer. A resend of a pointer
-the guard already passed (its record was claimed) gets `forwarded: true` with reason "already
-forwarded" and no second push. One that was pushed and not passed yet is checked and pushed again,
-because a window that restarted never saw it; its guard record stays as it is, so it passes once.
-Otherwise it answers `forwarded: false` with a
+that this process pushed (its guard record is still fresh), or that the guard passed (its record was
+claimed), gets `forwarded: true` with reason "already forwarded" and no second push. A window that
+restarted never saw the push: if the guard has not passed the pointer, it is checked and pushed there
+once more, on the record it has, so it still passes once. Otherwise it answers `forwarded: false` with a
 reason: it isn't the verified window, the platform has no verified address pattern (only Windows
 has one in 0.6.0), its guard isn't 0.6.0, the asking session is the window itself, the window
 finds no record for it ("no record for that session") or only one not written in the last two

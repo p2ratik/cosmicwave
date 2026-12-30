@@ -168,7 +168,7 @@ async function sendPointer(relay: SessionRelay, deps: WindowRelayDeps, hub: Hub)
     throw new ToolRefusal(`${NOT_SENT} ${await takeBack(hub, deps, relay)}`);
   }
   if (answer.reason === ALREADY.reason) {
-    return `${threadId} is with ${forSession} already: its pointer was forwarded before, so nothing was pushed again. Post nothing in the thread.`;
+    return `${threadId} is with ${forSession} already, and its pointer was pushed here before, so nothing was pushed again. If you have not forwarded that push yet, do it now; if you no longer have it, tell your human. Post nothing in the thread.`;
   }
   return `Handed over: ${threadId} goes to ${forSession}, and the hub told the others in the thread. The pointer arrives here as a push with kind="relay": forward it at once, exactly as it says. That session answers in the thread, so post nothing there. Without an answer in ${handOver?.returnMinutes} minutes the thread comes back to you.`;
 }

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { claimForward, forwardState, withdrawForwards } from './forward-record';
-import { HEX, ID, NAME, writeHandOver } from './hand-over.fixture';
+import { ID, NAME, writeHandOver } from './hand-over.fixture';
 
 /** Runs once, just before the next file is deleted. */
 const disk = vi.hoisted(() => ({ beforeUnlink: null as (() => void) | null }));
@@ -30,7 +30,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Handed over again, the message is pushed again and passes once. */
 function passesOnceAgain(at = dir): void {
-  expect(forwardState(at, HEX, NAME, Date.now())).toBeNull();
+  expect(forwardState(at, NAME, Date.now())).toBeNull();
   writeHandOver(at);
   expect([claimForward(at, NAME), claimForward(at, NAME)]).toEqual([true, false]);
 }
