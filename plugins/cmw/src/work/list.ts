@@ -64,7 +64,7 @@ function listed(
   const unreachable = (reason: string): Listed => ({
     ...{ facts, state: 'unreachable', why: reason, session: null },
   });
-  // The hub lets the window choose once for a message, so a pointer that can't go is seen here.
+  // Seen here, a pointer that can't go costs the window no try.
   if (!udsHex(record.uds, ctx.platform))
     return unreachable('it has no address this window can use');
   const may = mayReceive(facts, record, { pin: ctx.pin, within, ...now });
