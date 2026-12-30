@@ -210,8 +210,9 @@ for:
   session in any of them. A worktree or a link counts by where its files really are.
   **What the wider folder risks:** a question about one repo can reach a session that works in another,
   and what that session knows can go into an answer the whole team reads. The window chooses by the work
-  notes, and nothing checks which repo a question is about. To keep repos apart, start the window inside
-  one. Your home folder, a drive's root and a network folder are too wide: from there it finds no session.
+  notes and by the folder of each session's repo, which it sees; nothing checks which repo a question is
+  about. To keep repos apart, start the window inside one. Your home folder, a drive's
+  root and a network folder are too wide: from there it finds no session.
 - the exact test commands the window may run on its own branches, such as
   `pnpm install --frozen-lockfile` and `pnpm test`. Only these exact strings run without a prompt
   in manual mode; in auto mode other commands on its own branches go to auto mode's checks. Each
@@ -449,9 +450,9 @@ mesh window is set up.
 - Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
 - They are for your own mesh window, which reads them to choose who gets a question (above). It sees only
-  sessions in or below the folder it was started in ([which folder to choose](#your-mesh-window)). To
-  find them it reads the facts of all your sessions on this laptop, and the notes only of the sessions it
-  lists.
+  sessions in or below the folder it was started in ([which folder to choose](#your-mesh-window)), and for
+  each the path from there to its repo. To find them it reads the facts of all your sessions on this laptop,
+  and the notes only of the sessions it lists.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 

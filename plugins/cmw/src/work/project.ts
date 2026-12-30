@@ -28,14 +28,23 @@ export function smallLine(file: string, max = MAX_GIT_FILE): string | undefined 
   return readFileSync(file, 'utf8').replace(/(?<![\r\n])[\r\n]+$/, '');
 }
 
-/** Whether `folder` is `root` or lies below it, part by part. Both as the disk spells them. Not
- * `path.relative`, which ignores case on Windows. */
-function isAtOrBelow(folder: string, root: string): boolean {
+/** The names that lead from `root` down to `folder`, none when they are the same; null when `folder`
+ * is not below it. Both as the disk spells them. Not `path.relative`, which ignores case on Windows. */
+function partsBelow(folder: string, root: string): string[] | null {
+  const parts: string[] = [];
   for (let at = folder; at !== root; at = path.dirname(at)) {
-    if (at === path.dirname(at)) return false;
+    if (at === path.dirname(at)) return null;
+    parts.unshift(path.basename(at));
   }
-  return true;
+  return parts;
 }
+
+const isAtOrBelow = (folder: string, root: string) => partsBelow(folder, root) !== null;
+
+/** The path from `root` down to `folder` with `/` between its parts, or null when `folder` is `root`
+ * itself or not below it. Both as the disk spells them. */
+export const pathBelow = (folder: string, root: string): string | null =>
+  partsBelow(folder, root)?.join('/') || null;
 
 /** The checkout that the worktree at `dir` belongs to, when it lies above it and names it back. */
 function checkoutAbove(dir: string, o: PathOptions): string | null {

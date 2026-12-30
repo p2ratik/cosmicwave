@@ -423,9 +423,10 @@ Run `pnpm check` before calling anything done.
     but the window, keeps this laptop below the team's `handOver.level`. The prompt hook writes it
     (`~/.cosmicwave/hand-over.json`), never a mesh tool; `docs/security.md` lists what can undo it.
   - `hand_over` (`tools/hand-over.ts`, `work/list.ts`): the window's tool, on Windows only. After the
-    hub's yes it lists the human's sessions in or below its folder with their notes, as quoted data; with a
-    session it has the hub note the hand-over, then pushes the fixed pointer, or takes it back. The
-    hub gets the thread, the session and the pin only.
+    hub's yes it lists the human's sessions in or below its folder with their notes and, for a repository below
+    that folder, its path from there (`pathBelow`), as quoted data; with a session it has the hub note the
+    hand-over, then pushes the fixed pointer, or takes it back. The hub gets the thread, the session and
+    the pin only.
   - The answer hold (`guard/{hold,side-doors}.ts`, `tools/answer-hold.ts`): while a private session has
     a teammate's question open (the hub's `answerOnly`), the guard refuses it edits, commands and tools
     that start other things, in every mode, until it replies, its owner types a prompt or 10 minutes

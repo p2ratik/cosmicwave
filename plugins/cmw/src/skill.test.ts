@@ -75,11 +75,15 @@ describe('the skill: a question handed over', () => {
     expect(window).toContain('before you guess, or tell the asker to wait');
     expect(window).toContain('only if its note plainly covers the question');
     expect(window).toContain('live private holder of a thread on this topic');
-    expect(window).toContain('If two fit, the one whose note is closest to the question');
+    expect(window).toContain(
+      'If two fit, first the one whose folder is the repository the question is about, then the one whose note is closest to the question',
+    );
     expect(window).toContain('If it says to call again, do that');
     expect(window).toContain('post nothing in the thread');
     expect(window).toContain('ask your human, and tell the asker once');
-    expect(window).toContain('no note, no branch, not that a session exists');
+    expect(window).toContain(
+      'no note, no branch, no folder or repository name, not that a session exists',
+    );
     expect(window).toContain('"This thread needs you again"');
     expect(window).toContain('read the thread first');
   });

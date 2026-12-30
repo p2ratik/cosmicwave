@@ -127,17 +127,20 @@ describe('hand_over is refused before the hub is asked', () => {
 
 describe.skipIf(!win32)('what the laptop knows stays there', () => {
   it('the hub gets no note, folder, branch or mode, and neither do the log and the timeline', async () => {
-    const folder = checkout(l.base, 'MARKfolder');
+    const work = join(l.base, 'work');
+    const folder = checkout(work, 'MARKfolder');
     const marks = { folder, branch: 'MARKbranch' };
     l.writeRecord({ projectDir: folder });
     l.writeFacts({ ...marks, mode: 'acceptEdits' });
     l.writeNote({ now: 'MARKnow', canAnswer: 'MARKcan', branch: 'MARKbranch' }, folder);
     const answers: Record<string, unknown> = {};
     const w = handOverWindow(l, answers);
-    const window = { ...l.deps().window, folder };
+    const window = { ...l.deps().window, folder: work };
     w.set({ window });
     l.pin('answer');
-    expect(await w.ask()).toContain('MARKnow');
+    const shown = await w.ask();
+    expect(shown).toContain('MARKnow');
+    expect(shown).toContain('│ folder: MARKfolder\n│ branch: MARKbranch');
     const asked = [...w.calls];
 
     const second = handOverWindow(l, { [ASK]: passed(), [UNDO]: silent });

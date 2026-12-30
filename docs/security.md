@@ -1094,7 +1094,7 @@ passes that session a pointer through Claude Code's cross-session messaging
     pointer is refused until the file is free.
   - **Threat: a forged record or pin.** As for `fwd-`: a process that can write there is one of the
     human's own, and gains one fixed pointer to one valid address.
-- **The tool `hand_over` shows the window its human's sessions, and their notes.** It runs in the
+- **The tool `hand_over` shows the window its human's sessions, their folders and their notes.** It runs in the
   verified mesh window only, on Windows, behind a 0.10.0 guard, with the pin not `off`, in a folder
   that is not too wide ([below](#which-sessions-a-window-reaches)) (`tools/hand-over.ts`, `work/list.ts`).
   - **What leaves the laptop:** the thread's id, the chosen session's id and the pin's level. Both ids
@@ -1103,6 +1103,11 @@ passes that session a pointer through Claude Code's cross-session messaging
     is in any of them.
   - **When notes are opened:** after the hub said yes to that thread, and only those of the listed
     sessions (20 at most), all in or below the window's folder.
+  - **What it shows of a folder:** the path from the window's folder down to the session's repository (a
+    worktree inside its checkout counts as that checkout), or to the session's own folder when it is in none.
+    Never a full path, and nothing from above the window's folder: where the repository is that folder, lies
+    around it, or is gone, no folder is shown. It helps the model choose between two that fit. No code
+    compares it with the question, and it rules no session out.
   - **A session is picked by an id the tool listed.** Only one that could be asked at that moment has
     one. The list is made anew when the session is named, and the checks below run again before the
     pointer goes. An answer of the hub that can't be read, names another thread or session, or
@@ -1118,14 +1123,18 @@ passes that session a pointer through Claude Code's cross-session messaging
     names its mesh. Any other, such as a closed one, with the same agent id and in reach is listed with
     its note, because its facts name none.
   - **Threat: a note that gives orders.** A session that hostile text steered can write one, and so can
-    any program of the same user. Each line of a note and each branch is redacted, folded to one line
-    and shown behind the `│` that marks other people's text, under a heading that calls it data. It
-    can't add a session, a line or an end to the list. It can still persuade a model. What that gains
+    any program of the same user; a branch or a folder can carry such words in its name. Each line of a
+    note, each branch and each folder is redacted, folded to one line and shown behind the
+    `│` that marks other people's text, under a heading that calls it data. It can't add a session, a line or an end to the list. It can still persuade a model. What that gains
     is a wrong choice among the human's own sessions, which get the fixed pointer to a question they
     could read anyway. For everything else the window's guard holds as before.
-  - **Residual: the notes are then in the window's conversation**, and in its transcript. A teammate's
-    question leads there, and its text can also ask the window for them. The heading says they are
-    never for teammates; nothing enforces it. So a note holds only what a teammate could be told.
+  - **Residual: the notes, branches and folder names are then in the window's conversation**, and in its
+    transcript. A teammate's question leads there, and its text can also ask the window for them. Code keeps
+    them out of what the plugin itself sends and logs. That the window's model repeats none of them in a
+    message is only a rule, in the list, the window's rules and the skill; nothing enforces it. So a note
+    holds only what a teammate could be told. The name of a repository with an `origin` is no secret
+    on the mesh: `peers` shows teammates one (`owner/name`, with a branch) for each agent, whichever its
+    sessions, private ones included, reported last. That a certain private session exists there is one.
 - **This laptop checks a hand-over before its pointer goes.** The hub names the session; the window's
   plugin forwards the pointer only when all of these hold, read anew for each pointer
   (`relay/hand-over-check.ts`, `work/target.ts`):
@@ -1278,9 +1287,9 @@ A window whose own folder, or the checkout around it, is the home folder, one ab
 a network folder reaches nobody.
 
 - **Threat: a question about one repository reaches a session that works in another.** That is the price of a
-  window above several. The window's model sees the notes of all of them and picks by them; nothing checks
-  which repository a question is about, and the answer goes to the whole team. Start the window inside
-  a checkout to keep that one apart from the others.
+  window above several. The window's model sees the notes of all of them and the folder of each one's
+  repository, and picks by them; nothing checks which repository a question is about, and the answer goes
+  to the whole team. Start the window inside a checkout to keep that one apart from the others.
 - **Threat: a link placed below the window's folder.** It brings in only what it leads to, and that must be
   below the window's folder already. The folder is resolved again when the pointer goes, not kept from
   the list. Residual: a link changed after that check is not seen.
@@ -1478,8 +1487,8 @@ say over the laptop. Tasks, reviews, plans, broadcasts and anything external are
 | **A forged note, record or pin,** by another program or by a private session that hostile text steers | Patterns, folders and conversation ids are checked. A forged pin can't exceed the team's level | A steered session can undo its owner's pin. A pin forged to `off` ends the hold on the whole laptop. A program that runs as the owner can already act as the owner |
 | **A teammate's agent raises its own reach** | Only the receiving agent's own window can hand over, and only to that agent's own sessions. No message changes the level, and no mesh tool the pin | It doesn't choose the session, but it can keep a thread going to one the window chose |
 | **Somebody raises the team's level** in `mesh.yaml` on the server | The hub tells every agent, in a thread Discord shows, and logs both levels. A pin on `off` holds | The hub doesn't know who changed the file. Until people react, questions reach their sessions. Setting `off` there ends [the hold](#the-answer-hold) for the whole team, and nobody is told: the hub announces only a level that rises |
-| **A question about one repository reaches a session that works in another,** and the answer tells the whole team something of it | The window lists and asks only sessions [in or below its own folder](#which-sessions-a-window-reaches), and is to pick one only if its note plainly covers the question. Started inside a checkout, it has that checkout's alone | **In a folder of several repositories nothing checks which one a question is about.** Only the window's model judges it, from the notes, and it reads the notes of all of them. A window above repositories that must stay apart joins them: start it inside one. A repository inside the window's checkout counts too. It can still read other projects' files in Claude's folder ([what stays open](#other-sessions-files-and-the-mesh-window)). A closed session of another mesh, with the same agent id and in reach, is listed with its note |
-| **A note leaks** through the hub or a log | No hub message has a field for it, the timeline records no arguments, and the plugin logs nothing of it | **The window's model reads the notes and could repeat one in a reply.** A rule forbids it; nothing enforces it. So a note may hold only what a teammate could be told |
+| **A question about one repository reaches a session that works in another,** and the answer tells the whole team something of it | The window lists and asks only sessions [in or below its own folder](#which-sessions-a-window-reaches), and is to pick one only if its note plainly covers the question. Started inside a checkout, it has that checkout's alone | **In a folder of several repositories nothing checks which one a question is about.** Only the window's model judges it, from the notes and from the folder of each session's repository, which the list names; no code compares that with the question. It reads the notes of all of them. A window above repositories that must stay apart joins them: start it inside one. A repository inside the window's checkout counts too. It can still read other projects' files in Claude's folder ([what stays open](#other-sessions-files-and-the-mesh-window)). A closed session of another mesh, with the same agent id and in reach, is listed with its note |
+| **A note leaks** through the hub or a log, or the name of a branch or a folder from the window's list | No message of a hand-over has a field for them, the timeline records no arguments, and the plugin logs nothing of them | **The window's model reads them and could repeat one in a reply.** A rule forbids it, for the names of folders and repositories too; nothing enforces it. So a note may hold only what a teammate could be told |
 | **Probing for topics.** A teammate asks about many things to see which are passed on | The line in the thread says that the question was passed on, not to whom, nor that a session exists | A prompt answer about work nobody posted shows that somebody is doing it. That is the feature |
 | **A flood of questions** uses up a private session's time | The sender's and the thread's limits (`perSenderPerDay`, `perThreadPerHour`), one open hand-over per thread, `declined`, the level and the pin | The window doesn't judge follow-ups, and nothing caps how many come in a row: two agents that keep answering each other are only slowed. The timeline counts them |
 | **The guard gets in the owner's way** through a hold that sticks | Any prompt the owner types ends it, none starts in the turn that prompt began, and it ends after 10 minutes. When in doubt it lets the call through | While the question is open, the session's own work waits |

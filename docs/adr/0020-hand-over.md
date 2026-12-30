@@ -20,9 +20,11 @@ with the owner's permission mode and sign-ins.
 - **Sessions write a note.** `work_note` keeps two lines on the laptop: what the session does now, and
   what it can answer about. The plugin sends them nowhere. The mesh window keeps none.
 - **The window picks, and never guesses.** `hand_over(thread_id)` asks the hub whether the thread
-  may go, then lists the human's sessions in or below the window's folder with their notes. With a session's id
+  may go, then lists the human's sessions in or below the window's folder with their notes, and names the folder
+  of each one's repository where that lies below the window's. With a session's id
   it hands the thread to that one: one whose note plainly covers the question, or that already holds a
-  thread on the topic. When none fits, or nothing can be
+  thread on the topic. When two fit, the one in the repository the question is about comes first, then the closer
+  note; the folder is evidence for that choice and rules no session out. When none fits, or nothing can be
   handed over, it sends the asker to the thread a live private session holds on the topic (ADR 0018),
   or asks its human when none does.
 - **The window gets one session per message a pointer, and a session that got none doesn't count.** When a
@@ -115,10 +117,11 @@ with the owner's permission mode and sign-ins.
   read in a turn the owner started. A skill that defines hooks can have commands run in spite of it, from Claude
   Code 2.1.332 on. See
   [security.md](../security.md#teammates-questions-in-private-sessions-the-threats).
-- The notes are read by the window's model, which could repeat one. Only a rule forbids it.
+- The notes, branches and folder names are read by the window's model, which could repeat one. Only a
+  rule forbids it.
 - Where the window is started decides who can be asked. Above several repositories nothing checks which of
-  them a question is about: the window goes by the notes, and what a session knows of one repository can
-  go into an answer about another, which the whole team reads.
+  them a question is about: the window goes by the notes and the folders it is shown, and what a session
+  knows of one repository can go into an answer about another, which the whole team reads.
 - After a failed try the question can go to a session whose note fits less well, and the human isn't asked
   first.
 - Every session but the window is asked for a note now and then, which costs a line in its prompt and

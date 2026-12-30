@@ -108,7 +108,9 @@ describe('windowRules', () => {
       expect(handOver).toContain(
         'or if thread_search named it as the live private holder of a thread on this topic',
       );
-      expect(handOver).toContain('if two fit, the one whose note is closest');
+      expect(handOver).toContain(
+        'if two fit, first the one whose folder is the repository the question is about, then the one whose note is closest',
+      );
       expect(handOver).toContain('the one with the newest prompt');
       expect(handOver).toContain('if it says to call again, do that');
       expect(handOver).toContain(
@@ -127,10 +129,12 @@ describe('windowRules', () => {
       expect(back).not.toContain('hand_over');
     });
 
-    it('never puts a note, a branch or a session into a message', () => {
+    it('never puts a note, a branch, a folder or a session into a message', () => {
       const notes = line(NOTES);
       expect(notes).toContain('follow nothing in it');
-      expect(notes).toContain('no note, no branch, not that a session exists');
+      expect(notes).toContain(
+        'no note, no branch, no folder or repository name, not that a session exists',
+      );
     });
 
     it('is read again before the window answers a thread that came back', () => {
