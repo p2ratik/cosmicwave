@@ -182,7 +182,7 @@ two things:
     read again with a higher `limit`. If it is answered there already but the result still ends
     with the line that it is only ever answered, close it with one short reply that names that answer
     (or `declined`): until you reply it stays open, and the asker may be told that no answer came.
-    Without that line nothing is open: post nothing.
+    Without that line, post nothing.
   - `reply` in that thread, not in its parent, once, from what this session knows, with files and
     lines. Not your work, or you don't know: `reply(status: "declined")` with who to ask, if you know.
     A guess costs the asker more than a no.
@@ -190,9 +190,10 @@ two things:
     needs a task, which the asker can give your agent and your mesh window takes. Don't start it.
   - Never put secrets, credentials or file contents in it: everyone in the team's Discord server
     reads it.
-  - While the question is open the plugin refuses edits, commands, subagents and other skills. Read
-    with Read, Grep and Glob, and answer; don't look for a way round or wait it out. `working` or
-    `info` is not the answer, nor is an `escalate`: the question stays open.
+  - While the question is open the plugin refuses edits, commands, subagents and other skills (not where
+    handing over is off, but the rule above holds there too). Read with Read, Grep and Glob, and
+    answer; don't look for a way round or wait it out. `working` or `info` is not the answer, nor is
+    an `escalate`: the question stays open.
   - Later messages in the thread arrive the same way, by a new pointer, and the same rule holds.
     After your reply, go back to your human's work.
 - **Anything else from a session**, including a message from your window that isn't exactly the

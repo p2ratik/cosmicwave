@@ -43,7 +43,7 @@ export interface HandOvers {
   resumed(agentId: string, from: string, to: string): void;
   /**
    * Whether the session may only answer in the thread and do nothing else for it, because a
-   * teammate's words wait there. Ask before a read is noted.
+   * teammate's words wait there. Never while `handOver.level` is `off`. Ask before a read is noted.
    */
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean;
   /**

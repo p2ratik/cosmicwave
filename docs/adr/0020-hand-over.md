@@ -46,6 +46,9 @@ with the owner's permission mode and sign-ins.
   ADR 0018. Until the session replies, its owner types, or 10 minutes pass, the guard refuses it edits,
   commands and the tools that start other things. The skill, the instructions and the pointer's label
   say that nothing else the question asks for is done, before the reply or after it.
+- **No hold while handing over is off.** On `off`, for the team or by the laptop's pin, the brake goes with
+  the feature: a question under a thread the session holds reaches it as in 0.9.0, unmarked and with
+  nothing refused. A pin file that is broken stops handing over but leaves the hold on.
 - **On by default, and easy to turn off.** `handOver.level` is `answer`, or `off` for the team.
   `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool. A hub
   that starts with a higher level tells every agent.
@@ -68,7 +71,8 @@ with the owner's permission mode and sign-ins.
 - An asker gets the answer in the thread they asked in, from the session that did the work.
 - **It costs security, and by default.** Any question may now put a teammate's words before a session
   that runs with its owner's access. The hold is a brake, not a lock: the words outlive it, it has a
-  list of tools, and in a session with permission prompts off almost nothing else asks. See
+  list of tools, and in a session with permission prompts off almost nothing else asks. With handing over
+  `off` fewer questions reach a session, but those under its own threads meet no hold at all. See
   [security.md](../security.md#teammates-questions-in-private-sessions-the-threats).
 - The notes are read by the window's model, which could repeat one. Only a rule forbids it.
 - A window hands over only within its own project: the checkout it was started in. One in the folder that

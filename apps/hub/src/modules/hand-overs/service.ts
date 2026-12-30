@@ -180,6 +180,7 @@ export class HandOversService implements HandOvers {
   }
 
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean {
+    if (this.#ctx.loaded.config.handOver.level === 'off') return false;
     return readerAnswersOnly(this.#deps, this.#repo, { agentId, threadId }, sessionId);
   }
 

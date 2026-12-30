@@ -149,7 +149,8 @@ export const messagingTools = [
     run: async (args, deps) => {
       const { hub, agentId } = deps;
       const r = await hub.call('inbox.get', { limit: args.limit ?? 10, perThread: 5 });
-      deps.hold.open(r.threads.filter((t) => t.answerOnly).map((t) => t.thread.id));
+      const marked = r.threads.filter((t) => t.answerOnly).map((t) => t.thread.id);
+      const holds = deps.hold.open(marked);
       const others = r.otherSessions;
       if (r.threads.length === 0 && others.length === 0 && !r.waiting)
         return 'Inbox zero — nothing unread.';
@@ -157,14 +158,14 @@ export const messagingTools = [
         .filter((t) => !t.fyi)
         .map((t) => {
           const read = `${t.unread} unread · ${formatThread(t.thread, t.messages, agentId)}`;
-          return ruled(closedAsker(read, t.messages, deps), t.answerOnly);
+          return ruled(closedAsker(read, t.messages, deps), holds && t.answerOnly);
         });
       const fyi = r.threads
         .filter((t) => t.fyi)
         .map((t) => {
           const latest = firstLine(t.messages.at(-1)?.body ?? '', 100);
           const line = `· ${t.unread} unread · ${formatThreadHeader(t.thread)} — ${latest}`;
-          return ruled(line, t.answerOnly, '\n');
+          return ruled(line, holds && t.answerOnly, '\n');
         });
       const parts: string[] = [];
       if (needs.length > 0) parts.push(`Needs you:\n${needs.join('\n\n====\n\n')}`);
@@ -192,9 +193,9 @@ export const messagingTools = [
         threadId: args.thread_id,
         limit: args.limit ?? 30,
       });
-      if (r.answerOnly) deps.hold.open([r.thread.id]);
+      const holds = r.answerOnly && deps.hold.open([r.thread.id]);
       const read = formatThread(r.thread, r.messages, deps.agentId);
-      return ruled(closedAsker(read, r.messages, deps), r.answerOnly);
+      return ruled(closedAsker(read, r.messages, deps), holds);
     },
   }),
   defineTool({

@@ -59,6 +59,8 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    team's `handOver.returnMinutes`). Only Windows hands over; there and elsewhere a Cosmicwave line on
    the session's next prompt says that one of the other two waits. Say that
    `/cmw:hand-over off`, typed in any session but the window, turns handing over off on this laptop.
+   Questions under threads their sessions hold still come then, and the plugin no longer refuses those
+   sessions edits and commands while one is open.
 9. In your final summary, say which mode the window starts in (the output's `It starts in …`
    line). In auto mode, commands not on the window's list go to auto mode's checks; pushes other
    than its own branch's, merges, rebases, branch deletes, hard resets and infra commands still ask

@@ -26,16 +26,26 @@ export function pinCommand(prompt: unknown): PinCommand | null {
 
 const fileIn = (dir: string) => join(dir, 'hand-over.json');
 
-/** The pin in the mesh's folder `dir`, or null for none. A file that is there but can't be read, or
- * says something else, is `off`: its owner wanted less than the team's level. Never throws. */
-export function readPin(dir: string): HandOverLevel | null {
+/** What the pin's file in the mesh's folder `dir` says: null without one, `broken` when it can't be
+ * read or says something else. Never throws. */
+export function pinFile(dir: string): HandOverLevel | 'broken' | null {
   try {
-    const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES) ?? '');
-    return pin.version === 1 && pin.level === 'answer' ? 'answer' : 'off';
+    const { version, level } = JSON.parse(smallLine(fileIn(dir), MAX_BYTES) ?? '');
+    return version === 1 && (level === 'answer' || level === 'off') ? level : 'broken';
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? null : 'off';
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? null : 'broken';
   }
 }
+
+/** The pin that counts for handing over, or null for none. A broken file is `off`: its owner wanted
+ * less than the team's level. */
+export function readPin(dir: string): HandOverLevel | null {
+  const pin = pinFile(dir);
+  return pin === 'broken' ? 'off' : pin;
+}
+
+/** Whether the owner set `off`, which ends the answer hold too. A broken file must not end it. */
+export const pinnedOff = (dir: string): boolean => pinFile(dir) === 'off';
 
 /** Throws when the disk refuses. */
 export function writePin(dir: string, command: PinCommand): void {

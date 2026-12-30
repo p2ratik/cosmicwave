@@ -10,7 +10,7 @@ import { forwardReader } from './guard/send';
 import { pullStateDirs } from './pull/state';
 import { leaveEvent } from './telemetry/events-file';
 import { writeGuardStamp } from './window/guard-stamp';
-import { readPin } from './work/pin';
+import { pinnedOff, readPin } from './work/pin';
 
 /**
  * The worktree guard, the plugin's PreToolUse hook (dist/guard.js). It runs in every session. In the
@@ -43,8 +43,10 @@ function parse(text: string): unknown {
 
 /** Outside the mesh window: refuses the call if the session is held and this is no way to answer. */
 async function elsewhere(): Promise<0> {
-  const [dir = '.'] = pullStateDirs(process.env, homedir());
-  const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now());
+  const home = homedir();
+  const [dir = '.'] = pullStateDirs(process.env, home);
+  const off = () => pinnedOff(meshHome(home));
+  const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now(), off);
   const text = await readAll(process.stdin, thread ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
   const call = thread && parse(text);

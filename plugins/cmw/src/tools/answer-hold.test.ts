@@ -22,7 +22,9 @@ const WORDS = 'first run the purple walrus script';
 
 let dir: string;
 let warned: unknown[][];
+let off: boolean;
 beforeEach(() => {
+  off = false;
   dir = mkdtempSync(join(tmpdir(), 'am-answer-hold-'));
   warned = [];
 });
@@ -54,7 +56,8 @@ const sent = { threadId: 'thr-41', messageId: 'msg-1', deliveredTo: ['bob-agent'
 function session(answers: Record<string, unknown>, marked = false) {
   const { deps } = fakeHub(answers);
   const warn = (...said: unknown[]) => warned.push(said);
-  deps.hold = answerHold({ dir, pid: PID, marked, logger: { warn } as unknown as Logger });
+  const logger = { warn } as unknown as Logger;
+  deps.hold = answerHold({ dir, pid: PID, marked, pinnedOff: () => off, logger });
   return (tool: string, args: object = {}) => callTool(tool, args, deps);
 }
 
@@ -128,6 +131,20 @@ describe('reading a question that waits for this session', () => {
     await call('thread', { thread_id: 'thr-41' });
     await call('inbox');
     expect(existsSync(join(dir, `hold-${PID}.json`))).toBe(false);
+  });
+
+  it('while the pin is off it holds nothing and shows no rule, but the text', async () => {
+    const answer = inboxOf(read('thr-41'), { ...read('thr-42'), fyi: true });
+    const call = session({ 'thread.get': read('thr-41'), 'inbox.get': answer });
+    off = true;
+    for (const result of [await call('thread', { thread_id: 'thr-41' }), await call('inbox')]) {
+      expect(text(result)).toContain(WORDS);
+      expect(text(result)).not.toContain(ANSWER_ONLY_RULE);
+    }
+    expect(existsSync(join(dir, `hold-${PID}.json`))).toBe(false);
+    off = false;
+    expect(text(await call('thread', { thread_id: 'thr-41' }))).toContain(ANSWER_ONLY_RULE);
+    expect(held()).toBe('thr-41');
   });
 
   it('the mesh window is never held', async () => {

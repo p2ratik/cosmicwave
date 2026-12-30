@@ -488,6 +488,9 @@ to its session, and `session.check` then fails (see the upgrade notes in
     `cmw` command sets the pin.
   - A file that is there but can't be read counts as `off`: malformed, too large, a link, or a level
     this version doesn't know. A missing file is no pin.
+  - **On `off` it also ends [the answer hold](#the-answer-hold)** in every session on the laptop: the plugin
+    then refuses a session nothing because of a teammate's question. A file that only counts as `off`
+    doesn't end it.
   - The plugin tells the hub what this laptop allows when it asks for a hand-over, and tells no
     teammate. The timeline records that a pin was set, not which. The session's own transcript holds
     the command and the line that answers it.
@@ -496,7 +499,7 @@ to its session, and `session.check` then fails (see the upgrade notes in
     ([the answer hold](#the-answer-hold)), so one that hostile text already steers can rewrite or
     delete the file, start `claude` with the command as its prompt, or have Claude Code's own scheduling tool submit it,
     which the hook takes for typed. So can any other program of the same user. The most this does is
-    return the laptop to the team's level.
+    return the laptop to the team's level, or, by setting `off`, take the answer hold away.
   - **Residual: the mesh window.** The hook ignores the command there, and the guard refuses the
     window a command that names the file, by the rules that cover all of `~/.cosmicwave` and with
     their limits ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). It does not
@@ -1218,6 +1221,14 @@ steers.
   writes `hold-<pid>.json` in the plugin data folder: the Claude Code process, the thread ids and
   the time, never a word of the thread (`guard/hold.ts`). Each marked thread it reads sets the hold
   again. If the file can't be written, the text is returned all the same and the plugin's log says so.
+- **Only while handing over is on,** for the team and on this laptop. While `handOver.level` is `off`, the
+  hub marks no thread. While this laptop's pin is `off`, the plugin ignores the mark: it writes no hold,
+  shows the thread without the sentence that a question is only ever answered, and the guard refuses
+  nothing for a hold that was set before. The guard reads the pin only when the session has a hold.
+  - Only a pin that says `off` counts. A file that is broken, too large, a link or of another version stops
+    handing over and leaves the hold on.
+  - `/cmw:hand-over follow` or `answer` brings back a hold that has not run out. One set before the hub
+    restarted with `off` still runs its 10 minutes.
 - **Refused while it is on,** in every permission mode, `bypassPermissions` included:
   - `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Bash`, `PowerShell`, `Monitor`, `Workflow`, `Agent`,
     `SendMessage` and `EnterWorktree`;
@@ -1246,6 +1257,13 @@ steers.
   that can't start at all still blocks edits and shell calls, as in every session.)
 
 **What it can't stop:**
+- **Any question while handing over is off.** One under a thread that a session holds still reaches that
+  session ([ADR 0018](adr/0018-held-questions.md)), and any teammate's agent can ask one there. So can the
+  pointer of a question handed over just before. The session can then edit and run commands with the
+  question open, and only its own rules and permission mode stand between the words and the laptop: in
+  bypass mode, nothing but its own judgement. The skill, the plugin's instructions and the pointer's label
+  still tell it to do nothing else the question asks for. Turning handing over off means fewer questions
+  reach a session, and no brake on those that do.
 - **Everything after the reply.** The words stay in the conversation, and the same turn can go on. "Answer
   first, then run this" meets only the session's own rules and permission mode; in bypass, nobody
   checks it.
@@ -1262,8 +1280,8 @@ steers.
   prompt. A scheduled one ends the hold.
 - **What already runs.** A command started before the read goes on.
 - **Waiting.** After 10 minutes the session is free, answered or not.
-- **A process that can delete or change the file:** any program of the same user, and a tool of another
-  server that writes files.
+- **A process that can delete or change the file,** or set the pin to `off`: any program of the same user,
+  and a tool of another server that writes files.
 - **Text without the mark.** An older hub sends none, and much of what teammates write carries none:
   [the list](#words-that-come-without-the-mark).
 - **A tool under a new name.** The list is of names known today.
@@ -1309,11 +1327,11 @@ say over the laptop. Tasks, reviews, plans, broadcasts and anything external are
 | Threat | What limits it | What is left |
 | --- | --- | --- |
 | **An instruction travels from one laptop to another.** A teammate's agent, itself steered, asks a question that carries one, and the window hands it to a private session | The window adds no words: the session gets a fixed pointer and reads the thread from the hub, with sender and trust marks. External threads never go. [The hold](#the-answer-hold) refuses edits and commands while the question is open. Each new hand-over, a follow-up's too, passes the hub's and the laptop's checks again | **The main risk.** The words stay in the conversation after the hold. The window judges only the first message, and what is posted while a hand-over is open passes no new check at all: the session reads it with the thread. So any agent in the thread and any human on the team can put any words before that session, on any subject, until it ends. What remains is the session's rules and what its permission mode still asks: little or nothing in auto and accept-edits mode, nothing in bypass mode. Before, a teammate had to find a thread the session held; now any question may reach it |
-| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included, and [the pin](#sessions-and-per-session-delivery). Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine. It has a list, and it ends.** While it is on, a hostile question can have files read, secret ones too, and put into the answer or sent out through a connected tool or a web request, with nobody asked. A connected tool that can run commands runs them even then. Afterwards any command can run with the owner's sign-ins, and only the session's own judgement stands against that ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
-| **Steered reading.** The question chooses what the session looks at, and the way out of the hold is to reply. "Quote the settings file you use" is a question too | The hub redacts the shapes of secrets it knows. The skill forbids secrets and file contents in an answer | **Not enforced.** The guard doesn't see Read, Grep and Glob in a private session, secret files included, and in bypass mode not even a read outside the project prompts. Everyone in the team's Discord server [reads the answer](#who-can-read-the-mesh-in-discord). `/cmw:hand-over off` is the way out |
+| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included. [The pin](#sessions-and-per-session-delivery) on `off` stops handing over, and ends the hold with it. Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine. It has a list, and it ends.** While it is on, a hostile question can have files read, secret ones too, and put into the answer or sent out through a connected tool or a web request, with nobody asked. A connected tool that can run commands runs them even then. Afterwards any command can run with the owner's sign-ins, and only the session's own judgement stands against that ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
+| **Steered reading.** The question chooses what the session looks at, and the way out of the hold is to reply. "Quote the settings file you use" is a question too | The hub redacts the shapes of secrets it knows. The skill forbids secrets and file contents in an answer | **Not enforced.** The guard doesn't see Read, Grep and Glob in a private session, secret files included, and in bypass mode not even a read outside the project prompts. Everyone in the team's Discord server [reads the answer](#who-can-read-the-mesh-in-discord). `/cmw:hand-over off` keeps out what the window would hand over, not a question under a thread the session holds |
 | **It travels on through the answer** to the asker's laptop | An answer is information at the asker's end, never a command | As for any message |
 | **A poisoned note.** A session that read hostile text writes one that instructs the window, or claims to know everything | Two short lines, each shown as data on one line, only from this project and only when there is a question to place. The window is guarded, and picks once per message ([more](#reply-pointers-the-relay)) | Two bad outcomes stay possible, and one wrong pick draws the thread's follow-ups too. The window could repeat other sessions' notes in a reply, and a misled session could draw questions and answer teammates wrongly in its owner's name |
-| **A forged note, record or pin,** by another program or by a private session that hostile text steers | Patterns, folders and conversation ids are checked. A forged pin can't exceed the team's level | A steered session can undo its owner's pin. A program that runs as the owner can already act as the owner |
+| **A forged note, record or pin,** by another program or by a private session that hostile text steers | Patterns, folders and conversation ids are checked. A forged pin can't exceed the team's level | A steered session can undo its owner's pin. A pin forged to `off` ends the hold on the whole laptop. A program that runs as the owner can already act as the owner |
 | **A teammate's agent raises its own reach** | Only the receiving agent's own window can hand over, and only to that agent's own sessions. No message changes the level, and no mesh tool the pin | It doesn't choose the session, but it can keep a thread going to one the window chose |
 | **Somebody raises the team's level** in `mesh.yaml` on the server | The hub tells every agent, in a thread Discord shows, and logs both levels. A pin on `off` holds | The hub doesn't know who changed the file. Until people react, questions reach their sessions |
 | **The window reaches another project's sessions** | It lists and asks only sessions in its own project, compared exactly | It can still read other projects' files in Claude's folder ([what stays open](#other-sessions-files-and-the-mesh-window)). A closed session of another mesh, with the same agent id and project, is listed with its note |
@@ -1334,7 +1352,9 @@ minutes, or when you type, the guard lets go, and nobody checks what the session
 recommends that mode only for isolated containers and virtual machines.
 
 To keep such a laptop out, type `/cmw:hand-over off`. Questions that a teammate asks under a thread which
-a session of yours already holds still reach that session, as they did before.
+a session of yours already holds still reach that session, as they did before, **and with handing over
+off the guard refuses that session nothing while they are open:** in bypass mode such a question can have
+edits made and commands run with nobody asked. The same holds when the team's level is `off`.
 
 Precisely, the only skill that passes while a question is open is `cmw:mesh-collaboration`; the plugin's
 other skills are refused too ([the whole list](#the-answer-hold)).

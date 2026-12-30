@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import type { Logger } from '@cosmicwave/common';
+import { meshHome } from '@cosmicwave/common/mesh-home';
 import { CLOSED_ASKER_DEFAULT_MINUTES } from '@cosmicwave/protocol';
 import { relayDeps } from './relay/relay-deps';
 import type { WindowRelayDeps } from './relay/window-relay';
@@ -11,6 +12,7 @@ import { meshToolHandler } from './tools/registry';
 import type { ToolDeps } from './tools/types';
 import { WORK_NOTE } from './tools/work';
 import { branchOf } from './work/branch';
+import { pinnedOff } from './work/pin';
 import { projectAt, projectKey, projectOf } from './work/project';
 import { workPlace } from './work/store';
 
@@ -55,6 +57,7 @@ function toolDeps(session: Session, agentId: string, { push, logger }: Out): Too
       dir: session.window.dataDir,
       pid: process.ppid,
       marked: session.window.state !== 'none',
+      pinnedOff: () => pinnedOff(meshHome(homedir())),
       logger,
     }),
     recorder: session.recorder,

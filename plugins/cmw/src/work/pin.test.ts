@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { pinCommand, readPin, writePin } from './pin';
+import { pinCommand, pinnedOff, readPin, writePin } from './pin';
 
 describe('pinCommand', () => {
   it.each([
@@ -74,16 +74,20 @@ describe('the pin file', () => {
 
   it('is no pin when it is missing, with or without its folder', () => {
     expect(readPin(dir)).toBeNull();
+    expect(pinnedOff(dir)).toBe(false);
     mkdirSync(dir);
     expect(readPin(dir)).toBeNull();
+    expect(pinnedOff(dir)).toBe(false);
   });
 
   it('holds the level and nothing else, and is replaced whole', () => {
     writePin(dir, 'off');
     expect(readFileSync(file(), 'utf8')).toBe('{"version":1,"level":"off"}\n');
     expect(readPin(dir)).toBe('off');
+    expect(pinnedOff(dir)).toBe(true);
     writePin(dir, 'answer');
     expect(readPin(dir)).toBe('answer');
+    expect(pinnedOff(dir)).toBe(false);
     expect(readdirSync(dir)).toEqual(['hand-over.json']);
   });
 
@@ -112,19 +116,27 @@ describe('the pin file', () => {
     ['with a level it does not know', '{"version":1,"level":"work"}'],
     ['with the command that removes it', '{"version":1,"level":"follow"}'],
     ['with a level in a list', '{"version":1,"level":["answer"]}'],
-  ])('a broken file is off: %s', (_, text) => {
+    ['with off in a list', '{"version":1,"level":["off"]}'],
+    ['with off, of another version', '{"version":2,"level":"off"}'],
+    ['with off, cut off', '{"version":1,"level":"off"'],
+  ])('a broken file is off, but nobody set it to off: %s', (_, text) => {
     mkdirSync(dir);
     writeFileSync(file(), text);
     expect(readPin(dir)).toBe('off');
+    expect(pinnedOff(dir)).toBe(false);
   });
 
-  it('a folder or a huge file in its place is off', () => {
+  it('a folder or a huge file in its place is off, but nobody set it to off', () => {
     mkdirSync(file(), { recursive: true });
     expect(readPin(dir)).toBe('off');
+    expect(pinnedOff(dir)).toBe(false);
     rmSync(file(), { recursive: true });
     // Whole and well formed, so that only its size speaks against it.
-    writeFileSync(file(), '{"version":1,"level":"answer"}'.padEnd(1024 ** 2));
-    expect(readPin(dir)).toBe('off');
+    for (const level of ['answer', 'off']) {
+      writeFileSync(file(), `{"version":1,"level":"${level}"}`.padEnd(1024 ** 2));
+      expect(readPin(dir)).toBe('off');
+      expect(pinnedOff(dir)).toBe(false);
+    }
   });
 
   it('a link is off, wherever it leads, and writing replaces the link alone', (ctx) => {
@@ -137,8 +149,11 @@ describe('the pin file', () => {
       ctx.skip('this machine cannot make a link');
     }
     expect(readPin(dir)).toBe('off');
+    writeFileSync(target, '{"version":1,"level":"off"}');
+    expect(pinnedOff(dir)).toBe(false);
     rmSync(target);
     expect(readPin(dir)).toBe('off');
+    expect(pinnedOff(dir)).toBe(false);
     writeFileSync(target, 'mine');
     writePin(dir, 'answer');
     expect(readPin(dir)).toBe('answer');

@@ -321,6 +321,8 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
     [Sessions and liveness](#sessions-and-liveness)), keeps it: what was handed to the closed session
     counts as handed to the new one. No later message follows to it by that.
   - The hub looks at the newest 200 messages. While an older one could still wait, the field is set.
+  - While `handOver.level` is `off` nobody gets it. A plugin whose laptop is pinned to `off` ignores it; the
+    hub doesn't know that pin.
   - A mesh window, an active session and the thread's own owner never get it. A session becomes the owner
     of a question under its thread with its first word there, a `working` or an escalation included.
     An older hub sends none.

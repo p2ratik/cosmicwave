@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { holdThread } from './guard/hold';
 import { answerHold } from './tools/answer-hold';
 import { meshWindowContext } from './window/context';
+import { writePin } from './work/pin';
 
 // The hold from end to end, on the committed bundles with plain node: the MCP server's part sets it,
 // the guard refuses, the prompt hook ends it. Home and data are temp folders, never the real ones.
@@ -139,7 +141,8 @@ describe('a session with a teammate’s question open', () => {
     const logger = {} as Logger;
     for (const env of [{ CLAUDE_PLUGIN_DATA: mine }, { CLAUDE_PLUGIN_DATA: '' }] as Env[]) {
       const { dataDir: dir, state } = of(env);
-      answerHold({ dir, pid: 4242, marked: state !== 'none', logger }).open(['thr-41']);
+      const marked = state !== 'none';
+      answerHold({ dir, pid: 4242, marked, pinnedOff: () => false, logger }).open(['thr-41']);
       expect(refused(guard(call('Bash'), { ...OWN, ...env }))).toBe(REASON);
     }
     expect(guard(call('Bash'), { ...OWN, CLAUDE_PLUGIN_DATA: other })).toEqual(QUIET);
@@ -166,6 +169,44 @@ describe('a session with a teammate’s question open', () => {
     mkdirSync(join(data(), 'hold-4242.json'));
     expect(prompt('go on')).toEqual(QUIET);
   }, 60_000);
+});
+
+describe("this laptop's hand-over pin", () => {
+  const mesh = () => join(home(), '.cosmicwave');
+  const pinned = (text: string) => writeFileSync(join(mesh(), 'hand-over.json'), text);
+
+  it('on off, a hold set before it refuses nothing; after follow it does again', () => {
+    hold();
+    writePin(mesh(), 'off');
+    expect(guard(call('Bash'))).toEqual(QUIET);
+    expect(guard(call('CronCreate'), OWN, SIDE)).toEqual(QUIET);
+    expect(readdirSync(data())).toEqual(['hold-4242.json']);
+    writePin(mesh(), 'follow');
+    expect(refused(guard(call('Bash')))).toBe(REASON);
+  }, 60_000);
+
+  it('on answer, or in a file that is broken, too large or of another version, it refuses', () => {
+    hold();
+    writePin(mesh(), 'answer');
+    expect(refused(guard(call('Bash')))).toBe(REASON);
+    const off = '{"version":1,"level":"off"}';
+    for (const text of [off.slice(0, -1), off.padEnd(5_000), off.replace('1', '2'), '']) {
+      pinned(text);
+      expect(refused(guard(call('Bash'))), text.trim()).toBe(REASON);
+    }
+  }, 60_000);
+
+  it('in a link to a file that says off, it refuses', (ctx) => {
+    hold();
+    mkdirSync(mesh(), { recursive: true });
+    writeFileSync(join(base, 'target.json'), '{"version":1,"level":"off"}');
+    try {
+      symlinkSync(join(base, 'target.json'), join(mesh(), 'hand-over.json'));
+    } catch {
+      ctx.skip('this machine cannot make a link');
+    }
+    expect(refused(guard(call('Bash')))).toBe(REASON);
+  }, 30_000);
 });
 
 describe('a session with none', () => {

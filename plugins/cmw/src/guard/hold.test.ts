@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LEGACY_HOME_DIR } from '@cosmicwave/common/mesh-home';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearHold,
   HELD_TOOLS,
@@ -155,6 +155,24 @@ describe('the hold file', () => {
     const moved = join(dir, LEGACY_HOME_DIR, 'run');
     expect(() => holdThread(moved, PID, 'thr-41', NOW)).toThrow('folder');
     expect(existsSync(moved)).toBe(false);
+  });
+
+  it('counts for nothing while the pin is off, and the pin is read only when there is a hold', () => {
+    const off = vi.fn(() => true);
+    const held = (pid: unknown, at: number) => heldThread(dir, pid, at, off);
+    expect(held(PID, after(0))).toBeNull();
+    writeFileSync(file(), 'broken');
+    expect(held(PID, after(0))).toBeNull();
+    holdThread(dir, PID, 'thr-41', NOW);
+    expect(held(undefined, after(0))).toBeNull();
+    expect(held(4243, after(0))).toBeNull();
+    expect(held(PID, after(601_000))).toBeNull();
+    expect(off).not.toHaveBeenCalled();
+    expect(held(PID, after(0))).toBeNull();
+    expect(off).toHaveBeenCalledTimes(1);
+    off.mockReturnValue(false);
+    expect(held(PID, after(0))).toBe('thr-41');
+    expect(off).toHaveBeenCalledTimes(2);
   });
 
   it('only a thread id is ever read from it, or written to it', () => {

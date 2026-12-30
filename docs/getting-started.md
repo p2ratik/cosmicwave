@@ -411,7 +411,8 @@ the asker to ask again under the thread that such a session holds, or, when none
   sessions. Tasks, reviews and anything from outside the team stay with the window.
 - The session is told to answer and do nothing else for the asker. While the question is open, the plugin refuses it edits, commands,
   subagents and the like. It can go on once it has replied, you type a prompt, or 10 minutes have
-  passed. That is a brake, not a lock: [what it can't stop](security.md#the-answer-hold).
+  passed. That is a brake, not a lock: [what it can't stop](security.md#the-answer-hold). With handing over
+  off, for the team or on this laptop, there is no such brake.
 - Later questions in that thread go to the same session, for two hours after its last answer. Your own
   messages there go to the window.
 - With no answer in `handOver.returnMinutes` (30), or when the session closes, the question goes back to
@@ -443,8 +444,12 @@ mesh window is set up.
 other sessions. To allow less on this laptop, type `/cmw:hand-over off` (nothing) or
 `/cmw:hand-over answer` (questions at most) in any session but the mesh window, alone and by hand;
 `/cmw:hand-over follow` goes back to the team's level. The answer says what now holds.
-- Questions under a thread that a session already holds still reach it. On `off`, a question handed
-  over before is stopped if its pointer has not been sent yet; one already sent is not called back.
+- Questions under a thread that a session already holds still reach it. On `off`, the plugin no longer
+  refuses that session edits and commands while such a question is open: only its own rules and permission
+  mode do, and in bypass mode nobody checks what it does
+  ([the risk](security.md#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)).
+- On `off`, a question handed over before is stopped if its pointer has not been sent yet; one already
+  sent is not called back.
 - On `off`, sessions are not asked for work notes. The plugin's hook still keeps the small file of facts
   about each session (above).
 - If the answer is that the pin was not changed, with no reason, something else was in the prompt. VS

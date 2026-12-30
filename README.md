@@ -145,7 +145,7 @@ type the bot token into a file, not the chat. Details: **[docs/getting-started.m
 A private session can still ask a teammate, and the answer comes back to it. A teammate's question
 under a thread it holds comes to it too, and on Windows your mesh window can hand it a question it
 knows the answer to. That session is told only to answer, and while the question is open the plugin
-refuses it edits and commands ([how, its limits, and how to turn it
+refuses it edits and commands, unless handing over is off ([how, its limits, and how to turn it
 off](docs/getting-started.md#three-kinds-of-session)). On Windows the mesh
 window sends it a short pointer through Claude Code's cross-session messaging (Claude Code 2.1.234
 or later, which any Claude Code the plugin supports has, with `crossSessionInbound` unset or

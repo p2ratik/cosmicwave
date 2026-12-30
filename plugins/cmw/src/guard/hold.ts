@@ -11,6 +11,7 @@ import { sideDoor } from './side-doors';
  * but not edit, run commands or start other things. `hold-{CLAUDE_PID}.json` in the plugin data
  * folder names the open threads. The MCP server writes it before it returns their text and takes a
  * thread out at the answer, the prompt hook deletes it when the owner types, and the guard reads it.
+ * While this laptop's hand-over pin is `off` (work/pin.ts) none is set and none counts.
  * A brake, not a lock: whatever can't be read holds nothing, and it ends by itself.
  */
 
@@ -102,11 +103,18 @@ export function clearHold(dir: string, pid: unknown): void {
   }
 }
 
-/** A thread this process still has to answer, or null when it is not held. Never throws. */
-export function heldThread(dir: string, pid: unknown, nowMs: number): string | null {
+/** A thread this process still has to answer, or null when it is not held. A hold counts for nothing
+ * while `pinnedOff` says so, which is asked only when there is one. Never throws. */
+export function heldThread(
+  dir: string,
+  pid: unknown,
+  nowMs: number,
+  pinnedOff: () => boolean = () => false,
+): string | null {
   const file = holdFile(dir, pid);
   const hold = file === null ? null : readHold(file);
-  return hold && isFresh(hold.at, nowMs, HOLD_MS) ? (hold.threads[0] ?? null) : null;
+  if (!hold || !isFresh(hold.at, nowMs, HOLD_MS) || pinnedOff()) return null;
+  return hold.threads[0] ?? null;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;

@@ -1,12 +1,14 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { heldThread } from './guard/hold';
+import { ANSWER_ONLY_RULE } from './hook/prompt';
 import { message } from './inbox/session-inbox.fixture';
 import { meshTools } from './mesh-tools';
 import { openSession } from './session';
 import { config, fakeHub, logger } from './session.fixture';
+import { writePin } from './work/pin';
 
 vi.mock('@cosmicwave/bus', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@cosmicwave/bus')>()),
@@ -62,4 +64,35 @@ it('writes no hold in a session that says it is the mesh window, verified or not
   const { call } = await tools('a'.repeat(32));
   expect((await call('thread', { thread_id: 'thr-41' })).isError).toBeUndefined();
   expect(existsSync(join(data, `hold-${process.ppid}.json`))).toBe(false);
+});
+
+describe("this laptop's hand-over pin", () => {
+  const mesh = () => join(os.home, '.cosmicwave');
+  const read = async () => {
+    const { call } = await tools('');
+    const result = await call('thread', { thread_id: 'thr-41' });
+    return {
+      ruled: JSON.stringify(result.content).includes(ANSWER_ONLY_RULE),
+      held: heldThread(data, process.ppid, Date.now()),
+    };
+  };
+
+  it('on off, reading a question neither holds the session nor shows the rule', async () => {
+    writePin(mesh(), 'off');
+    expect(await read()).toEqual({ ruled: false, held: null });
+  });
+
+  it.each([
+    ['answer', () => writePin(mesh(), 'answer')],
+    [
+      'a file that says nothing it knows',
+      () => {
+        mkdirSync(mesh());
+        writeFileSync(join(mesh(), 'hand-over.json'), '{"version":2,"level":"off"}');
+      },
+    ],
+  ])('on %s, both stay', async (_, pin) => {
+    pin();
+    expect(await read()).toEqual({ ruled: true, held: 'thr-41' });
+  });
 });

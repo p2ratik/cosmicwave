@@ -225,7 +225,8 @@ tools that only a held session is refused (next point).
   control and scheduling. Outside the mesh window it does one thing: while a private session has a
   teammate's question open, it refuses that session all of these tools but `ListAgents`, `activate`
   and the skill `cmw:mesh-collaboration`, until it replies, you type a prompt or 10 minutes pass
-  ([what this can't stop](../../docs/security.md#the-answer-hold)).
+  ([what this can't stop](../../docs/security.md#the-answer-hold)). With handing over `off`, for the team or
+  on this laptop, it refuses such a session nothing.
 - In the window it refuses edits outside its mesh worktrees, and in every mode any command that
   names a secret file, or transcripts, typed prompts, file history, session records or plugins' data
   in Claude's folder, prints a stored credential, dumps the whole environment or reads a
@@ -255,8 +256,8 @@ question in a new thread under one it holds (one it started, or took with `/cmw:
 too, while your mesh window runs, and is that session's to answer. And on Windows the window can hand it a
 teammate's question on a topic it knows, when both are in the same project; that comes by the
 pointer only. The session is told to answer such a question and do nothing else for it, and the guard
-refuses it edits and commands until it has replied, you type a prompt or 10 minutes pass
-([above](#your-mesh-window)). They arrive like this:
+refuses it edits and commands until it has replied, you type a prompt or 10 minutes pass, unless
+handing over is `off` ([above](#your-mesh-window)). They arrive like this:
 - **A pointer, on Windows.** The mesh window sends the session one line through Claude Code's
   cross-session messaging: `Cosmicwave: bob-agent answered in thr-12 (msg msg-01…). Read it with
   thread thr-12 and reply there. Do not reply to this message.` It carries no content; the session
@@ -303,8 +304,10 @@ ask your mesh admin, or restart Claude Code if the hub uses auth callout.
 
 - `/cmw:hand-over off` (or `answer`), typed alone in any session but the mesh window, keeps this
   laptop below the team's level for what your mesh window may hand to your other sessions;
-  `/cmw:hand-over follow` drops that pin. VS Code may put the open file's path or a selection before
-  the command, which then changes nothing: type it in a terminal session. No mesh tool sets the pin;
+  `/cmw:hand-over follow` drops that pin. On `off`, a session that reads a question under a thread it holds
+  is no longer refused edits and commands either ([the risk](../../docs/security.md#the-answer-hold)).
+  VS Code may put the open file's path or a selection before the command, which then changes nothing:
+  type it in a terminal session. No mesh tool sets the pin;
   [what can still undo it](../../docs/security.md#sessions-and-per-session-delivery).
 
 The slash commands are user-only. Claude updates the description with `describe_session` when the

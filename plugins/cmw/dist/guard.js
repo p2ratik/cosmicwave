@@ -1052,10 +1052,11 @@ function readHold(file) {
     return null;
   }
 }
-function heldThread(dir, pid, nowMs) {
+function heldThread(dir, pid, nowMs, pinnedOff2 = () => false) {
   const file = holdFile(dir, pid);
   const hold = file === null ? null : readHold(file);
-  return hold && isFresh(hold.at, nowMs, HOLD_MS) ? hold.threads[0] ?? null : null;
+  if (!hold || !isFresh(hold.at, nowMs, HOLD_MS) || pinnedOff2()) return null;
+  return hold.threads[0] ?? null;
 }
 var isObject2 = (v) => typeof v === "object" && v !== null;
 function holdRefusal(input2, thread) {
@@ -1217,14 +1218,19 @@ function writeGuardStamp(dir, now, version) {
 import { join as join8 } from "node:path";
 var MAX_BYTES3 = 1024;
 var fileIn = (dir) => join8(dir, "hand-over.json");
-function readPin(dir) {
+function pinFile(dir) {
   try {
-    const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES3) ?? "");
-    return pin.version === 1 && pin.level === "answer" ? "answer" : "off";
+    const { version, level } = JSON.parse(smallLine(fileIn(dir), MAX_BYTES3) ?? "");
+    return version === 1 && (level === "answer" || level === "off") ? level : "broken";
   } catch (error) {
-    return error.code === "ENOENT" ? null : "off";
+    return error.code === "ENOENT" ? null : "broken";
   }
 }
+function readPin(dir) {
+  const pin = pinFile(dir);
+  return pin === "broken" ? "off" : pin;
+}
+var pinnedOff = (dir) => pinFile(dir) === "off";
 
 // src/guard.ts
 var FAILED = "mesh window: the guard failed on this call, so it is refused";
@@ -1239,8 +1245,10 @@ function parse(text) {
   }
 }
 async function elsewhere() {
-  const [dir = "."] = pullStateDirs(process.env, homedir3());
-  const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now());
+  const home = homedir3();
+  const [dir = "."] = pullStateDirs(process.env, home);
+  const off = () => pinnedOff(meshHome(home));
+  const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now(), off);
   const text = await readAll(process.stdin, thread ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
   const call = thread && parse(text);

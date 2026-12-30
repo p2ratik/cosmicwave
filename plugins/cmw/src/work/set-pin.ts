@@ -3,13 +3,15 @@ import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import { HOME_DIR, homeDirName, meshHome } from '@cosmicwave/common/mesh-home';
 import { hookAgentId } from '../agent-id';
 import type { PromptLine } from '../hook/prompt';
-import { pinCommand, readPin, writePin } from './pin';
+import { pinCommand, pinFile, writePin } from './pin';
 
 const HELD = 'Questions under a thread that a session already holds still reach it.';
 
 /** What a pin means, in plain words. */
-function holds(pin: HandOverLevel | null): string {
+function holds(pin: HandOverLevel | 'broken' | null): string {
   if (pin === 'off')
+    return `${holds('broken')} Until the pin is changed, the plugin refuses a session nothing because of a teammate's question.`;
+  if (pin === 'broken')
     return `this laptop's hand-over pin is off: your mesh window hands no teammate's question to your other sessions. ${HELD} A question handed over before is stopped if its pointer has not been sent yet; one already sent is not called back.`;
   if (pin === 'answer')
     return `this laptop's hand-over pin is answer: your mesh window may hand your other sessions questions, if the team's level allows it, and nothing else. ${HELD}`;
@@ -37,8 +39,8 @@ export function setPin(prompt: unknown, env: NodeJS.ProcessEnv, home: string): P
   try {
     writePin(dir, command);
   } catch {
-    return unchanged(`its file could not be changed. What still holds: ${holds(readPin(dir))}`);
+    return unchanged(`its file could not be changed. What still holds: ${holds(pinFile(dir))}`);
   }
   // Read back, so that the line is true of the file.
-  return { text: `Cosmicwave: ${holds(readPin(dir))}`, note: 'pin_set' };
+  return { text: `Cosmicwave: ${holds(pinFile(dir))}`, note: 'pin_set' };
 }

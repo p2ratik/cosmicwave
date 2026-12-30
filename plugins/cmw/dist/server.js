@@ -50158,14 +50158,19 @@ function renameWhenFree(from, to, giveUpMs) {
 // src/work/pin.ts
 var MAX_BYTES3 = 1024;
 var fileIn = (dir) => join11(dir, "hand-over.json");
-function readPin(dir) {
+function pinFile(dir) {
   try {
-    const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES3) ?? "");
-    return pin.version === 1 && pin.level === "answer" ? "answer" : "off";
+    const { version: version2, level } = JSON.parse(smallLine(fileIn(dir), MAX_BYTES3) ?? "");
+    return version2 === 1 && (level === "answer" || level === "off") ? level : "broken";
   } catch (error63) {
-    return error63.code === "ENOENT" ? null : "off";
+    return error63.code === "ENOENT" ? null : "broken";
   }
 }
+function readPin(dir) {
+  const pin = pinFile(dir);
+  return pin === "broken" ? "off" : pin;
+}
+var pinnedOff = (dir) => pinFile(dir) === "off";
 
 // src/work/store.ts
 import { lstatSync as lstatSync4, readdirSync as readdirSync4, rmSync as rmSync7 } from "node:fs";
@@ -51188,18 +51193,19 @@ var messagingTools = [
     run: async (args, deps) => {
       const { hub: hub2, agentId } = deps;
       const r = await hub2.call("inbox.get", { limit: args.limit ?? 10, perThread: 5 });
-      deps.hold.open(r.threads.filter((t) => t.answerOnly).map((t) => t.thread.id));
+      const marked = r.threads.filter((t) => t.answerOnly).map((t) => t.thread.id);
+      const holds = deps.hold.open(marked);
       const others = r.otherSessions;
       if (r.threads.length === 0 && others.length === 0 && !r.waiting)
         return "Inbox zero \u2014 nothing unread.";
       const needs = r.threads.filter((t) => !t.fyi).map((t) => {
         const read2 = `${t.unread} unread \xB7 ${formatThread(t.thread, t.messages, agentId)}`;
-        return ruled(closedAsker2(read2, t.messages, deps), t.answerOnly);
+        return ruled(closedAsker2(read2, t.messages, deps), holds && t.answerOnly);
       });
       const fyi = r.threads.filter((t) => t.fyi).map((t) => {
         const latest = firstLine(t.messages.at(-1)?.body ?? "", 100);
         const line2 = `\xB7 ${t.unread} unread \xB7 ${formatThreadHeader(t.thread)} \u2014 ${latest}`;
-        return ruled(line2, t.answerOnly, "\n");
+        return ruled(line2, holds && t.answerOnly, "\n");
       });
       const parts = [];
       if (needs.length > 0) parts.push(`Needs you:
@@ -51227,9 +51233,9 @@ ${fyi.join("\n")}`);
         threadId: args.thread_id,
         limit: args.limit ?? 30
       });
-      if (r.answerOnly) deps.hold.open([r.thread.id]);
+      const holds = r.answerOnly && deps.hold.open([r.thread.id]);
       const read2 = formatThread(r.thread, r.messages, deps.agentId);
-      return ruled(closedAsker2(read2, r.messages, deps), r.answerOnly);
+      return ruled(closedAsker2(read2, r.messages, deps), holds);
     }
   }),
   defineTool({
@@ -52276,7 +52282,9 @@ function answerHold(o) {
   };
   return {
     open: (threads) => {
+      if (threads.length === 0 || o.pinnedOff()) return false;
       if (!o.marked) attempt2(threads, () => holdThread(o.dir, o.pid, threads, /* @__PURE__ */ new Date()));
+      return true;
     },
     answering: async (thread, status, send) => {
       const answer = status !== "working" && status !== "info";
@@ -52336,6 +52344,7 @@ function toolDeps(session, agentId, { push, logger }) {
       dir: session.window.dataDir,
       pid: process.ppid,
       marked: session.window.state !== "none",
+      pinnedOff: () => pinnedOff(meshHome(homedir10())),
       logger
     }),
     recorder: session.recorder,

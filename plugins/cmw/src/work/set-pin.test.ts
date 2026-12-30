@@ -16,7 +16,8 @@ const ENV = { CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
 const type = (prompt: string, env: NodeJS.ProcessEnv = ENV) => setPin(prompt, env, home);
 
 const HELD = 'Questions under a thread that a session already holds still reach it.';
-const OFF = `this laptop's hand-over pin is off: your mesh window hands no teammate's question to your other sessions. ${HELD} A question handed over before is stopped if its pointer has not been sent yet; one already sent is not called back.`;
+const PINNED = `this laptop's hand-over pin is off: your mesh window hands no teammate's question to your other sessions. ${HELD} A question handed over before is stopped if its pointer has not been sent yet; one already sent is not called back.`;
+const OFF = `${PINNED} Until the pin is changed, the plugin refuses a session nothing because of a teammate's question.`;
 const ANSWER = `this laptop's hand-over pin is answer: your mesh window may hand your other sessions questions, if the team's level allows it, and nothing else. ${HELD}`;
 const NONE =
   "this laptop has no hand-over pin: the team's level decides what your mesh window hands to your other sessions.";
@@ -66,11 +67,12 @@ it('changes nothing while the folder has its old name, and says so', () => {
 });
 
 it('says so when the disk refuses, and what still holds', () => {
-  // A folder in the file's place can neither be replaced nor removed, and counts as off.
+  // A folder in the file's place can neither be replaced nor removed. It counts as off for handing
+  // over, but ends no hold.
   mkdirSync(file(), { recursive: true });
   for (const word of ['answer', 'follow']) {
     expect(type(`/cmw:hand-over ${word}`)).toEqual({
-      text: `Cosmicwave: this laptop's hand-over pin was not changed: its file could not be changed. What still holds: ${OFF}`,
+      text: `Cosmicwave: this laptop's hand-over pin was not changed: its file could not be changed. What still holds: ${PINNED}`,
       note: null,
     });
   }

@@ -981,13 +981,17 @@ function pinCommand(prompt) {
   return word ?? null;
 }
 var fileIn = (dir) => join7(dir, "hand-over.json");
-function readPin(dir) {
+function pinFile(dir) {
   try {
-    const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES) ?? "");
-    return pin.version === 1 && pin.level === "answer" ? "answer" : "off";
+    const { version, level } = JSON.parse(smallLine(fileIn(dir), MAX_BYTES) ?? "");
+    return version === 1 && (level === "answer" || level === "off") ? level : "broken";
   } catch (error) {
-    return error.code === "ENOENT" ? null : "off";
+    return error.code === "ENOENT" ? null : "broken";
   }
+}
+function readPin(dir) {
+  const pin = pinFile(dir);
+  return pin === "broken" ? "off" : pin;
 }
 function writePin(dir, command) {
   const file = fileIn(dir);
@@ -1171,6 +1175,8 @@ function keepFacts(input, env, home) {
 var HELD = "Questions under a thread that a session already holds still reach it.";
 function holds(pin) {
   if (pin === "off")
+    return `${holds("broken")} Until the pin is changed, the plugin refuses a session nothing because of a teammate's question.`;
+  if (pin === "broken")
     return `this laptop's hand-over pin is off: your mesh window hands no teammate's question to your other sessions. ${HELD} A question handed over before is stopped if its pointer has not been sent yet; one already sent is not called back.`;
   if (pin === "answer")
     return `this laptop's hand-over pin is answer: your mesh window may hand your other sessions questions, if the team's level allows it, and nothing else. ${HELD}`;
@@ -1192,9 +1198,9 @@ function setPin(prompt, env, home) {
   try {
     writePin(dir, command);
   } catch {
-    return unchanged(`its file could not be changed. What still holds: ${holds(readPin(dir))}`);
+    return unchanged(`its file could not be changed. What still holds: ${holds(pinFile(dir))}`);
   }
-  return { text: `Cosmicwave: ${holds(readPin(dir))}`, note: "pin_set" };
+  return { text: `Cosmicwave: ${holds(pinFile(dir))}`, note: "pin_set" };
 }
 
 // src/hook.ts

@@ -419,7 +419,9 @@ Run `pnpm check` before calling anything done.
   - The answer hold (`guard/{hold,side-doors}.ts`, `tools/answer-hold.ts`): while a private session has
     a teammate's question open (the hub's `answerOnly`), the guard refuses it edits, commands and tools
     that start other things, in every mode, until it replies, its owner types a prompt or 10 minutes
-    pass. A brake, not a lock, and it fails open; `docs/security.md` lists what it can't stop.
+    pass. None while handing over is `off`: the hub then marks nothing, and with the pin on `off` the plugin
+    and the guard ignore the mark and the hold (a broken pin file doesn't count as `off` here).
+    A brake, not a lock, and it fails open; `docs/security.md` lists what it can't stop.
   - Every private session has its local record from its first hello; until its first mesh call the
     record asks the hub nothing.
   - The window's settings and guard refuse other sessions' transcripts, typed prompts, file history,
