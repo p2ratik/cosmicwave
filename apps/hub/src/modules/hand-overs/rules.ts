@@ -242,7 +242,7 @@ export interface FollowUpFacts extends QuestionFacts {
    * `Said.owner` says who owns the agent today, which may be somebody else by now.
    */
   ownerWaiting: boolean;
-  /** Anything external was posted after `last`'s message, delivered or still waiting. */
+  /** Anything external was posted after `last`'s message, or still waits, wherever it stands. */
   externalSince: boolean;
   /** The agent's own sessions that are not closed. */
   sessions: readonly RouteSession[];

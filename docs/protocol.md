@@ -412,9 +412,11 @@ there, whose pointer goes at once. Nobody is told. The hub checks each time, bef
 anything, and gives the messages to the window instead unless all of this holds:
 - the thread's last hand-over ended with the session's answer, not `declined`, at most two hours
   before the oldest of these messages;
-- since then no other session of the agent replied there, nobody took the thread, and nothing
-  external was posted in it;
-- none of what waits is a decision of the agent's owner (`refs.decidesFor`);
+- since then no other session of the agent replied there, nobody took the thread, nothing external was
+  posted in it, and the window got no question of a teammate there: once it did, whatever the reason,
+  it gets the next ones too, until it hands one over again;
+- none of what waits is external, or a decision of the agent's owner (`refs.decidesFor`). Such a
+  decision alone does not keep a teammate's later question from the session;
 - the thread is still open, the level allows it, the session is live and private, and no other
   session holds the thread;
 - a ready push window on 0.10.0 or later runs. If an older one takes its place before the pointer

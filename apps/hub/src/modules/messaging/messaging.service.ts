@@ -216,6 +216,11 @@ export class MessagingServiceImpl implements MessagingService {
       .map((row) => ({ ...this.toMessage(row), class: 'status' }));
   }
 
+  unread(threadId: number, agentId: string): MeshMessage[] {
+    // SQLite reads a negative limit as none.
+    return this.reads.unreadMessages(threadId, agentId, -1).map((row) => this.toMessage(row));
+  }
+
   isRead(participantId: string, messageId: string): boolean {
     const at = this.messages.position(messageId);
     const cursor = at ? this.reads.cursor(at.threadId, participantId) : null;

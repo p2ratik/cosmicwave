@@ -149,7 +149,7 @@ export class HandOversService implements HandOvers {
     if (ends === 'answered') {
       // Only what the session had read: anything newer still has to reach the window.
       const upTo = Math.min(last.read_seq, word.seq);
-      const read = answeredUpTo(messaging, agentId, said, upTo);
+      const read = answeredUpTo(messaging, { agentId, threadId }, said, upTo);
       if (read) messaging.markRead(agentId, [read.id]);
       sessions.decided(agentId, threadId);
     }

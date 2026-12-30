@@ -114,6 +114,8 @@ export interface MessagingService {
   isRead(participantId: string, messageId: string): boolean;
   /** Client-driven: marks read only the messages addressed to the agent; other ids are ignored. */
   markSeen(agentId: string, messageIds: string[]): void;
+  /** What the agent was sent in the thread and has not read, oldest first, however far back. */
+  unread(threadId: number, agentId: string): MeshMessage[];
   unreadStatusBefore(agentId: string, messageId: string, limit: number): SessionDelivery[];
   /** The class the message was stored with for this participant (`action` unless status). */
   classFor(messageId: string, participantId: string): DeliveryClass;

@@ -1,6 +1,7 @@
-/** What waits for an agent in a thread, and which of it no private session is given. */
+/** What of the messages that wait for an agent no private session is given. */
 import type { MeshMessage } from '@cosmicwave/protocol';
 import type { MessagingService, Said } from '../../contracts';
+import type { Side } from './endings';
 
 /**
  * How a message ends the hand-over of its thread; null when it does not. By the marks it was stored
@@ -14,26 +15,19 @@ export function overtakes(
   return m.refs.decidesFor?.includes(agentId) ? 'owner' : null;
 }
 
-/** The messages to this agent past its read position, which only ever moves forward. */
-export function unread(messaging: MessagingService, agentId: string, said: readonly Said[]) {
-  const from = said.findLastIndex((m) => messaging.isRead(agentId, m.id)) + 1;
-  return said.slice(from).filter((m) => m.toMe && !m.mine);
-}
-
 /**
  * The message up to which a private session's answer marks the thread read, when it had read as far
  * as `seq`. It stops before a word for the window alone: marked read, that would never get there.
  */
 export function answeredUpTo(
   messaging: MessagingService,
-  agentId: string,
+  { agentId, threadId }: Side,
   said: readonly Said[],
   seq: number,
 ): Pick<Said, 'id'> | null {
-  const kept = unread(messaging, agentId, said).find((m) => {
-    const message = m.seq <= seq ? messaging.messageAt(m.seq) : null;
-    return message !== null && overtakes(message, agentId) !== null;
-  });
-  if (!kept) return messaging.messageAt(seq);
-  return said.findLast((m) => m.seq < kept.seq) ?? null;
+  const kept = messaging.unread(threadId, agentId).find((m) => overtakes(m, agentId) !== null);
+  // Not among `said`: older than all of it.
+  const place = kept ? (said.find((m) => m.id === kept.id)?.seq ?? 0) : seq + 1;
+  if (place > seq) return messaging.messageAt(seq);
+  return said.findLast((m) => m.seq < place) ?? null;
 }

@@ -7,8 +7,8 @@ import type { RouteSession } from '../sessions/routing';
 import type { Side } from './endings';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import type { Pointers, PointersDeps } from './pointers';
-import { followUp } from './rules';
-import { overtakes, unread } from './waiting';
+import { asks, followUp } from './rules';
+import { overtakes } from './waiting';
 
 /** What the single writer of the rows does for this class, each in the caller's transaction. */
 export interface Rows {
@@ -99,10 +99,13 @@ export class FollowUps {
   #follow(agentId: string, threads: readonly number[]): void {
     if (threads.length === 0 || this.#deps.control.isPaused()) return;
     for (const threadId of threads) {
-      this.#alone(agentId, threadKey(threadId), () => {
+      const thread = threadKey(threadId);
+      const decided = this.#alone(agentId, thread, () => {
         const row = this.#ctx.db.transaction(() => this.#next(agentId, threadId));
         if (row) this.#pointers.send(row);
       });
+      // The window gets what waits there, so what comes next is the window's too.
+      if (!decided) this.#alone(agentId, thread, () => this.#repo.stop(agentId, threadId));
     }
   }
 
@@ -110,10 +113,14 @@ export class FollowUps {
   #next(agentId: string, threadId: number): HandOverRow | null {
     const last = this.#repo.last(agentId, threadId);
     // `followUp` says so too; asked first, it saves reading the thread.
-    if (last?.ended !== 'answered') return null;
+    if (last?.ended !== 'answered' || last.stopped) return null;
     const { messaging, sessions } = this.#deps;
     const said = messaging.said(threadId, agentId);
-    const batch = unread(messaging, agentId, said);
+    const waiting = new Map(
+      messaging.unread(threadId, agentId).map((m) => [m.id, overtakes(m, agentId)]),
+    );
+    const forWindow = [...waiting.values()];
+    const batch = said.filter((m) => waiting.has(m.id));
     // Something external may lie where `said` does not reach.
     const cut = said.length >= SAID_NEWEST && (said[0]?.seq ?? 0) > last.message_seq;
     const message = followUp({
@@ -122,24 +129,31 @@ export class FollowUps {
       opening: messaging.opening(threadId),
       last,
       batch,
-      ownerWaiting: batch.some((m) => {
-        const message = messaging.messageAt(m.seq);
-        return message !== null && overtakes(message, agentId) === 'owner';
-      }),
-      externalSince: cut || said.some((m) => m.external && m.seq > last.message_seq),
+      ownerWaiting: forWindow.includes('owner'),
+      externalSince:
+        cut ||
+        forWindow.includes('external') ||
+        said.some((m) => m.external && m.seq > last.message_seq),
       sessions: sessions.openSessions(agentId),
       holder: sessions.effectiveOwner(threadId, agentId),
       level: this.#ctx.loaded.config.handOver.level,
     });
-    return message && this.#rows.passOn({ agentId, threadId }, last.session_id, message);
+    const row = message && this.#rows.passOn({ agentId, threadId }, last.session_id, message);
+    // The window has a teammate's question now. Were the next one to follow, both might answer.
+    if (!row && batch.some((m) => asks(m) && !waiting.get(m.id))) {
+      this.#repo.stop(agentId, threadId);
+    }
+    return row;
   }
 
-  /** One thread that fails is left as it is, and stops no other. */
-  #alone(agentId: string, thread: string, decide: () => void): void {
+  /** False when it failed: that thread is left as it is, and stops no other. */
+  #alone(agentId: string, thread: string, decide: () => void): boolean {
     try {
       decide();
+      return true;
     } catch (err) {
       this.#ctx.logger.error({ err, agent: agentId, thread }, 'could not decide on a follow-up');
+      return false;
     }
   }
 }

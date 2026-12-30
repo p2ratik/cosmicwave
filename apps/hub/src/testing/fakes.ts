@@ -144,6 +144,10 @@ export class FakeMessaging implements MessagingService {
 
   markSeen(): void {}
 
+  unread(): MeshMessage[] {
+    return [];
+  }
+
   unreadStatusBefore(): SessionDelivery[] {
     return [];
   }
