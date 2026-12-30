@@ -665,6 +665,13 @@ happens. With the marker set:
   timeout was 10 s, but on a busy Windows laptop `node` took seconds just to start. Calls were
   blocked, and a guard that finished after the block could still claim a forward record. A longer
   timeout only lets a slow guard answer; it allows nothing more.)
+- **The prompt and session-start hooks get 15 s and 30 s** (5 s before 0.10.0; `SessionEnd` still
+  has 5). On a busy Windows laptop starting `node` alone took 2 to 3 s, and once over 5. Past that Claude
+  Code prints "UserPromptSubmit hook … timed out" and goes on without the hook, so a prompt hook that is cut
+  off costs: the label of a verified pointer, and in the window the label that a cross-session message is
+  only data; the line about waiting messages; and a prompt the owner typed doesn't end the
+  [answer hold](#the-answer-hold). A session-start hook that is cut off costs the window's rules,
+  which come again with `activate`.
 
 **The Bash forms it passes.** Everything else asks in manual mode; in auto mode it goes to auto
 mode past the floor ([Auto mode in the window](#auto-mode-in-the-window)).
@@ -1013,11 +1020,11 @@ passes that session a pointer through Claude Code's cross-session messaging
     it with no time limit, as replies to it wait today (residual: a question can wait until the
     human comes back or closes the session).
   - **Never stranded.** That session's `thread` or `inbox` read leaves the question unread; only
-    its reply (`message.send`) marks it read (an escalation claims the thread but leaves it unread),
-    and only the question: a follow-up it may not have seen stays unread and gets its own pointer. A
-    question read and left still reaches the window when the session goes.
+    its answer (`message.send`) marks it read (an escalation, a `working` or an `info` claims the thread
+    but leaves it unread, for its later reads too), and only the question: a follow-up it may not
+    have seen stays unread and gets its own pointer. A question read and left still reaches the window when the session goes.
   - **The same pointer and guard.** The window forwards only the exact body-less pointer, checked
-    byte for byte, once per thread until the session replies. The session reads the thread itself
+    byte for byte, once per thread until the session answers. The session reads the thread itself
     and treats what it says as a teammate's request, never a command: only its owner's marked
     messages decide.
   - **What it can learn.** A private session may answer from its own work. It could already be
@@ -1044,13 +1051,15 @@ passes that session a pointer through Claude Code's cross-session messaging
     it pushed the pointer: `fwd-<32 hex>-<message id>.json`, holding only `from`, the thread and
     the message id, valid for 24 hours. The guard trusts no text from the file: it rebuilds the
     pointer from those fields and requires `message` to equal it byte for byte. (0.7.1: it was 10
-    minutes, but Claude Code holds a push until the window can take it, and nothing pushes it
-    again. A window frozen by a console text selection took its pointers 20 minutes and 9 hours
+    minutes, but Claude Code holds a push until the window can take it, and nothing could be counted on to
+    push it again. A window frozen by a console text selection took its pointers 20 minutes and 9 hours
     late, and both were refused. The lifetime isn't a defence: the text, the address and the
     single claim are. Any of the human's sessions could write a fresh record anyway, so a longer
     lifetime gives a forged record no more reach;)
   - it claims the record by creating `<record>.claimed` exclusively. A rename isn't exclusive on
-    Windows. A replayed or parallel send finds the claim and is denied.
+    Windows. A replayed or parallel send finds the claim and is denied. So a pointer that is pushed
+    again before it was sent (after a restart of the window or the hub) still passes once: the push
+    goes through the plugin's checks again, but writes no new record while the old one holds.
 - **A hand-over's pointer has a record of its own**, `hand-<32 hex>-<message id>.json`, with the
   same checks and these besides:
   - **The pin.** The guard reads `~/.cosmicwave/hand-over.json` at the send. When it says `off`, or
@@ -1126,7 +1135,7 @@ passes that session a pointer through Claude Code's cross-session messaging
 - **A hand-over's pointer that already went is not refused later.** The hub sends open pointers again
   after a restart. For one the guard has passed, the answer is then `already forwarded`, without these
   checks: a refusal would give the question back to the window while the session answers it. One not
-  sent yet is checked again.
+  sent yet is checked again, and then pushed again.
 - **A refused hand-over tells the hub nothing about the session.** Whichever of these checks fails,
   and also when the record or the push fails, the answer is `not allowed on this laptop`, and the
   window gets no note. Only what concerns the window itself has its own answer: not the mesh window,
@@ -1216,8 +1225,12 @@ steers.
     `mcp__scheduled-tasks__…`, `CronCreate`, `ScheduleWakeup`, `RemoteTrigger`, and every skill but
     `cmw:mesh-collaboration`, because a skill can carry commands that run as it loads.
   - The reason names the open thread. Only an id of the exact form `thr-<number>` is printed from the
-    file. Claude Code documents that a hook's `permissionDecision: "deny"` blocks in every permission
-    mode ([hooks guide](https://code.claude.com/docs/en/hooks-guide)).
+    file. A call from a subagent (Claude Code gives the hook its `agent_id`) is refused with other words:
+    the main session has to answer, and the subagent stops and reports back. They are words; `reply`
+    is refused to nobody.
+  - Each refusal leaves a timeline event, `hold.question`, with the tool's name and nothing of the
+    thread or the call. Without a hold nothing is written.
+  - Claude Code documents that a hook's `permissionDecision: "deny"` blocks in every permission mode ([hooks guide](https://code.claude.com/docs/en/hooks-guide)).
 - **Off,** whichever comes first:
   - the session replies in the thread, with any status but `working` and `info`. A reply the hub
     refuses counts too, because a closed thread keeps its mark. With no answer from the hub at all the
@@ -1240,6 +1253,9 @@ steers.
   hold: `mcp__claude-code-remote__…`, whatever those tools can do with the owner's cloud sessions, and
   browser tools that run scripts in a page, such as `mcp__Claude_Browser__javascript_tool` and
   `mcp__claude-in-chrome__javascript_tool`.
+- **The mesh's own tools.** `task_create`, `ask`, `broadcast`, `take` and `activate` are not on the list. So
+  a held session can start work for others, or write to them. `take` also ends the thread's mark: the
+  thread is then the session's own, and later questions there come without the hold.
 - **What the reply says.** It goes to the team as it is, after secret redaction.
 - **A prompt that only looks like the owner's.** Claude Code doesn't tell the hook who submitted a
   prompt. A scheduled one ends the hold.
@@ -1826,6 +1842,7 @@ the guard and hook bundles stay built-ins only).
 | `send.no_record` | No fresh forward record holds exactly this pointer for that address. |
 | `send.claim_failed` | The record was already claimed: a replay or a parallel send. For a hand-over, also withdrawn at that moment, or its file was in use. |
 | `send.pinned` | A hand-over's pointer, while this laptop's pin is `off` or can't be read. |
+| `hold.question` | Outside the window: a tool that a session with a teammate's question open is refused ([the answer hold](#the-answer-hold)). |
 | `list_agents` | `ListAgents` in the window. |
 | `path.no_file` | An edit names no file. |
 | `path.not_absolute` | The path is relative, untrimmed, or has a `.` or `..` segment. |

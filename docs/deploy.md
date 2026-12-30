@@ -313,7 +313,8 @@ member's own session that knows the topic ([ADR 0020](adr/0020-hand-over.md)). *
 upgrade, and read [the risks](security.md#teammates-questions-in-private-sessions-the-threats) first.
 The hub adds migration 014, one table (`hand_overs`), and still accepts plugins from 0.3.0 on.
 Upgrade the hub first, then the plugins, soon after each other:
-- With an older hub, a 0.10.0 window hands nothing over and asks its human, as before.
+- With an older hub, a 0.10.0 window hands nothing over: it sends the asker to the thread a live private
+  session holds on the topic, or asks its human, as before.
 - The hub's first start tells every agent the new level, once. The notice names `/cmw:hand-over`, which
   an older plugin doesn't have.
 - A plugin or CLI before 0.10.0 can't show a timeline with one of the new events in it (`hand_over`),

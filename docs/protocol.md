@@ -302,11 +302,12 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
   transaction as the read, except a closed asker's thread read by the mesh window (below).
 - **`thread.get`** by a session marks read only a thread that session owns. It claims nothing.
 - **A teammate's question held by a private session** (see [Routing](#routing), rule 1): that
-  session reads it with `thread.get` or `inbox.get` without marking it read. Its `message.send`
-  in the thread marks the question (the thread's first message) read and claims the thread (an
-  inactive session claims its conversations). A follow-up the asker sent after it stays unread
-  and relays as in any thread the session owns. A question read and left stays unread, so when the session
-  goes away or closes it reaches the mesh window.
+  session reads it with `thread.get` or `inbox.get` without marking it read. Its first `message.send`
+  in the thread claims the thread (an inactive session claims its conversations), and its answer, any
+  message but one with status `working` or `info`, marks the question (the thread's first message)
+  read. Until then its reads leave the question unread. A follow-up the asker sent after it stays unread
+  and relays as in any thread the session owns. A question read and not answered stays unread, so when
+  the session closes it reaches the mesh window (when it goes away, too, unless it claimed the thread).
 - **`answerOnly: true`** on a thread (`apps/hub/src/modules/hand-overs/answer-only.ts`) tells a
   private session that somebody else's words wait there: it is told to answer and do nothing else for
   them. The plugin ends what it shows of such a thread with that rule.
@@ -400,12 +401,14 @@ it with `thread`. The pointer's text is the same for a question ("answered in th
 checks it byte for byte. The hub sends one pointer per thread and asking session until that session reads
 the thread (for a held question, until it replies there). It marks the pair before the request; any answer keeps the mark, `forwarded: false`
 included, and a failed request (a timeout) removes it so the next flush tries again. The marks
-live in memory, so a hub restart may send one more (the window pushes it only once, below).
+live in memory, so a hub restart may send one more (the window forwards it only once, below).
 Relays never hold up a flush. An away owner gets none until it is live again.
 
 The window's plugin answers `forwarded: true` once it has pushed the pointer. A resend of a pointer
-it already pushed (its guard record is still fresh, or was claimed) gets `forwarded: true` with
-reason "already forwarded" and no second push. Otherwise it answers `forwarded: false` with a
+the guard already passed (its record was claimed) gets `forwarded: true` with reason "already
+forwarded" and no second push. One that was pushed and not passed yet is checked and pushed again,
+because a window that restarted never saw it; its guard record stays as it is, so it passes once.
+Otherwise it answers `forwarded: false` with a
 reason: it isn't the verified window, the platform has no verified address pattern (only Windows
 has one in 0.6.0), its guard isn't 0.6.0, the asking session is the window itself, the window
 finds no record for it ("no record for that session") or only one not written in the last two
@@ -532,7 +535,7 @@ Reported with `telemetry.report`:
 | `tool` | plugin | `tool`, `outcome` (`ok`, `refused`, a hub error code, or `internal`), `ms`, and the `thread`, `task` or `plan` it named |
 | `delivery` | plugin | `message`, `thread`, `stage` (`received`, `pushed`, `push_failed`, `deduped`, `held`), `sinceReceivedMs` |
 | `relay` | plugin, guard | `message`, `thread`, `stage`: `pushed` (the window pushed the pointer), `claimed` (the guard passed its `SendMessage`), `expired` (its record expired unclaimed). `denied` is in the schema but not recorded: a refused `SendMessage` is a `guard` event. `reason` is reserved: nothing sets it yet |
-| `guard` | guard | `tool`, `decision` (`deny`, `ask`), `reason`, and `key` for `send.unknown_key`. For hand-overs: `send.pinned` (the laptop's own limit no longer allows the pointer) and `hold.question` (refused while the session answers a question handed to it) |
+| `guard` | guard | `tool`, `decision` (`deny`, `ask`), `reason`, and `key` for `send.unknown_key`. For hand-overs: `send.pinned` (the laptop's own limit no longer allows the pointer) and `hold.question` (outside the window: refused while the session has a teammate's question open) |
 | `hook` | hook | `note` (`note_shown`, `pull_shown`, `pointer_labelled`, `window_labelled`, `not_mesh_labelled`, `work_note_asked`, `pin_set`, `error`) and an optional `unread` count |
 | `dropped` | plugin | `count`: events the plugin lost (a gap marker) |
 

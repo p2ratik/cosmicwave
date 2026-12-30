@@ -403,7 +403,10 @@ runs. It answers with `reply` in that thread.
 asks something your mesh window can't answer, it looks at your open sessions in its project. If the
 work note of one plainly covers the question, or one holds a thread on the topic, the window hands it
 over: that session gets a pointer as
-above, reads the question and answers in the same thread. Otherwise the window asks you, as before.
+above, reads the question and answers in the same thread. If it can't be handed over, the window tells
+the asker to ask again under the thread that such a session holds, or, when none does, asks you.
+- **The answer goes out without anyone reading it first,** and everyone in the team's Discord server
+  can read it ([who can read the mesh](security.md#who-can-read-the-mesh-in-discord)).
 - The thread says "<you>'s window passed this on. The answer comes here.", and nothing about your
   sessions. Tasks, reviews and anything from outside the team stay with the window.
 - The session is told to answer and do nothing else for the asker. While the question is open, the plugin refuses it edits, commands,
@@ -442,7 +445,8 @@ other sessions. To allow less on this laptop, type `/cmw:hand-over off` (nothing
 `/cmw:hand-over follow` goes back to the team's level. The answer says what now holds.
 - Questions under a thread that a session already holds still reach it. On `off`, a question handed
   over before is stopped if its pointer has not been sent yet; one already sent is not called back.
-- On `off`, sessions are not asked for work notes.
+- On `off`, sessions are not asked for work notes. The plugin's hook still keeps the small file of facts
+  about each session (above).
 - If the answer is that the pin was not changed, with no reason, something else was in the prompt. VS
   Code may put the open file's path or a selection before the command: type it in a terminal
   session instead.

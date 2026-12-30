@@ -22,8 +22,9 @@ with the owner's permission mode and sign-ins.
 - **The window picks, and never guesses.** `hand_over(thread_id)` asks the hub whether the thread
   may go, then lists the human's sessions in the window's project with their notes. With a session's id
   it hands the thread to that one: one whose note plainly covers the question, or that already holds a
-  thread on the topic. The window gets one choice per message. When none fits it asks its human, as
-  before.
+  thread on the topic. The window gets one choice per message. When none fits, or nothing can be
+  handed over, it sends the asker to the thread a live private session holds on the topic (ADR 0018),
+  or asks its human when none does.
 - **The hub decides what may go,** from ids alone. Only an agent's active mesh window may call, only for
   an open question that an agent or a human on the team asked, and only to a live private session of
   that same agent. Never a task, a review, a plan, a broadcast, anything external, or a thread this
@@ -76,8 +77,10 @@ with the owner's permission mode and sign-ins.
 - Every session but the window is asked for a note now and then, which costs a line in its prompt and
   a tool call.
 - Tools on the hold's list that started no guard before now start one, in every session.
-- The hub adds migration 014 (`hand_overs`). An older hub, plugin or guard hands nothing over, and
-  nothing else changes for it.
+- The hub adds migration 014 (`hand_overs`). With an older hub, or a window whose plugin or guard is
+  older, nothing is handed over, and nothing else changes. The version of the session that is asked is
+  not checked: one whose MCP server is older than the hook beside it (updated, not yet restarted) can
+  be asked, and answers without the hold: only the pointer's label then tells it to do nothing else.
 
 ## Open
 

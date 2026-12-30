@@ -394,16 +394,16 @@ Run `pnpm check` before calling anything done.
   - `thread.search` and the plugin's `thread_search`: a full-text index over subjects and bodies
     (migration 013, kept in step by triggers), words only, capped, and never storing the query.
   - A teammate's question under a thread a live private session holds waits for that session while
-    a 0.6.0 mesh window can relay the pointer (`sessions/held-question.ts`). Only its reply marks
-    the question read.
+    a 0.6.0 mesh window can relay the pointer (`sessions/held-question.ts`). Only its answer marks
+    the question read, not a `working` or `info`.
   - The rules of use: search before asking (the skill), the window hands a question to the live
     private session that holds the topic or points the asker there (skill and window rules), and a private session answers
     such a question in its thread (skill, instructions and the prompt line).
 - **Handing questions over, work notes and a tighter window (for 0.10.0)** (ADR 0020): built and unit
   tested, not tried live. The mesh window hands a teammate's question to the session of its human that
   knows the topic.
-  - The hub (`modules/hand-overs/`, migration 014): `session.hand_over`, what may go (`rules.ts`), the
-    follow-ups, the endings, and the notice when `handOver.level` rises.
+  - The hub (`modules/hand-overs/`, migration 014): `session.hand_over`, what may go (`rules.ts`), what
+    counts as answered (`answers.ts`), the follow-ups, the endings, and the notice when `handOver.level` rises.
   - `work_note`: two lines from any session but the window on its work, in `~/.cosmicwave/run/work/`
     beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.
