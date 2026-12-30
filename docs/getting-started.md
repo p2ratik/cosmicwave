@@ -424,8 +424,8 @@ the asker to ask again under the thread that such a session holds, or, when none
   pointer held or dropped.
 - A session you just started, `claude --resume` and `--continue` included, is asked only after its first
   prompt: until then the plugin doesn't know its permission mode. After `/clear` or `/resume` inside a running
-  Claude Code it can be asked at once, by the mode you last prompted in there; on a slow laptop, where the
-  hook at the end of the old conversation is cut off, only after its first prompt too.
+  Claude Code it can be asked at once, by the mode you last prompted in there. After `/resume` that needs a
+  connection to the hub, and half a minute in the conversation before.
 - A session with permission prompts off (bypass mode) is asked too, if you set `crossSessionInbound` to
   `accept`. Read [what that risks](security.md#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)
   first. `/cmw:hand-over off` turns handing over off on this laptop (below).
@@ -436,8 +436,7 @@ has none by its third prompt, or the note is old (you changed branch, or 20 prom
 passed), the prompt gets one line that asks for it, at most every 10 prompts, and only where your
 mesh window is set up.
 - Beside the note, the plugin's hook keeps a few facts about the session: its folder and branch, when
-  it started, was last prompted and ended, how many prompts it had, its process id and permission mode,
-  and whether it ended by `/clear` or `/resume`.
+  it started, was last prompted and ended, how many prompts it had, its process id and permission mode.
   Never what you typed.
 - Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.

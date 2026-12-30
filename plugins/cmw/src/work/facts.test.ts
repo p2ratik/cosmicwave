@@ -8,8 +8,7 @@ const event = (kind: FactsEvent['kind'], change: Partial<FactsEvent> = {}): Fact
   ...{ kind, agent: AGENT, project: PROJECT, conversation: CONVERSATION },
   ...{ folder: '/work/app', branch: 'feature/login', claudePid: 4242 },
   // Claude Code gives a mode on prompts only.
-  ...{ mode: kind === 'prompt' ? 'auto' : undefined, fromSession: false },
-  ...{ source: undefined, reason: undefined },
+  ...{ mode: kind === 'prompt' ? 'auto' : undefined, fromSession: false, source: undefined },
   ...change,
 });
 
@@ -111,19 +110,6 @@ describe('an end', () => {
     expect(nextFacts(facts(), e, at)).toEqual(facts({ endedAt: ago(0) }));
   });
 
-  it.each<[unknown, boolean]>([
-    ['clear', true],
-    ['resume', true],
-    ['prompt_input_exit', false],
-    ['other', false],
-    [undefined, false],
-  ])('with reason %j says whether its process went on: %s', (reason, wentOn) => {
-    const ended = after(facts(), event('end', { reason }));
-    expect(ended).toMatchObject({ endedAt: ago(0), wentOn });
-    expect(after(ended, event('start'))).toMatchObject({ endedAt: null, wentOn: false });
-    expect(after(ended, event('prompt'))).toMatchObject({ endedAt: null, wentOn: false });
-  });
-
   it('in another process writes nothing: the conversation goes on there', () => {
     expect(nextFacts(facts(), event('end', { claudePid: 5 }), at)).toBeNull();
   });
@@ -135,24 +121,18 @@ describe('an end', () => {
 
 describe('withModeOf', () => {
   const started = facts({ mode: null, modePid: null });
-  const left = (change: Partial<Facts> = {}) => facts({ endedAt: ago(0), wentOn: true, ...change });
 
   it('gives the mode of the conversation its process left, and nothing else of it', () => {
-    const from = left({ mode: 'plan', prompts: 9, folder: '/work/web', endedAt: ago(60_000) });
-    expect(withModeOf(from, started, at)).toEqual(facts({ mode: 'plan' }));
+    const left = facts({ mode: 'plan', prompts: 9, folder: '/work/web', endedAt: ago(1) });
+    expect(withModeOf(left, started)).toEqual(facts({ mode: 'plan' }));
   });
 
-  it.each<[string, Facts | null, Facts]>([
-    ['there is none', null, started],
-    ['it did not end', left({ endedAt: null }), started],
-    ['it ended with its process', left({ wentOn: false }), started],
-    ['it ended over a minute ago', left({ endedAt: ago(60_001) }), started],
-    ['it ended in the future: a clock was set', left({ endedAt: ago(-60_001) }), started],
-    ['another process left it', left({ claudePid: 5, modePid: 5 }), started],
-    ['its mode is not known', left({ mode: null, modePid: null }), started],
-    ['its mode was seen in another process', left({ modePid: 5 }), started],
-    ['the one that started had a prompt', left(), facts({ mode: 'plan' })],
-  ])('gives nothing when %s', (_what, from, to) => {
-    expect(withModeOf(from, to, at)).toBeNull();
+  it.each<[string, Facts | null]>([
+    ['there is none', null],
+    ['another process went on with it', facts({ claudePid: 5, modePid: 5 })],
+    ['its mode is not known', facts({ mode: null, modePid: null })],
+    ['its mode was seen in another process', facts({ modePid: 5 })],
+  ])('gives nothing when %s', (_what, left) => {
+    expect(withModeOf(left, started)).toEqual(started);
   });
 });

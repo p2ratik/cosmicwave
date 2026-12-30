@@ -2,7 +2,8 @@
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { replaceFile } from '@cosmicwave/common/replace-file';
-import { makeStateDir } from '../pull/state';
+import { makeStateDir, readJsonFiles } from '../pull/state';
+import { isLocalSessionFile, ownLocalSession } from '../relay/local-session';
 
 /**
  * Claude Code's conversation id, by process: the hook writes `cc-{CLAUDE_PID}.json` ({ session_id,
@@ -10,13 +11,11 @@ import { makeStateDir } from '../pull/state';
  * `prompt`, else what the start follows), SessionEnd deletes it unless the process goes on, and the MCP
  * server (a child of that process) reads it by its `process.ppid` to follow its conversation. `owner`
  * says whether the last prompt seemed to be the owner's (`byOwner`): no answer hold starts in a turn
- * they began. `left`, only from a start by `/clear` or a resume until the first prompt, is the
- * conversation the record named before.
+ * they began.
  */
 
-/** Why a conversation ends while its process goes on to another, and how that other one starts. A fresh
- * `claude --resume` starts as `resume` too. */
-export const GOES_ON: ReadonlySet<unknown> = new Set(['clear', 'resume']);
+/** Why a conversation ends while its process goes on to another, and how that other one starts. */
+const GOES_ON: ReadonlySet<unknown> = new Set(['clear', 'resume']);
 
 /** ClaudeSessionId from @cosmicwave/protocol, copied so the hook bundle stays tiny. */
 export const CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -62,28 +61,14 @@ export function writeClaudeSession(
     if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }), GIVE_UP_MS);
     return;
   }
-  const old = readRecord(file)?.session_id;
-  if (input.source === 'compact' && old === id) return;
+  if (input.source === 'compact' && readRecord(file)?.session_id === id) return;
   const source = typeof input.source === 'string' ? input.source.slice(0, 32) : null;
-  const left = GOES_ON.has(source) && isId(old) ? { left: old } : {};
-  const record = {
-    ...{ session_id: id, source, owner: input.owner === true, at: now.toISOString() },
-    ...left,
-  };
+  const record = { session_id: id, source, owner: input.owner === true, at: now.toISOString() };
   if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record), GIVE_UP_MS);
 }
 
-const isId = (v: unknown): v is string => typeof v === 'string' && CLAUDE_SESSION_ID.test(v);
-
-interface Raw {
-  session_id?: unknown;
-  owner?: unknown;
-  at?: unknown;
-  left?: unknown;
-}
-
 /** A record's parsed contents, or null when it is missing or not JSON. */
-function readRecord(file: string): Raw | null {
+function readRecord(file: string): { session_id?: unknown; owner?: unknown; at?: unknown } | null {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch {
@@ -94,7 +79,7 @@ function readRecord(file: string): Raw | null {
 /**
  * Deletes the record only while it names the conversation that ended: on `/clear`, the old
  * conversation's SessionEnd may run after the new one's SessionStart rewrote it. When the process goes
- * on, the record stays for that start, which replaces it and notes whom it follows.
+ * on, the record stays for that start (`leftConversation`), whichever of the two hooks runs first.
  */
 export function deleteClaudeSession(
   dir: string,
@@ -110,12 +95,24 @@ export function deleteClaudeSession(
   if (readRecord(file)?.session_id === sessionId) rmSync(file, { force: true });
 }
 
-/** The conversation this process went to by `/clear` or a resume, and the one its record named before,
- * while the new one has had no prompt; else null. */
-export function readSwitch(dir: string, pid: unknown): { from: string; to: string } | null {
-  const name = claudeSessionFile(pid);
-  const { session_id: to, left: from } = (name && readRecord(join(dir, name))) || {};
-  return isId(from) && isId(to) ? { from, to } : null;
+/**
+ * The conversation this process left for the one that starts now, or null when there is none or it is
+ * in doubt; asked before the start writes its own record. `/clear` comes only from a running process, so
+ * the record is this process's. A fresh `claude --resume` starts as `/resume` does, and Windows reuses
+ * process ids: there the process's own MCP server must have followed that conversation lately.
+ */
+export function leftConversation(
+  dir: string,
+  pid: unknown,
+  source: unknown,
+  now: number,
+): string | null {
+  const name = GOES_ON.has(source) ? claudeSessionFile(pid) : null;
+  const left = name && readRecord(join(dir, name))?.session_id;
+  if (typeof left !== 'string' || !CLAUDE_SESSION_ID.test(left)) return null;
+  if (source === 'clear') return left;
+  const server = ownLocalSession(readJsonFiles(dir, isLocalSessionFile), Number(pid), now);
+  return server?.claudeSessionId === left ? left : null;
 }
 
 /**

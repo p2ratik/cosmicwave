@@ -15,10 +15,10 @@ import {
   CLAUDE_SESSION_SLACK_MS,
   claudeSessionFile,
   deleteClaudeSession,
+  leftConversation,
   ownersTurn,
   pruneSessionRecords,
   readClaudeSession,
-  readSwitch,
   writeClaudeSession,
 } from './claude-session';
 
@@ -57,32 +57,26 @@ describe('the conversation record', () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it('stays when the process goes on, and the next start says whom it follows', () => {
-    const next = '7d1e0c3a-2b4f-4e6a-8c9d-1a2b3c4d5e6f';
-    const read = () => JSON.parse(readFileSync(join(dir, 'cc-4242.json'), 'utf8'));
-    const write = (session_id: string, source: string) =>
-      writeClaudeSession(dir, 4242, { session_id, source }, NOW);
-    for (const how of ['clear', 'resume']) {
-      write(UUID, 'prompt');
-      deleteClaudeSession(dir, 4242, UUID, how);
+  it('stays when the process goes on, for the start that comes next', () => {
+    for (const reason of ['clear', 'resume']) {
+      writeClaudeSession(dir, 4242, input, NOW);
+      deleteClaudeSession(dir, 4242, UUID, reason);
       expect(readClaudeSession(dir, 4242, NOW.getTime())).toBe(UUID);
-      expect(readSwitch(dir, 4242)).toBeNull();
-      write(next, how);
-      expect(read()).toMatchObject({ session_id: next, owner: false, left: UUID });
-      expect(readSwitch(dir, 4242)).toEqual({ from: UUID, to: next });
-      expect(readSwitch(dir, 4243)).toBeNull();
-      write(next, 'prompt');
-      expect(read()).not.toHaveProperty('left');
-      expect(readSwitch(dir, 4242)).toBeNull();
     }
-    for (const source of ['startup', 'fork', 'compact']) {
-      write(UUID, source);
-      expect(read()).not.toHaveProperty('left');
-      write(next, 'prompt');
-    }
-    deleteClaudeSession(dir, 4242, next, 'other');
-    write(UUID, 'resume');
-    expect(read()).not.toHaveProperty('left');
+    deleteClaudeSession(dir, 4242, UUID, 'other');
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('names the conversation a process left only for a start that can follow one', () => {
+    const left = (source: unknown, pid: unknown = '4242') =>
+      leftConversation(dir, pid, source, NOW.getTime());
+    expect(left('clear')).toBeNull();
+    writeClaudeSession(dir, 4242, input, new Date(NOW.getTime() - 3600_000));
+    expect([left('clear'), left('resume'), left('clear', '4243')]).toEqual([UUID, null, null]);
+    for (const source of ['startup', 'compact', 'fork', undefined]) expect(left(source)).toBeNull();
+    for (const pid of [null, '../1']) expect(left('clear', pid)).toBeNull();
+    writeFileSync(join(dir, 'cc-4242.json'), JSON.stringify({ session_id: '../x' }));
+    expect(left('clear')).toBeNull();
   });
 
   it('writes nothing for a bad process id or conversation id', () => {

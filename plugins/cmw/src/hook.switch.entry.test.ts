@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -27,22 +27,28 @@ const facts = (conversation: string) => {
   return JSON.parse(readFileSync(join(work, name), 'utf8'));
 };
 
-const end = () => run('SessionEnd', A, { reason: 'clear' });
-const start = () => run('SessionStart', B, { source: 'clear' });
+const end = (reason: string) => run('SessionEnd', A, { reason });
+const start = (source: string) => run('SessionStart', B, { source });
 
-it.each<[string, () => Promise<unknown>]>([
-  ['before its start', () => end().then(start)],
-  ['after its start', () => start().then(end)],
-  ['together with it', () => Promise.all([start(), end()])],
+it.each<[string, string, (how: string) => Promise<unknown>]>([
+  ['/clear', 'ran before its start', (how) => end(how).then(() => start(how))],
+  ['/clear', 'ran after its start', (how) => start(how).then(() => end(how))],
+  ['/resume', 'ran together with its start', (how) => Promise.all([start(how), end(how)])],
+  ['/resume', 'was cut off', start],
 ])(
-  'after /clear the new conversation has the mode of the old, whose end ran %s',
-  async (_w, go) => {
+  'after %s the new conversation has the mode of the old, whose end %s',
+  async (typed, _w, go) => {
     await run('UserPromptSubmit', A, { prompt: 'hi', permission_mode: 'acceptEdits' });
-    await go();
-    expect(facts(A)).toMatchObject({ endedAt: expect.any(String), wentOn: true });
+    const server = {
+      ...{ agentId: 'bob-agent', prefix: 'mesh', hubSessionId: 's-aaaaaaaaaaaa', uds: null },
+      ...{ claudePid: 4242, claudeSessionId: A, projectDir: base, relay: true, used: false },
+      ...{ threads: 0, from: [], updatedAt: new Date().toISOString() },
+    };
+    const file = join(base, 'data', 'sess-mesh-bob-agent-s-aaaaaaaaaaaa.json');
+    if (typed === '/resume') writeFileSync(file, JSON.stringify(server));
+    await go(typed.slice(1));
     const record = JSON.parse(readFileSync(join(base, 'data', 'cc-4242.json'), 'utf8'));
-    // Both at once: an end that wins finds the record still its own, and the start sees that end.
-    expect(record).toMatchObject({ session_id: B, left: A, owner: false });
+    expect(record).toMatchObject({ session_id: B, owner: false });
     expect(facts(B)).toMatchObject({ mode: 'acceptEdits', modePid: 4242, endedAt: null });
   },
   60_000,

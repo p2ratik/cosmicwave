@@ -5,12 +5,11 @@ import { hookAgentId } from '../agent-id';
 import { tagged } from '../hook/prompt';
 import { windowStartState } from '../window/start-state';
 import { branchOf } from './branch';
-import { type FactsEvent, nextFacts } from './facts';
+import { type FactsEvent, nextFacts, withModeOf } from './facts';
 import { readPin } from './pin';
 import { projectAt, projectKey } from './project';
 import { askForNote } from './remind';
 import { pruneOwn, pruneWork, readFactsOf, readNote, workPlace, writeFacts } from './store';
-import { writeSwitch } from './switch';
 
 /** The fields read from the hook's input; of `prompt`, only how it starts. */
 interface Input {
@@ -20,7 +19,6 @@ interface Input {
   permission_mode?: unknown;
   prompt?: unknown;
   source?: unknown;
-  reason?: unknown;
 }
 
 const KINDS = new Map<unknown, FactsEvent['kind']>([
@@ -29,7 +27,12 @@ const KINDS = new Map<unknown, FactsEvent['kind']>([
   ['SessionEnd', 'end'],
 ]);
 
-function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string | null {
+function keep(
+  input: Input | null,
+  env: NodeJS.ProcessEnv,
+  home: string,
+  left: string,
+): string | null {
   const kind = KINDS.get(input?.hook_event_name);
   const conversation = input?.session_id;
   // The same folder as the MCP server's, or the two would file one session under two projects.
@@ -54,7 +57,7 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string
     pruneWork(place, now.getTime());
   }
   const fromSession = tagged(input?.prompt);
-  const facts = nextFacts(
+  const next = nextFacts(
     readFactsOf(place, project, conversation),
     {
       ...{ kind, agent: place.agentId, project, conversation, folder },
@@ -63,35 +66,40 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string
       mode: input?.permission_mode,
       fromSession,
       source: input?.source,
-      reason: input?.reason,
     },
     now,
   );
-  if (!facts) return null;
-  if (kind !== 'prompt') {
-    writeSwitch(place, facts, kind, env, home);
-    return null;
-  }
-  const line = fromSession
-    ? null
-    : askForNote({
-        facts,
-        note: readNote(place, project, conversation),
-        windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
-        pin: () => readPin(meshHome(home)),
-        nowMs: now.getTime(),
-      });
+  if (!next) return null;
+  // Read before anything is written, since a conversation can be resumed from itself; and under this
+  // agent and project only, so nothing comes along from another one.
+  const facts = withModeOf(readFactsOf(place, project, left), next);
+  const line =
+    kind === 'prompt' && !fromSession
+      ? askForNote({
+          facts,
+          note: readNote(place, project, conversation),
+          windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
+          pin: () => readPin(meshHome(home)),
+          nowMs: now.getTime(),
+        })
+      : null;
   // Asked only if that is written down too, or the line would come on every prompt.
   const wrote = writeFacts(place, line ? { ...facts, askedAt: facts.prompts } : facts);
   return wrote ? line : null;
 }
 
 /** Records what this run of the hook says about its session, and returns the line that asks for its
- * work note when that is due. Never throws: a full disk or a locked folder must not cost a prompt
- * anything. */
-export function keepFacts(input: unknown, env: NodeJS.ProcessEnv, home: string): string | null {
+ * work note when that is due. `left` is the conversation a start's process left (`leftConversation`).
+ * Never throws: a full disk or a locked folder must not cost a prompt anything. */
+export function keepFacts(
+  input: unknown,
+  env: NodeJS.ProcessEnv,
+  home: string,
+  left: string | null = null,
+): string | null {
   try {
-    return keep(input as Input | null, env, home);
+    // The store has nothing for what is no id.
+    return keep(input as Input | null, env, home, left ?? '');
   } catch {
     return null; // The next prompt tries again.
   }

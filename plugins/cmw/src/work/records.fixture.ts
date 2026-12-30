@@ -24,7 +24,6 @@ export const facts = (change: Partial<Facts> = {}): Facts => ({
   mode: 'acceptEdits',
   modePid: 4242,
   endedAt: null,
-  wentOn: false,
   askedAt: null,
   ...change,
 });

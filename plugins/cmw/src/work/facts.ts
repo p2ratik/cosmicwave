@@ -1,11 +1,6 @@
 // How a conversation's facts follow from what the hook sees. Pure and built-ins only: the hook's
 // bundle imports this.
-import { GOES_ON } from '../resume/claude-session';
 import { cleanBranch, type Facts, MODE, modeOf } from './records';
-
-/** A start comes this soon after the end it follows. A later one may be another process, which the
- * system gave the same id. */
-const FOLLOWS_MS = 60_000;
 
 /** One run of the hook in a session. */
 export interface FactsEvent {
@@ -25,8 +20,6 @@ export interface FactsEvent {
   fromSession: boolean;
   /** What a start follows, as the hook's input has it. */
   source: unknown;
-  /** Why an end came, as the hook's input has it. */
-  reason: unknown;
 }
 
 /** The facts after `event`, or null when it leaves nothing to write. */
@@ -34,8 +27,7 @@ export function nextFacts(old: Facts | null, event: FactsEvent, at: Date): Facts
   const now = at.toISOString();
   if (event.kind === 'end') {
     // From another process than the last one seen: the conversation was resumed there and goes on.
-    if (old?.claudePid !== event.claudePid) return null;
-    return { ...old, endedAt: now, wentOn: GOES_ON.has(event.reason) };
+    return old?.claudePid === event.claudePid ? { ...old, endedAt: now } : null;
   }
   const { agent, project, conversation, folder, claudePid } = event;
   const branch = cleanBranch(event.branch);
@@ -50,7 +42,6 @@ export function nextFacts(old: Facts | null, event: FactsEvent, at: Date): Facts
     mode: same?.mode ?? null,
     modePid: same?.modePid ?? null,
     endedAt: null,
-    wentOn: false,
     askedAt: old?.askedAt ?? null,
   };
   if (event.kind === 'start') return next;
@@ -65,16 +56,9 @@ export function nextFacts(old: Facts | null, event: FactsEvent, at: Date): Facts
   };
 }
 
-/**
- * The facts of a conversation that just started, with the mode its process last had in the one it
- * left for it, or null when that is not known. Only the left one's own end proves that the process
- * went on: a matching process id alone may be another process's.
- */
-export function withModeOf(left: Facts | null, started: Facts, at: Date): Facts | null {
+/** The facts of a conversation that starts, with the mode its process last had in the one it left. */
+export function withModeOf(left: Facts | null, started: Facts): Facts {
   const { claudePid } = started;
-  if (!left?.wentOn || left.endedAt === null || left.claudePid !== claudePid) return null;
-  if (Math.abs(at.getTime() - Date.parse(left.endedAt)) > FOLLOWS_MS) return null;
-  const mode = modeOf(left);
-  if (mode === null || started.mode !== null) return null;
-  return { ...started, mode, modePid: claudePid };
+  const mode = left?.claudePid === claudePid ? modeOf(left) : null;
+  return mode === null ? started : { ...started, mode, modePid: claudePid };
 }

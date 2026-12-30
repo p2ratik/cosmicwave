@@ -330,21 +330,15 @@ function writeClaudeSession(dir, pid, input, now) {
   const file = join5(dir, name);
   const id = input.session_id;
   if (typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) {
-    const old2 = readRecord(file);
-    if (old2?.owner) replaceFile(file, JSON.stringify({ ...old2, owner: false }), GIVE_UP_MS2);
+    const old = readRecord(file);
+    if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }), GIVE_UP_MS2);
     return;
   }
-  const old = readRecord(file)?.session_id;
-  if (input.source === "compact" && old === id) return;
+  if (input.source === "compact" && readRecord(file)?.session_id === id) return;
   const source = typeof input.source === "string" ? input.source.slice(0, 32) : null;
-  const left = GOES_ON.has(source) && isId(old) ? { left: old } : {};
-  const record = {
-    ...{ session_id: id, source, owner: input.owner === true, at: now.toISOString() },
-    ...left
-  };
+  const record = { session_id: id, source, owner: input.owner === true, at: now.toISOString() };
   if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record), GIVE_UP_MS2);
 }
-var isId = (v) => typeof v === "string" && CLAUDE_SESSION_ID.test(v);
 function readRecord(file) {
   try {
     return JSON.parse(readFileSync5(file, "utf8"));
@@ -359,10 +353,13 @@ function deleteClaudeSession(dir, pid, sessionId, reason) {
   const file = join5(dir, name);
   if (readRecord(file)?.session_id === sessionId) rmSync4(file, { force: true });
 }
-function readSwitch(dir, pid) {
-  const name = claudeSessionFile(pid);
-  const { session_id: to, left: from } = name && readRecord(join5(dir, name)) || {};
-  return isId(from) && isId(to) ? { from, to } : null;
+function leftConversation(dir, pid, source, now) {
+  const name = GOES_ON.has(source) ? claudeSessionFile(pid) : null;
+  const left = name && readRecord(join5(dir, name))?.session_id;
+  if (typeof left !== "string" || !CLAUDE_SESSION_ID.test(left)) return null;
+  if (source === "clear") return left;
+  const server = ownLocalSession(readJsonFiles(dir, isLocalSessionFile), Number(pid), now);
+  return server?.claudeSessionId === left ? left : null;
 }
 function pruneSessionRecords(dir, now) {
   let names;
@@ -939,8 +936,6 @@ function parseFacts(value) {
     mode: f.mode,
     modePid: f.modePid,
     endedAt: f.endedAt,
-    // Facts of an older hook have none, which is no doubt about the rest.
-    wentOn: f.wentOn === true,
     askedAt: f.askedAt
   };
 }
@@ -963,12 +958,10 @@ function parseNote(value) {
 }
 
 // src/work/facts.ts
-var FOLLOWS_MS = 6e4;
 function nextFacts(old, event, at) {
   const now = at.toISOString();
   if (event.kind === "end") {
-    if (old?.claudePid !== event.claudePid) return null;
-    return { ...old, endedAt: now, wentOn: GOES_ON.has(event.reason) };
+    return old?.claudePid === event.claudePid ? { ...old, endedAt: now } : null;
   }
   const { agent, project, conversation, folder, claudePid } = event;
   const branch = cleanBranch(event.branch);
@@ -981,7 +974,6 @@ function nextFacts(old, event, at) {
     mode: same?.mode ?? null,
     modePid: same?.modePid ?? null,
     endedAt: null,
-    wentOn: false,
     askedAt: old?.askedAt ?? null
   };
   if (event.kind === "start") return next;
@@ -994,13 +986,10 @@ function nextFacts(old, event, at) {
     modePid: mode === null ? null : claudePid
   };
 }
-function withModeOf(left, started2, at) {
+function withModeOf(left, started2) {
   const { claudePid } = started2;
-  if (!left?.wentOn || left.endedAt === null || left.claudePid !== claudePid) return null;
-  if (Math.abs(at.getTime() - Date.parse(left.endedAt)) > FOLLOWS_MS) return null;
-  const mode = modeOf(left);
-  if (mode === null || started2.mode !== null) return null;
-  return { ...started2, mode, modePid: claudePid };
+  const mode = left?.claudePid === claudePid ? modeOf(left) : null;
+  return mode === null ? started2 : { ...started2, mode, modePid: claudePid };
 }
 
 // src/work/pin.ts
@@ -1147,35 +1136,13 @@ function pruneWork(place, nowMs) {
   deleteOld(place, [...files.slice(first), ...files.slice(0, first)], nowMs, end);
 }
 
-// src/work/switch.ts
-function writeSwitch(place, facts, kind, env, home) {
-  const { project, conversation, claudePid } = facts;
-  const [dir = "."] = pullStateDirs(env, home);
-  const other = () => {
-    const { from, to } = readSwitch(dir, claudePid) ?? {};
-    const [own, id] = kind === "start" ? [to, from] : [from, to];
-    return own === conversation && id ? readFactsOf(place, project, id) : null;
-  };
-  if (kind === "end") {
-    writeFacts(place, facts);
-    const started2 = facts.wentOn ? other() : null;
-    const whole2 = started2 && withModeOf(facts, started2, /* @__PURE__ */ new Date());
-    if (whole2) writeFacts(place, whole2);
-    return;
-  }
-  const whole = withModeOf(other(), facts, /* @__PURE__ */ new Date());
-  writeFacts(place, whole ?? facts);
-  const late = whole ? null : withModeOf(other(), facts, /* @__PURE__ */ new Date());
-  if (late) writeFacts(place, late);
-}
-
 // src/work/keep-facts.ts
 var KINDS = /* @__PURE__ */ new Map([
   ["SessionStart", "start"],
   ["UserPromptSubmit", "prompt"],
   ["SessionEnd", "end"]
 ]);
-function keep(input, env, home) {
+function keep(input, env, home, left) {
   const kind = KINDS.get(input?.hook_event_name);
   const conversation = input?.session_id;
   const folder = env.CLAUDE_PROJECT_DIR ?? input?.cwd;
@@ -1195,7 +1162,7 @@ function keep(input, env, home) {
     pruneWork(place, now.getTime());
   }
   const fromSession = tagged(input?.prompt);
-  const facts = nextFacts(
+  const next = nextFacts(
     readFactsOf(place, project, conversation),
     {
       ...{ kind, agent: place.agentId, project, conversation, folder },
@@ -1203,29 +1170,25 @@ function keep(input, env, home) {
       claudePid: Number(pid),
       mode: input?.permission_mode,
       fromSession,
-      source: input?.source,
-      reason: input?.reason
+      source: input?.source
     },
     now
   );
-  if (!facts) return null;
-  if (kind !== "prompt") {
-    writeSwitch(place, facts, kind, env, home);
-    return null;
-  }
-  const line = fromSession ? null : askForNote({
+  if (!next) return null;
+  const facts = withModeOf(readFactsOf(place, project, left), next);
+  const line = kind === "prompt" && !fromSession ? askForNote({
     facts,
     note: readNote(place, project, conversation),
     windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
     pin: () => readPin(meshHome(home)),
     nowMs: now.getTime()
-  });
+  }) : null;
   const wrote = writeFacts(place, line ? { ...facts, askedAt: facts.prompts } : facts);
   return wrote ? line : null;
 }
-function keepFacts(input, env, home) {
+function keepFacts(input, env, home, left = null) {
   try {
-    return keep(input, env, home);
+    return keep(input, env, home, left ?? "");
   } catch {
     return null;
   }
@@ -1334,18 +1297,23 @@ function promptLine(prompt, dirs) {
 function recordConversation(dir, input) {
   const pid = process.env.CLAUDE_PID;
   const event = input?.hook_event_name;
+  let left = null;
   try {
     if (event === "SessionEnd") {
       deleteClaudeSession(dir, pid, input?.session_id, input?.reason);
-      return;
+      return null;
     }
     const prompt = event === "UserPromptSubmit";
-    if (event === "SessionStart") pruneSessionRecords(dir, Date.now());
+    if (event === "SessionStart") {
+      left = leftConversation(dir, pid, input?.source, Date.now());
+      pruneSessionRecords(dir, Date.now());
+    }
     const source = prompt ? "prompt" : input?.source;
     const owner = prompt && byOwner(input?.prompt);
     writeClaudeSession(dir, pid, { session_id: input?.session_id, source, owner }, /* @__PURE__ */ new Date());
   } catch {
   }
+  return left;
 }
 function pullLine(states, dirs) {
   const line = announce(states);
@@ -1397,7 +1365,7 @@ async function main() {
   const input = parse(text);
   const dirs = pullStateDirs(process.env, homedir3());
   const [dir] = dirs;
-  if (dir) recordConversation(dir, input);
+  const left = dir ? recordConversation(dir, input) : null;
   const unread = input === null ? unreadLine(text, dirs) : null;
   const event = unread ? "UserPromptSubmit" : input?.hook_event_name;
   if (typeof event !== "string" || !EVENTS.has(event)) return;
@@ -1405,7 +1373,7 @@ async function main() {
     clearHold(dir, process.env.CLAUDE_PID);
   }
   const pin = event === "UserPromptSubmit" ? pinLine(input?.prompt, dirs) : null;
-  const keep2 = () => keepFacts(input, process.env, homedir3());
+  const keep2 = () => keepFacts(input, process.env, homedir3(), left);
   const ask = event === "SessionStart" ? null : keep2();
   if (event === "SessionEnd") return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));

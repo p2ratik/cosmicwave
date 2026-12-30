@@ -16,6 +16,7 @@ import {
 import { type LocalSession, ownLocalSession, readLocalSessions } from './relay/local-session';
 import {
   deleteClaudeSession,
+  leftConversation,
   pruneSessionRecords,
   writeClaudeSession,
 } from './resume/claude-session';
@@ -138,24 +139,30 @@ function promptLine(prompt: unknown, dirs: readonly string[]): Added | null {
  * prompt too: a server that started late (a join, a restart) takes the start's record for a dead
  * process's, and the hook can't tell when that server started. A prompt also says whether it may be
  * the owner's; a start, or an input that can't be read, never does. A compaction is no new turn: it
- * leaves its conversation's record as the last prompt wrote it.
+ * leaves its conversation's record as the last prompt wrote it. Returns the conversation this process
+ * left, at a start that follows one.
  */
-function recordConversation(dir: string, input: Input | null): void {
+function recordConversation(dir: string, input: Input | null): string | null {
   const pid = process.env.CLAUDE_PID;
   const event = input?.hook_event_name;
+  let left: string | null = null;
   try {
     if (event === 'SessionEnd') {
       deleteClaudeSession(dir, pid, input?.session_id, input?.reason);
-      return;
+      return null;
     }
     const prompt = event === 'UserPromptSubmit';
-    if (event === 'SessionStart') pruneSessionRecords(dir, Date.now());
+    if (event === 'SessionStart') {
+      left = leftConversation(dir, pid, input?.source, Date.now());
+      pruneSessionRecords(dir, Date.now());
+    }
     const source = prompt ? 'prompt' : input?.source;
     const owner = prompt && byOwner(input?.prompt);
     writeClaudeSession(dir, pid, { session_id: input?.session_id, source, owner }, new Date());
   } catch {
     // A full disk or a locked folder must not cost the session its context.
   }
+  return left;
 }
 
 type Input = {
@@ -234,7 +241,7 @@ async function main(): Promise<void> {
   const dirs = pullStateDirs(process.env, homedir());
   const [dir] = dirs;
   // First, and for an input that can't be read too: the last prompt's record must not outlive it.
-  if (dir) recordConversation(dir, input);
+  const left = dir ? recordConversation(dir, input) : null;
   const unread = input === null ? unreadLine(text, dirs) : null;
   const event = unread ? 'UserPromptSubmit' : input?.hook_event_name;
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
@@ -245,7 +252,7 @@ async function main(): Promise<void> {
   }
   // Before the work note's line, which a pin on `off` stops.
   const pin = event === 'UserPromptSubmit' ? pinLine(input?.prompt, dirs) : null;
-  const keep = () => keepFacts(input, process.env, homedir());
+  const keep = () => keepFacts(input, process.env, homedir(), left);
   // A prompt's output needs it. A start's does not, and a start tidies old files first.
   const ask = event === 'SessionStart' ? null : keep();
   if (event === 'SessionEnd') return;

@@ -417,7 +417,6 @@ to its session, and `session.check` then fails (see the upgrade notes in
     `SessionStart` and at each prompt (the id, the time, what wrote it and whether the prompt seemed
     to be the owner's, never its text), and deleted by `SessionEnd` (only while it still names the
     conversation that ended, and not on `/clear` or `/resume`, where the next start replaces it).
-    From such a start to the first prompt it also has the id of the conversation it named before.
     Records older than a day are deleted at the next session start. The MCP server reads its own by
     its parent process id and ignores one written more than 60 s before it started, because
     Windows reuses process ids. The same record says whether [the answer hold](#the-answer-hold) may
@@ -452,8 +451,7 @@ to its session, and `session.check` then fails (see the upgrade notes in
   the user profile's permissions protect them):
   - `facts-…json`, written by the plugin's hook at session start, at each prompt and at session end,
     in every session but the mesh window: the session's folder and branch, when it started, was last
-    prompted and ended, how many prompts it had, the Claude Code process id, its permission mode,
-    whether it ended because its process went on to another conversation (`/clear`, `/resume`), and
+    prompted and ended, how many prompts it had, the Claude Code process id, its permission mode, and
     when it was last asked for a note. Never a prompt's text.
   - `note-…json`, written by the MCP server when such a session calls `work_note`: two lines the
     session wrote about its own work (at most 200 and 300 characters), the branch, the prompt count
@@ -674,8 +672,9 @@ happens. With the marker set:
   blocked, and a guard that finished after the block could still claim a forward record. A longer
   timeout only lets a slow guard answer; it allows nothing more.)
 - **The prompt and session-start hooks get 15 s and 30 s** (5 s before 0.10.0; `SessionEnd` still
-  has 5, of which Claude Code gives a plugin's hook 1.5 by default). On a busy Windows laptop starting
-  `node` alone took 2 to 3 s, and once over 5. Past that Claude
+  has 5, of which Claude Code gives a plugin's hook 1.5 by default: an end that is cut off leaves the
+  session's facts without one). On a busy Windows laptop starting `node` alone took 2 to 3 s, and once
+  over 5. Past that Claude
   Code prints "UserPromptSubmit hook … timed out" and goes on without the hook, so a prompt hook that is cut
   off costs: the label of a verified pointer, and in the window the label that a cross-session message is
   only data; the line about waiting messages; and the record of whose prompt it was, so the last one
@@ -1144,19 +1143,25 @@ passes that session a pointer through Claude Code's cross-session messaging
     `handOver.returnMinutes`. In the other modes the plugin doesn't look at the setting at all: with
     `hold` or `refuse` the question is handed over, the pointer is held or dropped, and the question
     comes back the same way.
-- **The mode after `/clear` or `/resume`.** Inside a running Claude Code the new
-  conversation gets the mode that process last had, from the conversation it left, so it can be asked
-  before its first prompt. That prompt then sets the mode as always.
-  - What proves that the process went on is the left conversation's own `SessionEnd` with reason
-    `clear` or `resume`, from the same process id and at most a minute apart from the new one's start. The
-    two hooks may run in either order. A process id alone proves nothing: Windows reuses them, and a
-    fresh `claude --resume` starts with the same `source` as `/resume`.
+- **The mode after `/clear` or `/resume`.** Inside a running Claude Code the new conversation gets
+  the mode that process last had, from the conversation it left, so it can be asked before its first
+  prompt. That prompt then sets the mode as always.
+  - The start's own hook decides, from files on the laptop. The conversation it left is the one that
+    `cc-<pid>.json` names before the start replaces it, and its facts must name this process as the one its
+    mode was seen in. `/clear` comes only from a running process, so that is enough for it.
+  - A fresh `claude --resume` starts with the same `source` as `/resume`, and Windows reuses process ids. So
+    after a resume the process's MCP server must also have followed that conversation: its private
+    session record (`sess-…json`), at most two minutes old, has to name this process and exactly the
+    conversation it left.
   - Never the mode the resumed conversation had before, and nothing from another process, agent or
     project. A fresh start, `claude --resume` and `--continue` included, still needs a prompt. So does a
-    conversation whose process had no prompt yet, one started by `/branch`, and one whose predecessor's end
-    was not recorded. Claude Code gives a plugin's `SessionEnd` hook 1.5 s when you type `/clear` or
-    `/resume`. On a slow or busy Windows laptop starting `node` alone can take that long: the end is then
-    not recorded, and the mode stays unknown until the first prompt.
+    conversation whose process had no prompt yet, one started by `/branch`, and whatever is in doubt: after
+    `/resume` that includes a session that has no connection to the hub, and one that changed its
+    conversation less than about 30 s before, which its server has not seen yet.
+  - **Residual: a process id used again.** When Claude Code was killed, and within two minutes a fresh
+    `claude --resume` gets the same process id, it can pass for the old one until its first prompt. For
+    `/clear` it takes more: a new process with an old id whose own start was not recorded, cleared before
+    its first prompt.
   - **Residual: a mode changed by a key press since the last prompt is not seen,** as in any session. After
     `/clear` or `/resume` that holds until the new conversation's first prompt, so a session switched
     to plan or bypass mode in between can still be asked by the old mode's rule.

@@ -1,23 +1,22 @@
 // `/clear` and `/resume` in a running Claude Code: the conversation it goes to has the mode of the one
-// it left. The steps are the hook's own: the conversation's record first, then the facts.
+// it left. The steps are the hook's own: whom it left, the conversation's record, then the facts.
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { HOME_DIR } from '@cosmicwave/common/mesh-home';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fixture } from '../guard/paths.fixture';
-import { deleteClaudeSession, writeClaudeSession } from '../resume/claude-session';
+import type { LocalSession } from '../relay/local-session';
+import {
+  deleteClaudeSession,
+  leftConversation,
+  writeClaudeSession,
+} from '../resume/claude-session';
 import { keepFacts } from './keep-facts';
 import { projectKey } from './project';
 import { type Facts, modeOf } from './records';
-import { AGENT, ago, CONVERSATION, DAY, facts } from './records.fixture';
+import { AGENT, CONVERSATION, DAY, facts } from './records.fixture';
 import { readFactsOf, writeFacts } from './store';
 import { stateOf } from './target';
-
-// The real file system, except that a test can step in before a write.
-vi.mock('node:fs', async (importActual) => {
-  const actual = await importActual<typeof import('node:fs')>();
-  return { ...actual, writeFileSync: vi.fn(actual.writeFileSync) };
-});
 
 const A = CONVERSATION;
 const B = A.replace('0b', '0c');
@@ -49,17 +48,24 @@ const mode = (conversation: string, run?: Partial<Run>) => {
 
 const record = (session_id: string, source: string, { pid = P }: Partial<Run> = {}) =>
   writeClaudeSession(data, pid, { session_id, source }, new Date());
-function keep(hook_event_name: string, session_id: string, more: object, run: Partial<Run> = {}) {
+function keep(
+  hook_event_name: string,
+  session_id: string,
+  more: object,
+  run: Partial<Run> = {},
+  left: string | null = null,
+) {
   const { pid = P, folder = repo, agent = AGENT } = run;
   const env = {
     ...{ CLAUDE_PLUGIN_OPTION_AGENT_ID: agent, CLAUDE_PLUGIN_DATA: data },
     ...{ CLAUDE_PID: String(pid), CLAUDE_PROJECT_DIR: folder },
   };
-  keepFacts({ hook_event_name, session_id, cwd: folder, ...more }, env, home);
+  keepFacts({ hook_event_name, session_id, cwd: folder, ...more }, env, home, left);
 }
 const start = (conversation: string, source: string, run?: Partial<Run>) => {
+  const left = leftConversation(data, String(run?.pid ?? P), source, Date.now());
   record(conversation, source, run);
-  keep('SessionStart', conversation, { source }, run);
+  keep('SessionStart', conversation, { source }, run, left);
 };
 const prompt = (conversation: string, permission_mode: unknown, run?: Partial<Run>) => {
   record(conversation, 'prompt', run);
@@ -69,18 +75,33 @@ const end = (conversation: string, reason: string, run: Partial<Run> = {}) => {
   deleteClaudeSession(data, run.pid ?? P, conversation, reason);
   keep('SessionEnd', conversation, { reason }, run);
 };
+const session = (change: Partial<LocalSession> = {}): LocalSession => ({
+  ...{ agentId: AGENT, prefix: 'mesh', hubSessionId: 's-aaaaaaaaaaaa', uds: 'uds:x' },
+  ...{ claudePid: P, claudeSessionId: A, projectDir: repo, relay: true, used: false },
+  ...{ threads: 0, from: [], updatedAt: new Date().toISOString(), ...change },
+});
+/** The record the MCP server of a process keeps, as it follows a conversation. */
+const serve = (change: Partial<LocalSession>) => {
+  const s = session({
+    hubSessionId: `s-${String(change.claudePid ?? P).padStart(12, '0')}`,
+    ...change,
+  });
+  fs.writeFileSync(join(data, `sess-mesh-${AGENT}-${s.hubSessionId}.json`), JSON.stringify(s));
+};
 const daysAgo = (conversation: string, change: Partial<Facts> = {}) => {
   const at = new Date(Date.now() - 3 * DAY).toISOString();
   const old = { project: projectKey(repo), folder: repo, startedAt: at, lastPromptAt: at };
   writeFacts(place(), facts({ ...old, conversation, claudePid: P, modePid: P, ...change }));
 };
 
-const ORDERS = ['end first', 'start first'] as const;
+/** Claude Code may cut the end off, too. */
+const ORDERS = ['end first', 'start first', 'no end'] as const;
 type Order = (typeof ORDERS)[number];
 const EACH = ORDERS.flatMap((order) => ['clear', 'resume'].map((how) => ({ order, how })));
 
-/** One process goes from a conversation to another. */
+/** One process, whose server followed the first conversation, goes to another. `/clear` needs no server. */
 function go(from: string, to: string, how: string, order: Order, run?: Partial<Run>, there = run) {
+  if (how === 'resume') serve({ claudePid: run?.pid ?? P, claudeSessionId: from });
   if (order === 'end first') end(from, how, run);
   start(to, how, there);
   if (order === 'start first') end(from, how, run);
@@ -90,12 +111,7 @@ describe.each(EACH)('$how in a running Claude Code, $order', ({ order, how }) =>
   const state = (conversation: string, accepts = false) => {
     const f = of(conversation);
     if (!f) throw new Error('no facts');
-    const session = {
-      ...{ agentId: AGENT, prefix: 'mesh', hubSessionId: 's-aaaaaaaaaaaa', uds: 'uds:x' },
-      ...{ claudePid: P, claudeSessionId: conversation, projectDir: repo, relay: true },
-      ...{ used: false, threads: 0, from: [], updatedAt: ago(0) },
-    };
-    return stateOf(f, session, { alive: true, accepts }).state;
+    return stateOf(f, session({ claudeSessionId: conversation }), { alive: true, accepts }).state;
   };
 
   it('the session can be asked at once, with the mode of the conversation it left', () => {
@@ -103,7 +119,8 @@ describe.each(EACH)('$how in a running Claude Code, $order', ({ order, how }) =>
     prompt(A, 'acceptEdits');
     go(A, B, how, order);
     expect(of(B)).toMatchObject({ mode: 'acceptEdits', modePid: P, prompts: 0, endedAt: null });
-    expect([state(A), state(B)]).toEqual(['closed', 'open']);
+    expect(state(B)).toBe('open');
+    expect(of(A)?.endedAt === null).toBe(order === 'no end');
   });
 
   it('in bypass mode only where messages are accepted, in plan mode never', () => {
@@ -176,123 +193,89 @@ describe.each(EACH)('$how in a running Claude Code, $order', ({ order, how }) =>
   });
 });
 
-describe('the two events at the same time', () => {
-  it("the whole end runs between the start's record and its facts", () => {
-    prompt(A, 'auto');
-    daysAgo(B, { mode: 'plan', endedAt: ago(0) });
-    record(B, 'resume');
-    end(A, 'resume');
-    keep('SessionStart', B, { source: 'resume' });
-    expect(mode(B)).toBe('auto');
-  });
-
-  it('the whole end runs just before the start writes its facts', async () => {
-    const { writeFileSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
-    prompt(A, 'auto');
-    record(B, 'clear');
-    vi.mocked(fs.writeFileSync).mockImplementationOnce((...args) => {
-      end(A, 'clear');
-      writeFileSync(...args);
-    });
-    keep('SessionStart', B, { source: 'clear' });
-    expect(mode(B)).toBe('auto');
-  });
-
-  it('an end that comes after a prompt changes nothing, whatever that prompt said', () => {
-    for (const said of ['plan', undefined]) {
-      prompt(A, 'auto');
-      start(B, 'clear');
-      prompt(B, said);
-      const before = of(B);
-      end(A, 'clear');
-      expect(of(B)).toEqual(before);
-      end(B, 'other');
-    }
-  });
-
-  it('two starts before the first end: unknown, never the wrong one', () => {
-    prompt(A, 'auto');
-    start(B, 'clear');
-    prompt(B, 'plan');
-    start(C, 'clear');
-    end(A, 'clear');
-    expect(mode(C)).toBeNull();
-    end(B, 'clear');
-    expect(mode(C)).toBe('plan');
-  });
+it('an end that comes late changes nothing about the conversation that started', () => {
+  prompt(A, 'auto');
+  start(B, 'clear');
+  prompt(B, 'plan');
+  start(C, 'clear');
+  const before = [of(B), of(C)];
+  end(A, 'clear');
+  expect([of(B), of(C)]).toEqual(before);
+  expect(mode(C)).toBe('plan');
 });
 
-describe('a new process with the id of one that is gone', () => {
-  it.each<[string, () => void]>([
-    ['was killed', () => undefined],
-    ['ended in another way', () => end(A, 'prompt_input_exit')],
-    ['ended without a reason', () => keep('SessionEnd', A, {})],
-  ])('unknown until the first prompt: the old one %s', (_what, gone) => {
-    for (const next of [B, A]) {
-      prompt(A, 'auto');
-      gone();
-      start(next, 'resume');
-      expect(mode(next)).toBeNull();
-    }
-  });
+it("a first prompt whose hook ran before the start's: its mode stays after /clear", () => {
+  prompt(A, 'auto');
+  prompt(B, 'plan');
+  start(B, 'clear');
+  expect(mode(B)).toBe('plan');
+});
 
-  it('unknown when the old one had just gone to another conversation, and was killed there', () => {
-    for (const order of ORDERS) {
-      prompt(A, 'auto');
-      go(A, B, 'clear', order);
-      expect(mode(B)).toBe('auto');
-      start(C, 'resume');
-      expect(mode(C), order).toBeNull();
-    }
-  });
+describe('a start by a resume proves nothing alone', () => {
+  const old = (ms: number) => new Date(Date.now() - ms).toISOString();
 
-  it('unknown when the old one was killed between its end and its next start, over a minute ago', () => {
+  it.each<[string, (() => void) | null, string | null]>([
+    ['its server followed the conversation it left', () => serve({}), 'auto'],
+    ['so it did a moment under two minutes ago', () => serve({ updatedAt: old(110_000) }), 'auto'],
+    ['there is no record of a server', null, null],
+    ['the record is over two minutes old', () => serve({ updatedAt: old(121_000) }), null],
+    ["the record is another process's", () => serve({ claudePid: 77 }), null],
+    ['the record names another conversation', () => serve({ claudeSessionId: C }), null],
+    ['the record names the one it goes to', () => serve({ claudeSessionId: B }), null],
+    ['the record names none', () => serve({ claudeSessionId: null }), null],
+    [
+      'a newer record of the process names none',
+      () => {
+        serve({ updatedAt: old(30_000) });
+        serve({ hubSessionId: 's-bbbbbbbbbbbb', claudeSessionId: null });
+      },
+      null,
+    ],
+  ])('%s', (_what, server, expected) => {
+    daysAgo(B, { mode: 'plan' });
     prompt(A, 'auto');
-    end(A, 'clear');
-    const left = of(A);
-    if (!left) throw new Error('no facts');
-    writeFacts(place(), { ...left, endedAt: new Date(Date.now() - 61_000).toISOString() });
+    server?.();
+    start(B, 'resume');
+    expect(mode(B)).toBe(expected);
+  });
+
+  it('a fresh one with a process id used before, of the conversation itself: unknown', () => {
+    prompt(A, 'auto');
+    start(A, 'resume');
+    expect(mode(A)).toBeNull();
+    // Nor does it bring the dead one's mode along when it goes on.
+    go(A, B, 'resume', 'no end');
+    go(B, C, 'clear', 'no end');
+    expect([mode(B), mode(C)]).toEqual([null, null]);
+  });
+
+  it('unknown after an end for another reason, which takes the record of the conversation', () => {
+    prompt(A, 'auto');
+    serve({});
+    end(A, 'prompt_input_exit');
     start(B, 'resume');
     expect(mode(B)).toBeNull();
   });
-
-  it('visits the dead one and goes on, without a prompt: unknown', () => {
-    for (const order of ORDERS) {
-      prompt(A, 'auto');
-      start(B, 'resume');
-      go(B, A, 'resume', order);
-      go(A, C, 'resume', order);
-      expect(mode(C), order).toBeNull();
-    }
-  });
-
-  it.each(['startup', 'fork', 'something new'])(
-    'a start with source %s takes no mode',
-    (source) => {
-      prompt(A, 'auto');
-      end(A, 'clear');
-      start(B, source);
-      expect(mode(B)).toBeNull();
-    },
-  );
 });
 
-it('the end of a conversation that runs on in another process gives nothing', () => {
+it.each(['startup', 'fork', 'something new'])('a start with source %s takes no mode', (source) => {
+  prompt(A, 'auto');
+  serve({});
+  start(B, source);
+  expect(mode(B)).toBeNull();
+});
+
+it('a conversation that went on in another process gives nothing', () => {
   prompt(A, 'auto');
   prompt(A, 'plan', { pid: 77 });
-  go(A, B, 'clear', 'end first');
+  start(B, 'clear');
   expect(mode(B)).toBeNull();
-  expect(of(A)).toMatchObject({ claudePid: 77, endedAt: null });
 });
 
-it('what the clean-up at a start deletes gives no mode, and what it leaves does', () => {
+it('what the clean-up at a start deletes gives no mode', () => {
   const at = new Date(Date.now() - 31 * DAY).toISOString();
-  prompt(A, 'auto');
-  const old = of(A);
-  if (!old) throw new Error('no facts');
-  writeFacts(place(), { ...old, startedAt: at, lastPromptAt: at });
-  daysAgo(C, { startedAt: at, lastPromptAt: at });
-  go(A, B, 'clear', 'end first');
-  expect([of(A), of(C)]).toEqual([null, null]);
-  expect(mode(B)).toBeNull();
+  daysAgo(A, { mode: 'auto', startedAt: at, lastPromptAt: at });
+  record(A, 'prompt');
+  start(B, 'clear');
+  expect([of(A), mode(B)]).toEqual([null, null]);
 });
