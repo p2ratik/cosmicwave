@@ -406,8 +406,8 @@ Relays never hold up a flush. An away owner gets none until it is live again.
 The window's plugin answers `forwarded: true` once it has pushed the pointer. A resend of a pointer
 that this process pushed (its guard record is still fresh), or that the guard passed (its record was
 claimed), gets `forwarded: true` with reason "already forwarded" and no second push. A window that
-restarted never saw the push: if the guard has not passed the pointer, it is checked and pushed there
-once more, on the record it has, so it still passes once. Otherwise it answers `forwarded: false` with a
+restarted never saw the push: if the guard has not passed the pointer, this second request has it
+checked and pushed there once more, on the record it has, so it still passes once. Otherwise it answers `forwarded: false` with a
 reason: it isn't the verified window, the platform has no verified address pattern (only Windows
 has one in 0.6.0), its guard isn't 0.6.0, the asking session is the window itself, the window
 finds no record for it ("no record for that session") or only one not written in the last two

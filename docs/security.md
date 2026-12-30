@@ -1057,9 +1057,10 @@ passes that session a pointer through Claude Code's cross-session messaging
     single claim are. Any of the human's sessions could write a fresh record anyway, so a longer
     lifetime gives a forged record no more reach;)
   - it claims the record by creating `<record>.claimed` exclusively. A rename isn't exclusive on
-    Windows. A replayed or parallel send finds the claim and is denied. A window that
-    restarted before it sent a pointer gets it pushed once more, after the plugin's checks; that writes
-    no new record while the old one holds, so the pointer still passes once.
+    Windows. A replayed or parallel send finds the claim and is denied. When the hub
+    sends a pointer again, or `hand_over` is called again, a window that restarted before it sent it gets
+    it pushed once more, after the plugin's checks. That writes no new record while the old one holds, so
+    the pointer still passes once. The restart alone brings nothing back.
 - **A hand-over's pointer has a record of its own**, `hand-<32 hex>-<message id>.json`, with the
   same checks and these besides:
   - **The pin.** The guard reads `~/.cosmicwave/hand-over.json` at the send. When it says `off`, or

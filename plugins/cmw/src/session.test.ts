@@ -242,6 +242,9 @@ describe("the session's timeline events", () => {
     hello.observability = { enabled: true, maxBufferedEvents: 500 };
     const session = await openSession(config, logger);
     const stop = startSession(fakeServer().server, session, logger, 0); // records connected
+    // The stop also waits for a file being written, which no fake clock moves on.
+    const written = [expect.stringMatching(/^sess-.*\.json$/)];
+    await vi.waitFor(() => expect(readdirSync(data)).toEqual(written));
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     try {
       hang.add('telemetry.report').add('session.bye');
