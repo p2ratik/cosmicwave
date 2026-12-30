@@ -38,6 +38,9 @@ export function fakeHub(answers: Record<string, unknown>, notes: Record<string, 
     closedAskerMinutes: () => CLOSED_ASKER_DEFAULT_MINUTES,
     recorder: new Recorder({ max: () => 500, on: true }),
     work: { place: () => null, project: () => null, branch: () => null, conversation: () => null },
+    relay: () => {
+      throw new Error('this test has no laptop for its window');
+    },
   };
   return { deps, calls };
 }

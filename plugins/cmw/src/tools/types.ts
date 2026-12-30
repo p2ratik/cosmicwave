@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { HubClient } from '../hub';
 import type { FyiBuffer } from '../inbox/fyi';
+import type { WindowRelayDeps } from '../relay/window-relay';
 import type { Recorder } from '../telemetry/recorder';
 import type { MeshWindowContext } from '../window/context';
 import type { Place } from '../work/records';
@@ -37,6 +38,8 @@ export interface ToolDeps {
     /** Claude Code's conversation id, or null while it is unknown. */
     conversation(): string | null;
   };
+  /** What the mesh window hands a thread over with; asked at the call, because it can change. */
+  relay(): WindowRelayDeps;
 }
 
 /** A refusal shown to Claude verbatim as an error (no code prefix). */

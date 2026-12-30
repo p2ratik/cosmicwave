@@ -9,9 +9,9 @@ import { fixture } from '../guard/paths.fixture';
 import type { ChannelEvent } from '../inbox/render';
 import { Recorder } from '../telemetry/recorder';
 import { projectKey, projectOf } from '../work/project';
-import type { Facts } from '../work/records';
-import { AGENT, facts } from '../work/records.fixture';
-import { workPlace, writeFacts } from '../work/store';
+import type { Facts, Note } from '../work/records';
+import { AGENT, facts, note } from '../work/records.fixture';
+import { workPlace, writeFacts, writeNote } from '../work/store';
 import { HEX } from './hand-over.fixture';
 import type { LocalSession } from './local-session';
 import type { WindowRelayDeps } from './window-relay';
@@ -44,20 +44,41 @@ export function laptop() {
     ...{ relay: true, used: false, threads: 0, from: [], updatedAt: new Date().toISOString() },
     ...change,
   });
-  const recordFile = join(dataDir, `sess-mesh-${AGENT}-${SESSION}.json`);
+  const recordFile = (session = SESSION) => join(dataDir, `sess-mesh-${AGENT}-${session}.json`);
+  const keyOf = (under: string) => projectKey(projectOf(under, o) ?? '');
   return {
-    ...{ base, repo, home, platform, dataDir, configDir, place, pushed, logged, recorder, record },
+    ...{
+      base,
+      repo,
+      home,
+      platform,
+      dataDir,
+      configDir,
+      place,
+      pushed,
+      logged,
+      recorder,
+      record,
+      keyOf,
+    },
     writeRecord: (change: Partial<LocalSession> = {}) =>
-      writeFileSync(recordFile, JSON.stringify(record(change))),
-    dropRecord: () => rmSync(recordFile, { force: true }),
+      writeFileSync(recordFile(change.hubSessionId), JSON.stringify(record(change))),
+    dropRecord: () => rmSync(recordFile(), { force: true }),
     /** Facts filed under the project of `under`, as the hook files them under their folder's. */
     writeFacts: (change: Partial<Facts> = {}, under = change.folder ?? repo) => {
-      const project = projectKey(projectOf(under, o) ?? '');
+      const project = keyOf(under);
       const pids = { claudePid: process.pid, modePid: process.pid };
       if (!writeFacts(place, facts({ folder: repo, mode: 'default', ...pids, project, ...change })))
         throw new Error('no facts written');
     },
+    /** The note of a session, filed as its facts are. */
+    writeNote: (change: Partial<Note> = {}, under = repo) => {
+      if (!writeNote(place, note({ project: keyOf(under), ...change })))
+        throw new Error('no note written');
+    },
     dropFacts: () => rmSync(place.dir, { recursive: true, force: true }),
+    dropMeshHome: () => rmSync(join(home, HOME_DIR), { recursive: true, force: true }),
+    dropData: (name: string) => rmSync(join(dataDir, name), { force: true }),
     pin: (level: string) => {
       mkdirSync(join(home, HOME_DIR), { recursive: true });
       const text = JSON.stringify({ version: 1, level });

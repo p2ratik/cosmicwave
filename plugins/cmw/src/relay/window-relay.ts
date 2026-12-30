@@ -46,7 +46,8 @@ const NO_RECORD = 'no record for that session';
 /** All the hub hears when a hand-over fails here: which check it was would tell of the session. */
 const NOT_ALLOWED = 'not allowed on this laptop';
 
-const ALREADY: RelayAnswer = { forwarded: true, reason: 'already forwarded' };
+/** The pointer was pushed before, so nothing new was. */
+export const ALREADY: RelayAnswer = { forwarded: true, reason: 'already forwarded' };
 
 const no = (reason: string): RelayAnswer => ({ forwarded: false, reason });
 

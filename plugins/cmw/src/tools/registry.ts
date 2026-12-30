@@ -3,6 +3,7 @@ import { isMeshError } from '@cosmicwave/common';
 import { z } from 'zod';
 import { formatFyi, seenIds } from '../inbox/fyi';
 import { recordShown, recordTool } from '../telemetry/plugin-events';
+import { handOverTools } from './hand-over';
 import { leaseTools } from './leases';
 import { messagingTools } from './messaging';
 import { observeTools } from './observe';
@@ -19,6 +20,7 @@ export const ALL_TOOLS: readonly ToolDef[] = [
   ...leaseTools,
   ...sessionTools,
   ...workTools,
+  ...handOverTools,
   ...observeTools,
 ] as readonly ToolDef[];
 

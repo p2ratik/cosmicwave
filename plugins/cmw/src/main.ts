@@ -8,12 +8,13 @@ import {
 import type { RpcResult } from '@cosmicwave/protocol';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { type PluginConfig, resolveConfig } from './config';
+import type { ChannelEvent } from './inbox/render';
 import { buildInstructions } from './instructions';
 import { runJoinCli } from './join/cli';
 import { CONNECT_TOOL, callConnectTool, connectToolListing } from './join/connect-tool';
 import { callJoinTool, JOIN_TOOL, joinToolListing } from './join/tool';
 import { meshTools } from './mesh-tools';
-import { createMcpServer, type ToolHandler, VERSION } from './server';
+import { createMcpServer, pushEvent, type ToolHandler, VERSION } from './server';
 import { openSession, startSession } from './session';
 import { once, watchSignals } from './shutdown-signals';
 import { meshToolHandler } from './tools/registry';
@@ -64,7 +65,8 @@ async function runConfigured(config: PluginConfig, logger: Logger): Promise<void
     meshWindow: session.window.state === 'verified',
   });
   const server = createMcpServer(instructions, () => handler);
-  const handler = meshTools(session, config.agentId);
+  const push = (event: ChannelEvent) => pushEvent(server, event);
+  const handler = meshTools(session, config.agentId, { push, logger });
   // Claude Code subscribes to channel notifications just after the handshake and silently
   // drops earlier ones, so queued messages would be acked into the void at startup.
   server.oninitialized = () => {
@@ -112,7 +114,8 @@ async function runUnenrolled(logger: Logger): Promise<void> {
       );
     for (const warning of resolved.warnings ?? []) logger.warn(warning);
     const session = await openSession(resolved.config, logger);
-    handler = meshTools(session, agentId);
+    const push = (event: ChannelEvent) => pushEvent(server, event);
+    handler = meshTools(session, agentId, { push, logger });
     cleanup = startSession(server, session, logger, 0);
     await server.sendToolListChanged().catch(() => undefined);
     logger.info({ agent: agentId, version: VERSION }, 'joined the mesh');

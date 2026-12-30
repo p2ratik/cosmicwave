@@ -87,7 +87,7 @@ file is gitignored and is never committed.
 │ Claude Code                │  nkey    │ NATS JetStream (:4222)       │        │ #council  │
 │  └ Cosmicwave plugin (MCP  │◄────────►│  {p}.session.{agent}.{id}    │        │ #tasks    │
 │    stdio + claude/channel) │          │  {P}_EVENTS    feed-{svc}    │        │ #reviews  │
-│    28 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
+│    29 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
 │    presence heartbeat      │          │  {p}.rpc.{caller}.{method}   │        │ #escalate │
 └───────────────────────────┘          │                              │        │ #events   │
                                         │ Hub (Node, modular monolith) │        │ #alerts   │
@@ -249,7 +249,7 @@ Run `pnpm check` before calling anything done.
 - **Packages:** protocol, config, bus, common.
 - **Hub:** every module listed above, plus `enrollment` (team registry) and `callout` (NATS auth
   callout).
-- **Plugin:** 28 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window|hand-over`, and an unenrolled
+- **Plugin:** 29 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window|hand-over`, and an unenrolled
   mode with `join` and `connect`.
 - **Discord bridge:** channels, forum planning, webhooks with avatars, addressee lines, slash
   commands, buttons, echo guard, `/mesh invite|uninvite|remove`.
@@ -397,7 +397,7 @@ Run `pnpm check` before calling anything done.
     private session that holds the topic (skill and window rules), and a private session answers
     such a question in its thread (skill, instructions and the prompt line).
 - **Work notes, facts and a tighter window (after 0.9.0, not released):** built and unit tested. The
-  groundwork for the mesh window handing a thread to the session that knows; nothing reads a note yet.
+  mesh window can hand a teammate's question to the session of its human that knows the topic.
   - `work_note`: two lines from any session but the window on its work, in `~/.cosmicwave/run/work/`
     beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.
@@ -406,6 +406,10 @@ Run `pnpm check` before calling anything done.
   - The pin (`work/{pin,set-pin}.ts`): `/cmw:hand-over off|answer|follow`, typed alone in any session
     but the window, keeps this laptop below the team's `handOver.level`. The prompt hook writes it
     (`~/.cosmicwave/hand-over.json`), never a mesh tool; `docs/security.md` lists what can undo it.
+  - `hand_over` (`tools/hand-over.ts`, `work/list.ts`): the window's tool, on Windows only. After the
+    hub's yes it lists the human's sessions in this project with their notes, as quoted data; with a
+    session it has the hub note the hand-over, then pushes the fixed pointer, or takes it back. The
+    hub gets the thread, the session and the pin only.
   - Every private session has its local record from its first hello; until its first mesh call the
     record asks the hub nothing.
   - The window's settings and guard refuse other sessions' transcripts, typed prompts, file history,
@@ -480,6 +484,7 @@ Run `pnpm check` before calling anything done.
 - Work notes and the tighter window, live: a session asked for its note at its third prompt and
   writing it, the facts a real Claude Code hook leaves (`source: compact` after a compaction
   included), and the new `Read` rules and the guard refusing a transcript and a note in a window.
+- `hand_over` in a live window: the list, the pointer it pushes, and the answer in the thread.
 - Plan 3 live:
   - a pointer reaching an idle and a busy private session (auto and default modes), and the note
     when messaging is held; the window's model copying `forward_to` byte for byte;

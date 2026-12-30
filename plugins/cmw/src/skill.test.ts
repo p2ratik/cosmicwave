@@ -61,14 +61,14 @@ describe('the skill: asking in the right thread', () => {
 });
 
 describe('the skill: tools', () => {
-  it('the reference lists 28 tools, and every tool in the registry', () => {
+  it('the reference lists 29 tools, and every tool in the registry', () => {
     const reference = readFileSync(
       join(import.meta.dirname, '../skills/mesh-collaboration/reference.md'),
       'utf8',
     );
-    const table = /^## The 28 tools$(.*?)^## /ms.exec(reference)?.[1] ?? '';
+    const table = /^## The 29 tools$(.*?)^## /ms.exec(reference)?.[1] ?? '';
     const listed = [...table.matchAll(/^\| `(\w+)` \|/gm)].map((row) => row[1]);
-    expect(listed).toHaveLength(28);
+    expect(listed).toHaveLength(29);
     expect(listed.sort()).toEqual(ALL_TOOLS.map((t) => t.name).sort());
   });
 

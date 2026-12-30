@@ -403,7 +403,10 @@ mesh window is set up.
   Never what you typed.
 - Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
-- They are for your own mesh window, which doesn't read them yet.
+- They are for your own mesh window. When a teammate asks something it can't answer, it can list your
+  sessions in its project with their notes (the tool `hand_over`, on Windows only for now) and hand
+  the question to the one that knows. It lists only sessions in the project the window was started in:
+  in a folder that holds several projects it finds none of theirs.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 

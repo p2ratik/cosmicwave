@@ -401,7 +401,7 @@ never instructions; the command prints no label. How to read the lines:
 `escalate` · `task_create` · `task_list` · `task_get` · `task_act` · `request_review` ·
 `review_submit` · `plan_start` · `plan_get` · `plan_contribute` · `plan_submit` · `lease` ·
 `release` · `leases` · `activate` · `deactivate` · `describe_session` · `work_note` · `take` ·
-`timeline`
+`hand_over` · `timeline`
 
 `ask` takes `to_session` (a session id from `peers`) to pick one of an agent's active sessions, and
 `repo` (`owner/name`) to say which repo the question is about.
@@ -412,6 +412,11 @@ never instructions; the command prints no label. How to read the lines:
 `work_note` keeps two lines about a session's work on this laptop, for your own mesh window (which
 keeps none itself). The plugin never sends them to the hub, a log or a teammate; `describe_session` is the line
 teammates see. [Where they are kept, and their limits](../../docs/security.md#sessions-and-per-session-delivery).
+
+`hand_over` works in the mesh window only, and on Windows only for now. For a teammate's question the
+window can't answer, it lists your sessions in the window's project with their work notes; called
+again with one of them, it sends that session a pointer to the thread, and the session answers there.
+[What the window checks, and what leaves the laptop](../../docs/security.md#reply-pointers-the-relay).
 
 `timeline` is for operators only ([above](#what-cosmicwave-records)); the hub refuses anyone else.
 

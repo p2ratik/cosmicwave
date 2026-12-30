@@ -451,9 +451,10 @@ to its session, and `session.check` then fails (see the upgrade notes in
     session wrote about its own work (at most 200 and 300 characters), the branch, the prompt count
     and the time. The mesh window can't write one.
   - The hook reads a session's own two files to decide whether to ask for a new note, and
-    `work_note` reads its session's facts. Before the mesh window forwards a hand-over's pointer, its
-    plugin reads the facts of that one session, never a note
-    ([Reply pointers](#reply-pointers-the-relay)). A file that is malformed, or that disagrees with
+    `work_note` reads its session's facts. In the mesh window `hand_over` reads the facts of the
+    window's project, and its notes only after the hub said that the thread may be handed over.
+    Before the window forwards a hand-over's pointer, its plugin reads the facts of that one session
+    again ([Reply pointers](#reply-pointers-the-relay)). A file that is malformed, or that disagrees with
     its name, is ignored.
   - The plugin never sends a line of either to the hub, a log, Discord or a teammate. The timeline
     records only that `work_note` was called and that a note was asked for. The session's own
@@ -1064,6 +1065,28 @@ passes that session a pointer through Claude Code's cross-session messaging
     pointer is refused until the file is free.
   - **Threat: a forged record or pin.** As for `fwd-`: a process that can write there is one of the
     human's own, and gains one fixed pointer to one valid address.
+- **The tool `hand_over` shows the window its human's sessions, and their notes.** It runs in the
+  verified mesh window only, on Windows, behind a 0.10.0 guard, with the pin not `off`, in a folder
+  that is a project (`tools/hand-over.ts`, `work/list.ts`).
+  - **What leaves the laptop:** the thread's id, the chosen session's id and the pin's level. Both ids
+    must have the form of an id, so no text fits in their place. The timeline has the tool's name, its
+    outcome and the thread; the plugin's log has ids and the hub's error. No note, branch, folder or mode
+    is in any of them.
+  - **When notes are opened:** after the hub said yes to that thread, and only those of the listed
+    sessions (20 at most) of the window's project.
+  - **A session is picked by an id the tool listed.** Only one that could be asked at that moment has
+    one. The list is made anew when the session is named, and the checks below run again before the
+    pointer goes. An answer of the hub that names another thread or session, or doesn't mark the
+    pointer as a hand-over's, sends none.
+  - **Threat: a note that gives orders.** A session that hostile text steered can write one, and so can
+    any program of the same user. Each line of a note and each branch is redacted, folded to one line
+    and shown behind the `│` that marks other people's text, under a heading that calls it data. It
+    can't add a session, a line or an end to the list. It can still persuade a model. What that gains
+    is a wrong choice among the human's own sessions, which get the fixed pointer to a question they
+    could read anyway. For everything else the window's guard holds as before.
+  - **Residual: the notes are then in the window's conversation**, and in its transcript. A teammate's
+    question leads there, and its text can also ask the window for them. The heading says they are
+    never for teammates; nothing enforces it. So a note holds only what a teammate could be told.
 - **This laptop checks a hand-over before its pointer goes.** The hub names the session; the window's
   plugin forwards the pointer only when all of these hold, read anew for each pointer
   (`relay/hand-over-check.ts`, `work/target.ts`):

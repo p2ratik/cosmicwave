@@ -416,7 +416,8 @@ that session by its Claude Code process (the MCP server's parent), which is veri
 server being a child of the Claude Code process.
 
 A hand-over has a pointer of its own (`apps/hub/src/modules/hand-overs/pointers.ts`), with
-`handOver` set. The window's plugin sends the first one itself, right after `session.hand_over`. The
+`handOver` set. The window's plugin sends the first one itself, right after `session.hand_over` (the
+tool `hand_over`); when it can't, it calls `session.hand_over_undo`. The
 hub sends it, at its next tick, to the longest-active ready push window on 0.10.0 or later when it is
 owed one: after a pause or a hub restart, every open hand-over is. While the session isn't live, or
 the mesh is paused, it waits. `forwarded: false` ends the hand-over as `refused`; with no answer the

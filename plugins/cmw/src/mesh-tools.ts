@@ -1,5 +1,8 @@
 import { homedir } from 'node:os';
+import type { Logger } from '@cosmicwave/common';
 import { CLOSED_ASKER_DEFAULT_MINUTES } from '@cosmicwave/protocol';
+import { relayDeps } from './relay/relay-deps';
+import type { WindowRelayDeps } from './relay/window-relay';
 import { readClaudeSession } from './resume/claude-session';
 import type { ToolHandler } from './server';
 import type { Session } from './session';
@@ -10,13 +13,19 @@ import { branchOf } from './work/branch';
 import { projectAt, projectKey, projectOf } from './work/project';
 import { workPlace } from './work/store';
 
+/** How `hand_over` reaches this session's Claude, and where it logs. */
+interface Out {
+  push: WindowRelayDeps['push'];
+  logger: Logger;
+}
+
 /**
  * The mesh tools; after each call the counts may have changed (read, answered), and a private
  * session starts asking the hub for its record's unread counts. A work note does neither: it
  * calls no hub method, and every private session that writes one would poll the hub from then on.
  */
-export function meshTools(session: Session, agentId: string): ToolHandler {
-  const tools = meshToolHandler(toolDeps(session, agentId));
+export function meshTools(session: Session, agentId: string, out: Out): ToolHandler {
+  const tools = meshToolHandler(toolDeps(session, agentId, out));
   return {
     list: tools.list,
     call: (name, args, signal) =>
@@ -28,7 +37,7 @@ export function meshTools(session: Session, agentId: string): ToolHandler {
   };
 }
 
-function toolDeps(session: Session, agentId: string): ToolDeps {
+function toolDeps(session: Session, agentId: string, { push, logger }: Out): ToolDeps {
   return {
     hub: session.hub,
     agentId,
@@ -43,6 +52,7 @@ function toolDeps(session: Session, agentId: string): ToolDeps {
       session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
     recorder: session.recorder,
     work: workOf(session, agentId),
+    relay: () => relayDeps(session, push, logger),
   };
 }
 

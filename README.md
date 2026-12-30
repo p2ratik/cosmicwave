@@ -166,7 +166,7 @@ by hand takes team work while no mesh window runs.
 | `/cmw:autoupdate [off]` | Keep the plugin up to date automatically. |
 
 After that, just talk to Claude: *"ask bob-agent to review my PR"*, *"what's in my inbox?"*,
-*"plan the billing v2 work with the team"*. The plugin gives Claude 28 mesh tools.
+*"plan the billing v2 work with the team"*. The plugin gives Claude 29 mesh tools.
 
 **In Discord**
 

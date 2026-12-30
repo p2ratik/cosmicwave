@@ -6,12 +6,16 @@ import { inspect } from 'node:util';
 import type { Logger } from '@cosmicwave/common';
 import { HOME_DIR, LEGACY_HOME_DIR } from '@cosmicwave/common/mesh-home';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fixture, put } from './guard/paths.fixture';
+import { fixture, put, win32 } from './guard/paths.fixture';
 import { setUpWindow } from './hook.fixture';
+import type { ChannelEvent } from './inbox/render';
 import { meshTools } from './mesh-tools';
+import { ADDRESS } from './relay/hand-over-relay.fixture';
+import { localSessionRecord } from './relay/local-session';
 import { writeClaudeSession } from './resume/claude-session';
 import { openSession } from './session';
 import { config, fakeHub } from './session.fixture';
+import { passed, THREAD } from './tools/hand-over.fixture';
 import { keepFacts } from './work/keep-facts';
 import { projectKey } from './work/project';
 import { CONVERSATION } from './work/records.fixture';
@@ -85,11 +89,14 @@ function hook(input: object, change: NodeJS.ProcessEnv = {}) {
   return { status, stdout };
 }
 
+const pushed: ChannelEvent[] = [];
+const push = async (event: ChannelEvent) => void pushed.push(event);
+
 async function open() {
   const hub = fakeHub(['s-aaaaaaaaaaaa']);
   const session = await openSession(config, logger);
   session.recorder.on();
-  return { ...hub, session, tools: meshTools(session, config.agentId) };
+  return { ...hub, session, tools: meshTools(session, config.agentId, { push, logger }) };
 }
 
 const noteOf = (conversation: string) => {
@@ -177,6 +184,57 @@ describe('work_note in a session', () => {
     const left = inspect([hellos, sent, wire, events, logged, refused], { depth: null });
     expect(left).not.toContain(SAID);
   });
+});
+
+describe('hand_over in a session', () => {
+  const thread = { thread_id: THREAD };
+  const session = 's-aaaaaaaaaaaa';
+
+  it('is refused in a private session', async () => {
+    const { sent, tools } = await open();
+    expect(inspect(await tools.call('hand_over', thread))).toContain('Only your mesh window');
+    expect(sent.filter(([subject]) => subject.endsWith('hand_over'))).toEqual([]);
+  });
+
+  it.skipIf(!win32)(
+    'in the window it needs the guard, then hands over from this home',
+    async () => {
+      setUpWindow(os.home, config.agentId);
+      vi.stubEnv('COSMICWAVE_MESH_WINDOW', 'a'.repeat(32));
+      const { session: window, tools } = await open();
+      window.hub.sessionId = 's-wwwwwwwwwwww';
+      expect(inspect(await tools.call('hand_over', thread))).toContain('guard is older');
+      window.activation.guardVersion = '0.10.0';
+
+      // The private session: what its hook and its server left on this laptop.
+      const env = {
+        ...{ CLAUDE_PLUGIN_OPTION_AGENT_ID: config.agentId, CLAUDE_PID: String(process.ppid) },
+        CLAUDE_PROJECT_DIR: repo,
+      };
+      const input = { hook_event_name: 'UserPromptSubmit', session_id: NEXT, prompt: 'go' };
+      keepFacts({ ...input, permission_mode: 'default' }, env, os.home);
+      const own = { agentId: config.agentId, prefix: 'mesh', hubSessionId: session, uds: ADDRESS };
+      const claude = { claudePid: process.ppid, claudeSessionId: NEXT, projectDir: repo };
+      const record = localSessionRecord(
+        { ...own, ...claude, relay: true, used: false },
+        { threads: 0, from: [] },
+        new Date().toISOString(),
+      );
+      writeFileSync(
+        join(data, `sess-mesh-${config.agentId}-${session}.json`),
+        JSON.stringify(record),
+      );
+
+      const call = vi.spyOn(window.hub, 'call').mockResolvedValue(passed() as never);
+      const given = await tools.call('hand_over', { ...thread, session });
+      expect(inspect(given)).toContain(`Handed over: ${THREAD} goes to ${session}`);
+      expect(call.mock.calls[0]?.slice(0, 2)).toEqual([
+        'session.hand_over',
+        { threadId: THREAD, sessionId: session },
+      ]);
+      expect(pushed.map((e) => e.meta.forward_to)).toEqual([ADDRESS]);
+    },
+  );
 });
 
 // After /cmw:join, or when the plugin's server restarted: the start's record is too old for it.
