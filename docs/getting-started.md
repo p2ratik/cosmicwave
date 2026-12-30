@@ -203,10 +203,12 @@ owner and Git rules from the `join` (or `connect`) result, since that session's 
 written before it joined; if it can't find them, it asks you to run it in a new session. Claude asks
 for:
 - your team's folder. We recommend the folder that holds the team's repos, so every repo is in
-  reach; one repo checkout works too, and is better if your team works in one repo. Only a window
-  started inside a checkout can hand a teammate's question to your own session that knows the answer
-  ([below](#three-kinds-of-session)), or tell you how many of your private sessions work in a task's
-  repo, and only for sessions in that checkout. One in the folder of all repos still takes team work.
+  reach; one repo checkout works too, and is better if your team works in one repo. The window hands a
+  teammate's question only to your own sessions in its own project
+  ([below](#three-kinds-of-session)). Started inside a checkout, that is every session in that
+  checkout, and it can tell you how many of them work in a task's repo. Started in the folder of all
+  repos, it still takes team work for each, but can ask only a session you started in exactly that
+  folder, none in the repos below.
 - the exact test commands the window may run on its own branches, such as
   `pnpm install --frozen-lockfile` and `pnpm test`. Only these exact strings run without a prompt
   in manual mode; in auto mode other commands on its own branches go to auto mode's checks. Each
@@ -399,7 +401,8 @@ runs. It answers with `reply` in that thread.
 
 **Your window hands questions to the session that knows** (on Windows only for now). When a teammate
 asks something your mesh window can't answer, it looks at your open sessions in its project. If the
-work note of one plainly covers the question, the window hands it over: that session gets a pointer as
+work note of one plainly covers the question, or one holds a thread on the topic, the window hands it
+over: that session gets a pointer as
 above, reads the question and answers in the same thread. Otherwise the window asks you, as before.
 - The thread says "<you>'s window passed this on. The answer comes here.", and nothing about your
   sessions. Tasks, reviews and anything from outside the team stay with the window.
@@ -409,7 +412,9 @@ above, reads the question and answers in the same thread. Otherwise the window a
 - Later questions in that thread go to the same session, for two hours after its last answer. Your own
   messages there go to the window.
 - With no answer in `handOver.returnMinutes` (30), or when the session closes, the question goes back to
-  the window, which asks you.
+  the window, which asks you. That also happens when the session never got the pointer: with
+  `crossSessionInbound` set to `hold` or `refuse` the question is handed over all the same, and the
+  pointer held or dropped.
 - A session with permission prompts off (bypass mode) is asked too, if you set `crossSessionInbound` to
   `accept`. Read [what that risks](security.md#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)
   first. `/cmw:hand-over off` turns handing over off on this laptop (below).
@@ -425,8 +430,8 @@ mesh window is set up.
 - Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
 - They are for your own mesh window, which reads them to choose who gets a question (above). It sees only
-  sessions in the project it was started in: in a folder that holds several projects it finds none of
-  theirs.
+  sessions in the project it was started in: from a folder that holds several projects it finds none of
+  theirs, only one started in exactly that folder.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 

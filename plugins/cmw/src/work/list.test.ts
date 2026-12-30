@@ -229,7 +229,7 @@ describe('the text of the list', () => {
       '│ now: Now.',
       '│ can answer: That.',
       '',
-      'Pick one only if its note plainly covers the question: call hand_over again with the same thread_id and that id as session. If none does, hand nothing over and ask your human as before. If one without an id covers it, tell your human which one, and answer nothing from its note.',
+      'Pick one only if its note plainly covers the question, or if thread_search named it as the live private holder of a thread on this topic; if two fit, the one whose note is closest to the question, and if they are equal the one with the newest prompt. Call hand_over again with the same thread_id and that id as session. If none fits, hand nothing over and ask your human as before. If one without an id covers it, tell your human which one, and answer nothing from its note.',
     ]);
   });
 

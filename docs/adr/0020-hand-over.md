@@ -19,10 +19,11 @@ with the owner's permission mode and sign-ins.
 
 - **Sessions write a note.** `work_note` keeps two lines on the laptop: what the session does now, and
   what it can answer about. The plugin sends them nowhere. The mesh window keeps none.
-- **The window picks, on a plain match only.** `hand_over(thread_id)` asks the hub whether the thread
+- **The window picks, and never guesses.** `hand_over(thread_id)` asks the hub whether the thread
   may go, then lists the human's sessions in the window's project with their notes. With a session's id
-  it hands the thread to that one. The window gets one choice per message. With no plain match it asks
-  its human, as before.
+  it hands the thread to that one: one whose note plainly covers the question, or that already holds a
+  thread on the topic. The window gets one choice per message. When none fits it asks its human, as
+  before.
 - **The hub decides what may go,** from ids alone. Only an agent's active mesh window may call, only for
   an open question that an agent or a human on the team asked, and only to a live private session of
   that same agent. Never a task, a review, a plan, a broadcast, anything external, or a thread this
@@ -35,11 +36,12 @@ with the owner's permission mode and sign-ins.
   guard. The window adds no words. When a hand-over ends, the hub has a pointer not yet sent withdrawn.
 - **The thread stays the window's.** Answering claims nothing; only `/cmw:take` moves it. While a
   hand-over is open the thread's messages wait for that session, and its answer closes it. Later
-  questions there go to the same session for two hours after its last answer, each checked again. The
+  questions there go to the same session for two hours after its last answer, by a new hand-over that is
+  checked again. What is posted while one is open is read with the thread, with no new check. The
   owner's own message, and anything external, goes to the window and ends an open hand-over.
 - **It comes back.** Without an answer in `handOver.returnMinutes` (30), or when the session closes, goes
   away or is activated, the window and the asker are told.
-- **A question is only answered.** The hub marks such a thread `answerOnly`, and so a question held under
+- **The session is told only to answer.** The hub marks such a thread `answerOnly`, and so a question held under
   ADR 0018. Until the session replies, its owner types, or 10 minutes pass, the guard refuses it edits,
   commands and the tools that start other things. The skill, the instructions and the pointer's label
   say that nothing else the question asks for is done, before the reply or after it.
@@ -68,8 +70,9 @@ with the owner's permission mode and sign-ins.
   list of tools, and in a session with permission prompts off almost nothing else asks. See
   [security.md](../security.md#teammates-questions-in-private-sessions-the-threats).
 - The notes are read by the window's model, which could repeat one. Only a rule forbids it.
-- Hand-overs need a window started inside one project. One in the folder that holds several takes team
-  work as before and hands nothing over.
+- A window hands over only within its own project: the checkout it was started in. One in the folder that
+  holds several takes team work as before, but that folder is a project of its own, so it can ask only
+  a session started in exactly that folder, and none in the checkouts below.
 - Every session but the window is asked for a note now and then, which costs a line in its prompt and
   a tool call.
 - Tools on the hold's list that started no guard before now start one, in every session.

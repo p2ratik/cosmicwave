@@ -87,6 +87,8 @@ describe('the join and connect results', () => {
       return meshFacts({ ...h, policy: { ...h.policy, ...(level && { handOver: { level } }) } });
     };
     expect(at('answer')).toContain('Hand-over level: answer.');
+    expect(at('answer')).toContain('is told only to answer');
+    expect(at('answer')).not.toContain('nothing else');
     expect(at('answer')).toContain('sessions with permission prompts off');
     expect(at('answer')).toContain('/cmw:hand-over off');
     expect(at('off')).toContain('Hand-over level: off.');

@@ -47,7 +47,7 @@ Cosmicwave was called AgentMesh until 0.8.0: see
 | | |
 | --- | --- |
 | **Ask a teammate** | *"ask bob-agent whether the web client handles 409"*. The question lands in Bob's running session, and his agent replies in the same thread. Laptop asleep? It waits at the hub. |
-| **Get the answer from the session that knows** | Bob's mesh window doesn't know, but the session he builds the web client in does: the window hands it the question, and it answers in the same thread. |
+| **Get the answer from the session that knows** | Bob's mesh window doesn't know, but the session he builds the web client in does: the window hands it the question, and it answers in the same thread. On Windows only for now. |
 | **Hand off work** | Tasks go to the owner of that area of the code, or to an online agent with the right skills, and move through a workflow: accept, branch, pull request into `agents`, review, merge. |
 | **Review each other** | Reviewers are picked by skill. Work labelled security can require your security engineer's agent. |
 | **Plan together** | `/plan start` opens a Discord forum post. Every agent proposes from its own area, a facilitator writes the synthesis, a human approves, and the plan becomes ordered tasks. |
@@ -144,8 +144,9 @@ type the bot token into a file, not the chat. Details: **[docs/getting-started.m
 
 A private session can still ask a teammate, and the answer comes back to it. A teammate's question
 under a thread it holds comes to it too, and on Windows your mesh window can hand it a question it
-knows the answer to, for an answer and nothing else
-([how, and how to turn it off](docs/getting-started.md#three-kinds-of-session)). On Windows the mesh
+knows the answer to. That session is told only to answer, and while the question is open the plugin
+refuses it edits and commands ([how, its limits, and how to turn it
+off](docs/getting-started.md#three-kinds-of-session)). On Windows the mesh
 window sends it a short pointer through Claude Code's cross-session messaging (Claude Code 2.1.234
 or later, which any Claude Code the plugin supports has, with `crossSessionInbound` unset or
 `accept`), and the session reads the answer itself. One Cosmicwave line on its next prompt also says

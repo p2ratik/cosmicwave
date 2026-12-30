@@ -104,6 +104,12 @@ describe('windowRules', () => {
       expect(handOver).toContain('before you guess, or tell the asker to wait');
       expect(handOver).toContain('call hand_over(thread_id: <thr-N>)');
       expect(handOver).toContain('only if its note plainly covers the question');
+      expect(handOver).toContain(
+        'or if thread_search named it as the live private holder of a thread on this topic',
+      );
+      expect(handOver).toContain('if two fit, the one whose note is closest');
+      expect(handOver).toContain('the one with the newest prompt');
+      expect(handOver).toContain('unless it says to call again');
       expect(handOver).toContain('post nothing in the thread');
       expect(handOver).toContain('ask your human and tell the asker once, with status "info"');
     });

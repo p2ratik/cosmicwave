@@ -1,5 +1,6 @@
 import { type ReadMessage, ThreadKind } from '@cosmicwave/protocol';
 import { z } from 'zod';
+import { ANSWER_ONLY_RULE } from '../hook/prompt';
 import { threadNotice } from '../inbox/closed-asker';
 import { firstLine } from '../inbox/fyi';
 import { unknownMethod } from '../telemetry/shipper';
@@ -24,6 +25,11 @@ function closedAsker(text: string, messages: readonly ReadMessage[], deps: ToolD
   const notice = threadNotice(messages, deps.closedAskerMinutes(), deps.agentId);
   return notice ? `${text}\n\n${notice}` : text;
 }
+
+/** Ends what is shown of a thread this session may only answer. Bodies are quoted, so no message can
+ * pass for this line or take it back. */
+const ruled = (text: string, answerOnly: boolean | undefined, gap = '\n\n'): string =>
+  answerOnly ? `${text}${gap}${ANSWER_ONLY_RULE}` : text;
 
 export const messagingTools = [
   defineTool({
@@ -151,13 +157,14 @@ export const messagingTools = [
         .filter((t) => !t.fyi)
         .map((t) => {
           const read = `${t.unread} unread · ${formatThread(t.thread, t.messages, agentId)}`;
-          return closedAsker(read, t.messages, deps);
+          return ruled(closedAsker(read, t.messages, deps), t.answerOnly);
         });
       const fyi = r.threads
         .filter((t) => t.fyi)
         .map((t) => {
           const latest = firstLine(t.messages.at(-1)?.body ?? '', 100);
-          return `· ${t.unread} unread · ${formatThreadHeader(t.thread)} — ${latest}`;
+          const line = `· ${t.unread} unread · ${formatThreadHeader(t.thread)} — ${latest}`;
+          return ruled(line, t.answerOnly, '\n');
         });
       const parts: string[] = [];
       if (needs.length > 0) parts.push(`Needs you:\n${needs.join('\n\n====\n\n')}`);
@@ -186,7 +193,8 @@ export const messagingTools = [
         limit: args.limit ?? 30,
       });
       if (r.answerOnly) deps.hold.open([r.thread.id]);
-      return closedAsker(formatThread(r.thread, r.messages, deps.agentId), r.messages, deps);
+      const read = formatThread(r.thread, r.messages, deps.agentId);
+      return ruled(closedAsker(read, r.messages, deps), r.answerOnly);
     },
   }),
   defineTool({

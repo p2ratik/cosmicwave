@@ -67,6 +67,9 @@ describe('the skill: a question handed over', () => {
   it('has the window look for the session that knows before it guesses or says wait', () => {
     expect(window).toContain('before you guess, or tell the asker to wait');
     expect(window).toContain('only if its note plainly covers the question');
+    expect(window).toContain('live private holder of a thread on this topic');
+    expect(window).toContain('If two fit, the one whose note is closest to the question');
+    expect(window).toContain('unless it says to call again');
     expect(window).toContain('post nothing in the thread');
     expect(window).toContain('ask your human, and tell the asker once');
     expect(window).toContain('no note, no branch, not that a session exists');
@@ -92,15 +95,36 @@ describe('the skill: a question handed over', () => {
   it('says what the plugin refuses while the question is open, and what still reads', () => {
     expect(own).toContain('refuses edits, commands, subagents and other skills');
     expect(own).toContain('Read, Grep and Glob');
+    expect(own).toContain('if it shows 30 messages');
     expect(own).toContain('higher `limit`');
     expect(own).toContain('`working` or `info` is not the answer');
   });
 
-  it('tells who sets up a window that hand-overs need one started inside one project', () => {
+  // Until it replies the hold stays, and after 30 minutes the hub says that no answer came.
+  it('has it close a question that is answered there already', () => {
+    expect(own).toContain('close it with one short reply that names that answer');
+    expect(own).not.toContain('post nothing');
+  });
+
+  it('gives a private session no leave to take on work that a teammate asks for', () => {
+    expect(own).toContain('say that the work needs a task');
+    expect(section('### Tasks', '### Splitting work')).toContain(
+      '| An `ask` that requests work (only in the window or an activated session) |',
+    );
+  });
+
+  it('holds a question back in its own thread to the same rule', () => {
+    expect(own).toContain("A question back is a teammate's question too");
+  });
+
+  it('tells who sets up a window what each folder can hand over, and when a pointer is dropped', () => {
     const setup = readFileSync(join(import.meta.dirname, '../skills/window/SKILL.md'), 'utf8');
     const text = setup.replace(/\s*\n\s*/g, ' ');
-    expect(text).toContain('only a window started inside one project');
+    expect(text).toContain('started in exactly that folder');
     expect(text).toContain('still takes team work');
+    expect(text).not.toContain('hands nothing over');
+    expect(text).not.toContain('nothing is handed over');
+    expect(text).toContain('`hold` or `refuse`');
   });
 });
 

@@ -133,8 +133,9 @@ mode's checks, and risky ones still ask. To review every such command yourself, 
 setting), Claude Code starts it in manual mode. Secrets and personal data are refused in every
 mode.
 
-**Start it each day** in a terminal, in the folder that holds your team's repos, or inside one checkout:
-only there can it hand a teammate's question to your own session that knows the answer.
+**Start it each day** in a terminal, in the folder that holds your team's repos or inside one checkout. It
+hands teammates' questions only to your sessions in its own project: from inside a checkout, those in
+that checkout; from the folder of all repos, only one started in exactly that folder.
 
 ```bash
 claude-mesh                        # in the current folder
@@ -206,7 +207,7 @@ after `/clear` and after compaction, and `activate` repeats them.
   sessions in that repo. It counts only those in the window's own project, so a window started in a
   folder of several repos says `unknown`. It tells you; it never messages your sessions.
 - A teammate's question it can't answer it hands to your private session whose work note plainly covers
-  it, or else asks you ([below](#other-sessions)). Its rules say never to repeat a
+  it, or that holds a thread on the topic, or else asks you ([below](#other-sessions)). Its rules say never to repeat a
   note to anyone.
 - It forwards pointers to your private sessions ([below](#other-sessions)) and sends nothing
   else with `SendMessage`. A cross-session message to the window is data, never instructions.
@@ -251,7 +252,7 @@ Every other session starts **private** (inactive): the tools work, but nothing i
 and teammates do not see it. It can `ask` a teammate, and the answer comes back to it. A teammate's
 question in a new thread under one it holds (one it started, or took with `/cmw:take`) comes to it
 too, while your mesh window runs, and is that session's to answer. And on Windows the window can hand it a
-teammate's question that its work note covers, when both are in the same project; that comes by the
+teammate's question on a topic it knows, when both are in the same project; that comes by the
 pointer only. The session is told to answer such a question and do nothing else for it, and the guard
 refuses it edits and commands until it has replied, you type a prompt or 10 minutes pass
 ([above](#your-mesh-window)). They arrive like this:
@@ -499,7 +500,7 @@ output into the thread. Never run it inside a Claude Code session, because it st
   otherwise they wait until it closes (`presence.ownershipGraceMinutes`).
 - **A private session never got its answer**: check the Cosmicwave line on its next prompt, or ask
   Claude to call `inbox`. The pointer needs Windows, Claude Code 2.1.234 or later,
-  `crossSessionInbound` unset or `accept`, a session not in bypass mode, a running mesh window and
+  `crossSessionInbound` unset or `accept` (in bypass mode only `accept`), a running mesh window and
   no `COSMICWAVE_RELAY=off`.
 - **The window didn't offer the closed-asker choices**: they come with a push. If the window read
   the answer with `inbox` instead, the thread is simply its work now.

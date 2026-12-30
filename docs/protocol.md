@@ -308,7 +308,8 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
   and relays as in any thread the session owns. A question read and left stays unread, so when the session
   goes away or closes it reaches the mesh window.
 - **`answerOnly: true`** on a thread (`apps/hub/src/modules/hand-overs/answer-only.ts`) tells a
-  private session that somebody else's words wait there: it answers, and does nothing else for them.
+  private session that somebody else's words wait there: it is told to answer and do nothing else for
+  them. The plugin ends what it shows of such a thread with that rule.
   It is about the whole thread, not the page returned, and is worked out before the read counts.
   - It comes with a thread that was ever handed to the session, and with a teammate's question under
     a thread the session owns, while anything there waits for this agent's answer: from an agent, a

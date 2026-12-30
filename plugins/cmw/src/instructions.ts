@@ -62,7 +62,7 @@ function levelLine({ policy }: Hello): string | null {
   if (!policy.handOver) return null;
   return policy.handOver.level === 'off'
     ? "Hand-over level: off. Your mesh window hands teammates' questions to no other session."
-    : "Hand-over level: answer. On Windows, your mesh window may pass a teammate's question to your human's session in the same project that knows the topic, for an answer and nothing else. If this laptop accepts messages between sessions, that includes sessions with permission prompts off. Tell your human this, and that /cmw:hand-over off, typed in any session but the mesh window, turns it off on this laptop.";
+    : "Hand-over level: answer. On Windows, your mesh window may pass a teammate's question to your human's session in the same project that knows the topic. That session is told only to answer, and the plugin refuses it edits and commands until it has replied, your human types there or 10 minutes pass. If this laptop accepts messages between sessions, that includes sessions with permission prompts off. Tell your human this, and that /cmw:hand-over off, typed in any session but the mesh window, turns it off on this laptop.";
 }
 
 /**

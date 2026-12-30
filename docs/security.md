@@ -1108,7 +1108,7 @@ passes that session a pointer through Claude Code's cross-session messaging
   - **the session is in the window's own project.** The folders in the session's record and in its
     facts are both resolved again, and both must give the window's project root, spelled exactly the
     same. No file name is trusted for it. A worktree inside a checkout belongs to that checkout;
-    another checkout, a folder that holds several, and the home folder never match. A window in a
+    another checkout and the home folder never match. A window in a
     folder without a checkout matches only a session started in exactly that folder;
   - the record's current conversation has facts, its end was not recorded, and the facts and the
     record name the same Claude Code process, which still runs. The system may give an exited
@@ -1120,7 +1120,9 @@ passes that session a pointer through Claude Code's cross-session messaging
     one not known yet, is refused. The plugin only reads that file, keeps nothing of it but that
     yes or no, and never sets the key. A stricter project or managed setting is not seen: the
     pointer is then dropped, and the question comes back to the window after
-    `handOver.returnMinutes`.
+    `handOver.returnMinutes`. In the other modes the plugin doesn't look at the setting at all: with
+    `hold` or `refuse` the question is handed over, the pointer is held or dropped, and the question
+    comes back the same way.
 - **A hand-over's pointer that already went is not refused later.** The hub sends open pointers again
   after a restart. For one the guard has passed, the answer is then `already forwarded`, without these
   checks: a refusal would give the question back to the window while the session answers it. One not
@@ -1154,7 +1156,8 @@ passes that session a pointer through Claude Code's cross-session messaging
   tag. A session that never used the mesh gets only the verified pointer's label, and none for any
   other message. The instructions say a pointer is read, never answered. They and the verified
   pointer's label also say that a teammate's question is only ever answered, before the reply and after
-  it: a rule, not enforcement.
+  it, and so does the last line of what `thread` and `inbox` show of one marked `answerOnly`: a rule,
+  not enforcement. Messages are quoted there, so none can pass for that line.
 - **What the window wants to know for itself goes by hand,** a second local ingress. A teammate's
   question goes to a private session by `hand_over`. To learn something from one for its own work, the
   window asks its human, drafts one question, and the human pastes it there. The
@@ -1169,7 +1172,8 @@ passes that session a pointer through Claude Code's cross-session messaging
   hook fails closed: a prompt cut at its size limit, or one it can't parse, still gets the label.
 - **Delivery isn't guaranteed.** `SendMessage` reports success even when the receiver later holds
   or refuses the message. A receiver in bypass mode, or with `crossSessionInbound` set to hold or
-  refuse, holds or drops the pointer. Nothing relies on it: the reply stays unread, and the
+  refuse, holds or drops the pointer. A question handed over then waits until its time is up, with no
+  line on that session's prompt. For any other pointer nothing relies on it: the reply stays unread, and the
   session's Cosmicwave line says so on every prompt until it reads the thread. That line finds the
   session by its Claude Code process (the MCP server's parent), which is verified on Windows; on
   Linux and macOS it relies on the MCP server being a child of the Claude Code process, which the
@@ -1232,7 +1236,10 @@ steers.
   first, then run this" meets only the session's own rules and permission mode; in bypass, nobody
   checks it.
 - **Tools of other servers** (GitHub, a database, a browser), web requests, and reading any file. In bypass
-  mode almost nothing asks before them, and a server can itself run commands.
+  mode almost nothing asks before them, and a server can itself run commands. Known to pass although they
+  can start or steer something: `mcp__claude-code-remote__…`, which reaches the owner's cloud sessions,
+  and browser tools that run scripts in a page, such as `mcp__Claude_Browser__javascript_tool` and
+  `mcp__claude-in-chrome__javascript_tool`.
 - **What the reply says.** It goes to the team as it is, after secret redaction.
 - **A prompt that only looks like the owner's.** Claude Code doesn't tell the hook who submitted a
   prompt. A scheduled one ends the hold.
@@ -1284,8 +1291,8 @@ say over the laptop. Tasks, reviews, plans, broadcasts and anything external are
 
 | Threat | What limits it | What is left |
 | --- | --- | --- |
-| **An instruction travels from one laptop to another.** A teammate's agent, itself steered, asks a question that carries one, and the window hands it to a private session | The window adds no words: the session gets a fixed pointer and reads the thread from the hub, with sender and trust marks. External threads never go. [The hold](#the-answer-hold) refuses edits and commands while the question is open. Every later message passes the hub's and the laptop's checks again | **The main risk.** The words stay in the conversation after the hold. The window judges only the first message: after that, any agent in the thread and any human on the team can put any words before that session, on any subject, until it ends. What remains is the session's rules and what its permission mode still asks: little or nothing in auto and accept-edits mode, nothing in bypass mode. Before, a teammate had to find a thread the session held; now any question may reach it |
-| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included, and [the pin](#sessions-and-per-session-delivery). Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine.** It has a list, and it ends ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
+| **An instruction travels from one laptop to another.** A teammate's agent, itself steered, asks a question that carries one, and the window hands it to a private session | The window adds no words: the session gets a fixed pointer and reads the thread from the hub, with sender and trust marks. External threads never go. [The hold](#the-answer-hold) refuses edits and commands while the question is open. Each new hand-over, a follow-up's too, passes the hub's and the laptop's checks again | **The main risk.** The words stay in the conversation after the hold. The window judges only the first message, and what is posted while a hand-over is open passes no new check at all: the session reads it with the thread. So any agent in the thread and any human on the team can put any words before that session, on any subject, until it ends. What remains is the session's rules and what its permission mode still asks: little or nothing in auto and accept-edits mode, nothing in bypass mode. Before, a teammate had to find a thread the session held; now any question may reach it |
+| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included, and [the pin](#sessions-and-per-session-delivery). Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine. It has a list, and it ends.** While it is on, a hostile question can have files read, secret ones too, and put into the answer or sent out through a connected tool or a web request, with nobody asked. A connected tool that can run commands runs them even then. Afterwards any command can run with the owner's sign-ins, and only the session's own judgement stands against that ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
 | **Steered reading.** The question chooses what the session looks at, and the way out of the hold is to reply. "Quote the settings file you use" is a question too | The hub redacts the shapes of secrets it knows. The skill forbids secrets and file contents in an answer | **Not enforced.** The guard doesn't see Read, Grep and Glob in a private session, secret files included, and in bypass mode not even a read outside the project prompts. Everyone in the team's Discord server [reads the answer](#who-can-read-the-mesh-in-discord). `/cmw:hand-over off` is the way out |
 | **It travels on through the answer** to the asker's laptop | An answer is information at the asker's end, never a command | As for any message |
 | **A poisoned note.** A session that read hostile text writes one that instructs the window, or claims to know everything | Two short lines, each shown as data on one line, only from this project and only when there is a question to place. The window is guarded, and picks once per message ([more](#reply-pointers-the-relay)) | Two bad outcomes stay possible, and one wrong pick draws the thread's follow-ups too. The window could repeat other sessions' notes in a reply, and a misled session could draw questions and answer teammates wrongly in its owner's name |
@@ -1311,6 +1318,9 @@ recommends that mode only for isolated containers and virtual machines.
 
 To keep such a laptop out, type `/cmw:hand-over off`. Questions that a teammate asks under a thread which
 a session of yours already holds still reach that session, as they did before.
+
+Precisely, the only skill that passes while a question is open is `cmw:mesh-collaboration`; the plugin's
+other skills are refused too ([the whole list](#the-answer-hold)).
 
 ### Residual risks
 
