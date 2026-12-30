@@ -302,12 +302,11 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
   transaction as the read, except a closed asker's thread read by the mesh window (below).
 - **`thread.get`** by a session marks read only a thread that session owns. It claims nothing.
 - **A teammate's question held by a private session** (see [Routing](#routing), rule 1): that
-  session reads it with `thread.get` or `inbox.get` without marking it read. Its first `message.send`
-  in the thread claims the thread (an inactive session claims its conversations), and its answer, any
-  message but one with status `working` or `info`, marks the question (the thread's first message)
-  read. Until then its reads leave the question unread. A follow-up the asker sent after it stays unread
-  and relays as in any thread the session owns. A question read and not answered stays unread, so when
-  the session closes it reaches the mesh window (when it goes away, too, unless it claimed the thread).
+  session reads it with `thread.get` or `inbox.get` without marking it read. Its `message.send`
+  in the thread marks the question (the thread's first message) read and claims the thread (an
+  inactive session claims its conversations). A follow-up the asker sent after it stays unread
+  and relays as in any thread the session owns. A question read and left stays unread, so when the session
+  goes away or closes it reaches the mesh window.
 - **`answerOnly: true`** on a thread (`apps/hub/src/modules/hand-overs/answer-only.ts`) tells a
   private session that somebody else's words wait there: it is told to answer and do nothing else for
   them. The plugin ends what it shows of such a thread with that rule.

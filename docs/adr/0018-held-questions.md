@@ -43,12 +43,10 @@ session holds.
   mesh window. The pointer text does not change (the guard checks it byte for byte).
 - **Read by replying.** A private session that holds a thread only as a question does not mark it
   read when it reads it (`thread.get`, `inbox.get`): the dispatcher counts a read message as
-  delivered, so a question read and left would be lost when the session closes. Its answer in the
-  thread marks the question read (only the thread's first message: a follow-up it may not have seen
-  stays unread). A message with status `working` or `info` is no answer (since 0.10.0; before, any
-  `message.send` counted, and the question was lost when the session then closed). The router's
-  claim makes the session the thread's owner with its first word there; from then the thread relays
-  as any thread it owns.
+  delivered, so a question read and left would be lost when the session closes. Its `message.send`
+  in the thread marks the question read (only the thread's first message: a follow-up it may not
+  have seen stays unread), and the router's claim makes the session the thread's owner; from then
+  the thread relays as any thread it owns.
 - **How long.** As long as the session is live and a relay-capable window runs, with no time limit,
   as replies to it wait. When the session goes away or closes, or the window goes, the question is
   routed as other work at the next routing.

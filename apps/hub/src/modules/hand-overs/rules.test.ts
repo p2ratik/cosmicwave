@@ -131,13 +131,12 @@ describe('refusal()', () => {
     expect(refusal({ ...may, said })).toMatch(/finds no message here/);
   });
 
-  it('that it is turned off never has the window answer for a session that knows better', () => {
+  it('that it is turned off says what to do for an agent, for a human, and when that was tried', () => {
     for (const off of [{ level: 'off' }, { atMost: 'off' }] as const) {
       const why = refusal({ ...may, ...off });
-      expect(why).toContain(
-        'ask again under the thread a live private session of your human holds',
-      );
-      expect(why).not.toContain('answer yourself');
+      expect(why).toContain('that was not tried or declined yet');
+      expect(why).toContain('tell an agent to ask again under it');
+      expect(why).toContain('answer a human yourself if you can and name it as the place to reply');
     }
   });
 

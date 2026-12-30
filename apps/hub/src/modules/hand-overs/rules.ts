@@ -68,7 +68,7 @@ export const NOT_THE_WINDOW =
 
 /** The order the window's rules give for a question that can't be handed over. */
 const INSTEAD =
-  'tell the asker to ask again under the thread a live private session of your human holds on this topic, or ask your human if there is none.';
+  'if a live private session of your human holds a thread on this topic that was not tried or declined yet, tell an agent to ask again under it, or answer a human yourself if you can and name it as the place to reply; otherwise answer yourself if you can, or ask your human.';
 
 function turnedOff({ level, atMost }: HandOverFacts): string | null {
   if (level === 'off') {

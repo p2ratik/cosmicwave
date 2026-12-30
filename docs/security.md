@@ -1020,11 +1020,11 @@ passes that session a pointer through Claude Code's cross-session messaging
     it with no time limit, as replies to it wait today (residual: a question can wait until the
     human comes back or closes the session).
   - **Never stranded.** That session's `thread` or `inbox` read leaves the question unread; only
-    its answer (`message.send`) marks it read (an escalation, a `working` or an `info` claims the thread
-    but leaves it unread, for its later reads too), and only the question: a follow-up it may not
-    have seen stays unread and gets its own pointer. A question read and left still reaches the window when the session goes.
+    its reply (`message.send`) marks it read (an escalation claims the thread but leaves it unread),
+    and only the question: a follow-up it may not have seen stays unread and gets its own pointer. A
+    question read and left still reaches the window when the session goes.
   - **The same pointer and guard.** The window forwards only the exact body-less pointer, checked
-    byte for byte, once per thread until the session answers. The session reads the thread itself
+    byte for byte, once per thread until the session replies. The session reads the thread itself
     and treats what it says as a teammate's request, never a command: only its owner's marked
     messages decide.
   - **What it can learn.** A private session may answer from its own work. It could already be

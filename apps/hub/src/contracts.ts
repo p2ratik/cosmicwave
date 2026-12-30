@@ -32,13 +32,7 @@ export type {
   ThreadRecord,
 } from './messaging.contracts';
 export type { Outbox } from './outbox.contracts';
-export type {
-  OpenInput,
-  SessionRecord,
-  SessionsService,
-  ThreadHolder,
-  ThreadOwner,
-} from './sessions.contracts';
+export type { OpenInput, SessionRecord, SessionsService, ThreadOwner } from './sessions.contracts';
 
 /** Who is acting. For bridge calls with `actAs`, this is the human, not the bridge. */
 export interface Actor {

@@ -3,7 +3,7 @@ import type { Said } from '../../contracts';
 import type { HandOverRow } from './hand-overs.repo';
 
 /** What the agent said that can answer something: no progress report, no question to its human. */
-export const isAnswer = (m: Pick<Said, 'mine' | 'messageKind' | 'status'>): boolean =>
+export const isAnswer = (m: Said): boolean =>
   m.mine && m.messageKind !== 'escalation' && m.status !== 'working' && m.status !== 'info';
 
 /** Unknown for a message older than `said`. */
