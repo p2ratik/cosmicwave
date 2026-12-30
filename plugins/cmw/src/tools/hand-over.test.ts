@@ -205,12 +205,17 @@ describe.skipIf(!win32)('hand_over with a session', () => {
   const broken = async () => {
     throw new Error('transport closed');
   };
-  it('a pointer that cannot go closes the row and says so', async () => {
+  it('a pointer that cannot go closes the row, and the window tries the next session that fits', async () => {
     const w = handOverWindow(l, { [ASK]: passed() });
     w.set({ push: broken });
     const words = await w.give();
     expect(words).toContain('Nothing was handed over');
-    expect(words).toContain(`The thread is back with you. ${INSTEAD}`);
+    expect(words).toContain(
+      'The thread is back with you. Without asking your human, call hand_over again with the thread_id alone, for a new list',
+    );
+    expect(words).toContain('pick the next session whose note plainly covers the question');
+    // One order after the other, not two at once.
+    expect(words).toContain(`If none is left that fits, or hand_over refuses: ${INSTEAD}`);
     expect(w.calls.at(-1)).toMatchObject({ method: UNDO, params: { threadId: THREAD } });
     expect(readdirSync(l.dataDir).filter((f) => f.startsWith('hand-'))).toEqual([]);
   });

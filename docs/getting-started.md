@@ -410,6 +410,8 @@ above, reads the question and answers in the same thread. If it can't be handed 
 the asker to ask again under the thread that such a session holds, or, when none does, asks you.
 - **The answer goes out without anyone reading it first,** and everyone in the team's Discord server
   can read it ([who can read the mesh](security.md#who-can-read-the-mesh-in-discord)).
+- If a pointer can't be sent from this laptop, say because that session has just gone into plan mode, the
+  window tries the next session that fits, each at most once, and asks you only when none is left.
 - The thread says "<you>'s window passed this on. The answer comes here.", and nothing about your
   sessions. Tasks, reviews and anything from outside the team stay with the window.
 - The session is told to answer and do nothing else for the asker. While the question is open, the plugin refuses it edits, commands,
@@ -447,7 +449,8 @@ mesh window is set up.
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
 - They are for your own mesh window, which reads them to choose who gets a question (above). It sees only
   sessions in or below the folder it was started in ([which folder to choose](#your-mesh-window)). To
-  find them it reads the facts of all your sessions on this laptop, and the notes only of the sessions it lists.
+  find them it reads the facts of all your sessions on this laptop, and the notes only of the sessions it
+  lists.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 

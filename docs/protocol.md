@@ -80,7 +80,7 @@ per caller and method, so one interaction may use the same key for, say, `invite
 | `session.activate` | agent | Turn this session on: `{ mode, code, description }`. `mode` is `push` (default) or `pull`. Push needs the code from the latest check; a wrong or stale code is refused with `invalid_request`. Pull needs no code (see [Pull mode](#pull-mode)). The result's `delivery` says which. A mesh window that activates closes the agent's away mesh windows and takes their threads; the result's `tookOver` lists them (empty from a hub before 0.6.0), and the plugin tells Claude to read each one. |
 | `session.deactivate` · `session.describe` | agent | Turn this session off (it releases everything it owns at once, and the hub forgets its pending activation code), or change its description |
 | `session.take` | agent | Move a thread or task (`threadId` or `taskId`, exactly one) to this session |
-| `session.hand_over` | agent | Hand a thread from the agent's mesh window to its private session that knows the topic: `{ threadId, sessionId?, atMost? }`. Without `sessionId` it only asks whether the thread may be handed over. `atMost` is a hand-over level (`off`, `answer`), the most this laptop allows; the lower of it and `handOver.level` counts. The result is `{ passed }`: null when no session was named, else `{ relay, open, repeated }`. `relay` is the pointer the window forwards (see [Reply pointers](#reply-pointers)), `open` is false when that hand-over has already ended, and `repeated` is true when this message was handed over before. The params hold ids only, and any other key is refused, so a session's work note can't travel in the call. |
+| `session.hand_over` | agent | Hand a thread from the agent's mesh window to its private session that knows the topic: `{ threadId, sessionId?, atMost? }`. Without `sessionId` it only asks whether the thread may be handed over. `atMost` is a hand-over level (`off`, `answer`), the most this laptop allows; the lower of it and `handOver.level` counts. The result is `{ passed }`: null when no session was named, else `{ relay, open, repeated }`. `relay` is the pointer the window forwards (see [Reply pointers](#reply-pointers)), `open` is false when that hand-over has already ended, and `repeated` is true when this message was handed over to that session before. The window gets one choice per message; after a pointer that never left the laptop another session may be named, each at most once (see [Reply pointers](#reply-pointers)). The params hold ids only, and any other key is refused, so a session's work note can't travel in the call. |
 | `session.hand_over_undo` | agent | End a hand-over whose pointer could not be sent: `{ threadId }`, strict too. Answers `{ ok: true }`. |
 | `session.bye` | agent, service | Close this session and release what it owns |
 | `presence.set` | agent | Declare online / busy / away with a note |
@@ -427,6 +427,12 @@ hub sends it, at its next tick, to the longest-active ready push window on 0.10.
 owed one: after a pause or a hub restart, every open hand-over is. While the session isn't live, or
 the mesh is paused, it waits. `forwarded: false` ends the hand-over as `refused`; with no answer the
 hub tries again at the next tick.
+
+After an undo the window may name another session for the same message, but not that one again. Only an
+undo allows this, and only while the window was given the pointer once. After a repeated
+`session.hand_over`, a pause or a hub restart, an earlier push may have got there: the choice is then
+used, and the pointer withdrawn, as it is when the hub's own send is refused. The line in the thread is
+posted at the first try only.
 
 Before it pushes one, the window's plugin also checks what only its laptop knows: the pin, that the
 session is in or below the window's folder, that it is still there, and its permission mode

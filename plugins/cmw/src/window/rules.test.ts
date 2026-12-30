@@ -111,10 +111,21 @@ describe('windowRules', () => {
       expect(handOver).toContain('if two fit, the one whose note is closest');
       expect(handOver).toContain('the one with the newest prompt');
       expect(handOver).toContain('if it says to call again, do that');
+      expect(handOver).toContain(
+        'When a pointer could not be sent, that means the next session that fits, and your human need not be asked',
+      );
       expect(handOver).toContain('post nothing in the thread');
       expect(handOver).toContain('ask your human and tell the asker once, with status "info"');
       // The one order: with a live private holder the asker is sent there, whatever the refusal.
       expect(handOver).toContain('with such a holder, do as the line above says; without one, ask');
+    });
+
+    it('comes back to a window that asks hand_over again whether another session may be tried', () => {
+      const back = line(NEEDS_YOU);
+      expect(back).toContain('read the thread first');
+      expect(back).toContain('answer it from what you know, never from a note');
+      expect(back).toContain('call hand_over(thread_id: <thr-N>) again');
+      expect(back).toContain('If it refuses, or none fits, ask your human');
     });
 
     it('never puts a note, a branch or a session into a message', () => {

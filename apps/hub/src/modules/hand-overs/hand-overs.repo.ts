@@ -26,6 +26,8 @@ export interface HandOverRow {
   stopped: number;
   /** 1: the window must still drop this row's pointer. */
   withdraw: number;
+  /** 1: the window was given this row's pointer more than once. */
+  resent: number;
 }
 
 export interface NewHandOver {
@@ -50,7 +52,8 @@ export class HandOversRepo {
   }
 
   /**
-   * Null when the thread has an open row, or this message was already handed over by the same one.
+   * Null when the thread has an open row, or this message was already handed over by the same one
+   * (`hand_overs_choice`).
    * ON CONFLICT rather than OR IGNORE, which would also hide a value the table refuses.
    */
   insert(row: NewHandOver): HandOverRow | null {
@@ -141,6 +144,11 @@ export class HandOversRepo {
     this.#db.run('UPDATE hand_overs SET pointer_at = $at WHERE id = $id', { id, at });
   }
 
+  /** The window gets the pointer of this row once more: one of them may get there. */
+  givenAgain(id: number): void {
+    this.#db.run('UPDATE hand_overs SET resent = 1 WHERE id = $id', { id });
+  }
+
   /** Marks the thread's rows so far; a later row starts unmarked. */
   stop(agentId: string, threadId: number): void {
     this.#db.run(
@@ -185,7 +193,8 @@ export class HandOversRepo {
   /** Every open row: a new due time, and its pointer owed again. */
   refresh(dueAt: string): void {
     this.#db.run(
-      'UPDATE hand_overs SET due_at = $dueAt, pointer_at = NULL WHERE ended_at IS NULL',
+      `UPDATE hand_overs SET due_at = $dueAt, pointer_at = NULL, resent = 1
+       WHERE ended_at IS NULL`,
       { dueAt },
     );
   }

@@ -404,6 +404,7 @@ Run `pnpm check` before calling anything done.
   knows the topic.
   - The hub (`modules/hand-overs/`, migration 014): `session.hand_over`, what may go (`rules.ts`), what
     counts as answered (`answers.ts`), the follow-ups, the endings, and the notice when `handOver.level` rises.
+    One session per message gets a pointer; one that never left the laptop (`neverLeft`) doesn't use up the choice.
   - `work_note`: two lines from any session but the window on its work, in `~/.cosmicwave/run/work/`
     beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.

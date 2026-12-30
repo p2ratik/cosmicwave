@@ -69,6 +69,7 @@ describe('HandOversRepo', () => {
       ended: null,
       stopped: 0,
       withdraw: 0,
+      resent: 0,
     });
     expect(repo.open('bob-agent', t)).toEqual(made);
   });
@@ -90,6 +91,30 @@ describe('HandOversRepo', () => {
     repo.close(first.id, 'returned', LATER);
     expect(row(t, first.message_seq)).toBeNull();
     expect(row(t, first.message_seq, { passedBy: 'hub' })).toMatchObject({ passed_by: 'hub' });
+  });
+
+  it('a refused row leaves the message to the window once more, unless its pointer was given again', () => {
+    const { repo, thread, row, stored } = setup();
+    const [a, b] = [thread(), thread()];
+    const first = stored(a);
+    repo.close(first.id, 'refused', LATER);
+    const second = row(a, first.message_seq, { sessionId: 's-bbbbbbbbbbbb' });
+    expect(second).toMatchObject({ session_id: 's-bbbbbbbbbbbb', ended: null });
+    repo.close(second?.id ?? 0, 'returned', LATER);
+    expect(row(a, first.message_seq, { sessionId: 's-cccccccccccc' })).toBeNull();
+
+    const again = stored(b);
+    repo.givenAgain(again.id);
+    repo.close(again.id, 'refused', LATER);
+    expect(row(b, again.message_seq, { sessionId: 's-bbbbbbbbbbbb' })).toBeNull();
+  });
+
+  it('the hub passes a message on once, refused or not', () => {
+    const { repo, thread, row, stored } = setup();
+    const t = thread();
+    const first = stored(t, undefined, { passedBy: 'hub' });
+    repo.close(first.id, 'refused', LATER);
+    expect(row(t, first.message_seq, { passedBy: 'hub' })).toBeNull();
   });
 
   it('a row that is wrong in another way throws', () => {
@@ -187,9 +212,17 @@ describe('HandOversRepo', () => {
     repo.close(repo.open('bob-agent', c)?.id ?? 0, 'answered', AT);
     repo.refresh(LATER);
     for (const t of [a, b]) {
-      expect(repo.last('bob-agent', t)).toMatchObject({ due_at: LATER, pointer_at: null });
+      expect(repo.last('bob-agent', t)).toMatchObject({
+        due_at: LATER,
+        pointer_at: null,
+        resent: 1,
+      });
     }
-    expect(repo.last('bob-agent', c)).toMatchObject({ due_at: DUE, pointer_at: AT });
+    expect(repo.last('bob-agent', c)).toMatchObject({
+      due_at: DUE,
+      pointer_at: AT,
+      resent: 0,
+    });
   });
 
   it('a stop marks the thread as it is now, not a later hand-over there', () => {

@@ -12,7 +12,7 @@ import { NO_WINDOW } from '../window/context';
 import { INSTEAD } from '../work/list';
 import { checkout } from '../work/project.fixture';
 import * as store from '../work/store';
-import { ASK, handOverWindow, passed, silent, THREAD, UNDO } from './hand-over.fixture';
+import { ASK, handOverWindow, passed, RELAY, silent, THREAD, UNDO } from './hand-over.fixture';
 
 vi.mock('../work/store', async (importOriginal) => {
   const real = await importOriginal<typeof import('../work/store')>();
@@ -40,6 +40,21 @@ describe('what the window does instead', () => {
     expect(INSTEAD).toContain('ask your human and tell the asker once, with status "info"');
     expect(INSTEAD.length).toBeLessThan(600);
   });
+});
+
+// The same message goes to another address: nothing of the first try may stand in its way.
+it.skipIf(!win32)('after a push that failed, the pointer to the next session goes', async () => {
+  const next = 's-bbbbbbbbbbbb';
+  const uds = `uds:\\\\.\\pipe\\LOCAL\\cc-msg-${'c'.repeat(32)}`;
+  const w = handOverWindow(l, { [ASK]: passed() });
+  w.set({ push: async () => Promise.reject(new Error('closed')) });
+  expect(await w.give()).toContain('could not be sent');
+  l.dropRecord();
+  l.writeRecord({ hubSessionId: next, uds });
+  const second = handOverWindow(l, { [ASK]: passed({ relay: { ...RELAY, forSession: next } }) });
+  expect(await second.give(next)).toContain(`Handed over: ${THREAD} goes to ${next}`);
+  expect(l.pushed.map((e) => e.meta?.forward_to)).toEqual([uds]);
+  expect(second.methods()).toEqual([ASK]);
 });
 
 describe('hand_over is refused before the hub is asked', () => {

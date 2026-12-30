@@ -42,6 +42,7 @@ export const handOver = (more: Partial<HandOverRow> = {}): HandOverRow => ({
   ended: null,
   stopped: 0,
   withdraw: 0,
+  resent: 0,
   ...more,
 });
 

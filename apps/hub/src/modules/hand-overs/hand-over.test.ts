@@ -159,10 +159,10 @@ describe('the same call again', () => {
     const t = h.thread();
     h.ask(t);
     const first = await h.handOver(t, { sessionId: h.p });
-    await h.undo(t);
+    h.sessions.close('bob-agent', h.p);
     const again = await h.handOver(t, { sessionId: h.p });
     expect(again.passed).toEqual({ ...first.passed, open: false, repeated: true });
-    expect([h.rows().length, h.lines().length]).toEqual([1, 1]);
+    expect(h.rows()).toHaveLength(1);
   });
 
   it('with another session for the same message is refused, open or ended', async () => {
@@ -172,7 +172,7 @@ describe('the same call again', () => {
     h.ask(t);
     await h.handOver(t, { sessionId: h.p });
     await expect(h.handOver(t, { sessionId: other })).rejects.toThrow(/already handed over/);
-    await h.undo(t);
+    h.sessions.close('bob-agent', h.p);
     await expect(h.handOver(t, { sessionId: other })).rejects.toThrow(/already chose a session/);
     expect(h.rows()).toMatchObject([{ session_id: h.p }]);
   });
@@ -212,7 +212,7 @@ describe('session.hand_over_undo', () => {
     await h.handOver(t, { sessionId: h.p });
     expect(await h.undo(t)).toEqual({ ok: true });
     expect(await h.undo(t)).toEqual({ ok: true });
-    expect(h.rows()).toMatchObject([{ ended: 'refused', withdraw: 1 }]);
+    expect(h.rows()).toMatchObject([{ ended: 'refused', withdraw: 0 }]);
     expect(h.events().map((e) => e.kind === 'hand_over' && [e.phase, e.message, e.by])).toEqual([
       ['passed', q.id, 'window'],
       ['refused', q.id, 'window'],

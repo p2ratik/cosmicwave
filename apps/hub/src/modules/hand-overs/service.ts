@@ -71,12 +71,14 @@ export class HandOversService implements HandOvers {
       const row = repeated(facts);
       const why = row ? refusedNow(facts) : refusal(facts);
       if (why) throw new MeshError('forbidden', why);
-      if (row) return this.#passed(row, facts, true);
+      if (row) return this.#again(row, facts);
       if (call.targetId === null) return null;
       const message = toPass(facts.said, facts.rows);
       const made = message && this.#insert(call, call.targetId, message, 'window');
       if (!made) throw new MeshError('internal', 'A thread that may be handed over got no row');
-      tellOthers(this.#ctx, this.#deps, call, passedOn);
+      // Once for a message, however many sessions were tried for it.
+      const tried = rows.some((r) => r.passed_by === 'window' && r.message_seq === message.seq);
+      if (!tried) tellOthers(this.#ctx, this.#deps, call, passedOn);
       this.#deps.sessions.decided(call.agentId, call.threadId);
       this.#note(made, 'passed');
       return this.#passed(made, facts, false);
@@ -91,8 +93,9 @@ export class HandOversService implements HandOvers {
       const row = this.#repo.open(agentId, threadId);
       if (row?.passed_by !== 'window') return;
       this.#end(row, 'refused');
-      // The hub may have sent the window the pointer again since, after a pause or a restart.
-      this.#repo.oweWithdrawal(row.id);
+      // Given to the window again since, one may have got there. Given once, there is nothing to take
+      // back, and the next choice must not wait for it.
+      if (row.resent) this.#repo.oweWithdrawal(row.id);
     });
   }
 
@@ -248,6 +251,13 @@ export class HandOversService implements HandOvers {
     // The window's plugin sends its own row's pointer itself, so none is owed.
     if (row && passedBy === 'window') this.#repo.setPointer(row.id, at);
     return row;
+  }
+
+  /** The pointer once more, for a window whose call may have been answered before. */
+  #again(row: HandOverRow, facts: HandOverFacts): Passed {
+    const passed = this.#passed(row, facts, true);
+    if (passed?.open) this.#repo.givenAgain(row.id);
+    return passed;
   }
 
   /** `open` by what holds now: an ending that nothing has recorded yet is an ending too. */

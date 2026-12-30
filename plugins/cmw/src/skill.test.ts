@@ -36,6 +36,9 @@ describe('the skill: asking in the right thread', () => {
       'with such a holder, do what step 1 says; without one, ask your human',
     );
     expect(window).toContain('the asker says it already tried that thread');
+    // The one choice is a session whose pointer went.
+    expect(window).toContain('one session per message gets a pointer');
+    expect(window).toContain('pick the next one that fits, without asking your human');
     expect(window).not.toContain("A human's question you always answer yourself");
   });
 

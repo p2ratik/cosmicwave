@@ -96,14 +96,23 @@ export function refusedNow(facts: HandOverFacts): string | null {
 }
 
 /**
+ * Whether no pointer of the window's own row ever left its laptop: the window had it once, and said
+ * that the push failed. Given again, by the hub or to a repeated call, an earlier one may be with the
+ * session, and the hub never hears of a push that went.
+ */
+const neverLeft = (row: HandOverRow): boolean =>
+  row.passed_by === 'window' && row.ended === 'refused' && row.resent === 0;
+
+/**
  * The row an earlier call of the window made for just this: the same session, and nothing newer to
- * hand over. The window calls again when an answer got lost, and must not be told no for that.
+ * hand over. The window calls again when an answer got lost, and must not be told no for that. A row
+ * whose pointer never left is over: `refusal` says so, and that another session may be chosen.
  */
 export function repeated(facts: HandOverFacts): HandOverRow | null {
   const { sessions, callerId, targetId, said, rows } = facts;
   if (!isWindow(sessions.find((s) => s.id === callerId))) return null;
   const last = rows.findLast((r) => r.passed_by === 'window');
-  if (!last || last.session_id !== targetId) return null;
+  if (!last || last.session_id !== targetId || neverLeft(last)) return null;
   const newest = toPass(said, rows);
   return last.ended_at === null || !newest || newest.seq <= last.message_seq ? last : null;
 }
@@ -129,7 +138,8 @@ export function refusal(facts: HandOverFacts): string | null {
   if (!newest) {
     return 'The hub finds no message here that can still be handed over, so answer anything that is still open yourself or ask your human.';
   }
-  if (rows.some((r) => r.passed_by === 'window' && r.message_seq === newest.seq)) {
+  const tries = rows.filter((r) => r.passed_by === 'window' && r.message_seq === newest.seq);
+  if (!tries.every(neverLeft)) {
     return 'You already chose a session for this message once, so now answer it yourself or ask your human.';
   }
   const now = notNow(facts, caller);
@@ -138,10 +148,19 @@ export function refusal(facts: HandOverFacts): string | null {
   if (rows.some((r) => r.withdraw === 1 && r.message_seq === newest.seq)) {
     return 'The last hand-over of this message is still being taken back, so try again in a moment.';
   }
-  return facts.targetId === null ? null : badTarget(sessions.find((s) => s.id === facts.targetId));
+  return badTarget(facts, tries);
 }
 
-function badTarget(target: RouteSession | undefined): string | null {
+/** `tries`: the sessions the window chose for this message before. */
+function badTarget(
+  { sessions, targetId }: HandOverFacts,
+  tries: readonly HandOverRow[],
+): string | null {
+  if (targetId === null) return null;
+  if (tries.some((r) => r.session_id === targetId)) {
+    return `A pointer for this message could not be sent to that session, which is not tried again, so choose another from the list whose note plainly covers the question; without one, ${INSTEAD}`;
+  }
+  const target = sessions.find((s) => s.id === targetId);
   if (!target) {
     return 'No open session of your human has that id, so look at the list again and choose one from it.';
   }

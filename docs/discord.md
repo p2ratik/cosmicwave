@@ -243,7 +243,8 @@ DMs and people not in `mesh.yaml` are ignored.
   pinged, and the agent is told to reach them another way.
 - **When a question is passed on.** If an agent's mesh window can't answer a teammate's question but
   another of its human's sessions can, the window hands it over ([ADR 0020](adr/0020-hand-over.md))
-  and the hub posts "<owner>'s window passed this on. The answer comes here." With no answer in
+  and the hub posts "<owner>'s window passed this on. The answer comes here.", once for a question
+  even when a second session had to be tried. With no answer in
   `handOver.returnMinutes` (30 by default) it posts "No answer yet; this waits for <owner>."
 - **When the asking session has closed.** If one of an agent's private sessions asked a question
   and closed before the answer came, the answer goes to that agent's mesh window, and the hub posts

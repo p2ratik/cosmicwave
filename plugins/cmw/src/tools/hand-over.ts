@@ -40,6 +40,8 @@ const SILENT_AFTER = `The hub did not answer. ${AGAIN}`;
 const UNREADABLE_AFTER = `The hub's answer can't be read. ${AGAIN}`;
 const NOT_SENT =
   'Nothing was handed over: the pointer to that session could not be sent from this laptop.';
+/** The hub knows which sessions were tried, and refuses each of them for the same question. */
+const NEXT = `The thread is back with you. Without asking your human, call hand_over again with the thread_id alone, for a new list, and pick the next session whose note plainly covers the question, or that thread_search named as the live private holder of a thread on this topic. If none is left that fits, or hand_over refuses: ${INSTEAD}`;
 const ENDED =
   'That hand-over has already ended, so this call sent no pointer. Read the thread: if the question still waits, answer it yourself or ask your human.';
 
@@ -103,7 +105,7 @@ async function takeBack(hub: Hub, { logger }: WindowRelayDeps, relay: SessionRel
   const { threadId, handOver } = relay;
   try {
     await hub.call('session.hand_over_undo', { threadId });
-    return `The thread is back with you. ${INSTEAD}`;
+    return NEXT;
   } catch (err) {
     logger.warn({ err, thread: threadId }, 'could not take a hand-over back');
     return `The hub could not be told, so the thread comes back to you by itself within ${handOver?.returnMinutes} minutes; until then ask your human.`;

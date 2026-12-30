@@ -438,7 +438,8 @@ teammates see. [Where they are kept, and their limits](../../docs/security.md#se
 
 `hand_over` works in the mesh window only, and on Windows only for now. For a teammate's question the
 window can't answer, it lists your sessions in or below the window's folder with their work notes; called
-again with one of them, it sends that session a pointer to the thread, and the session answers there.
+again with one of them, it sends that session a pointer to the thread, and the session answers there. If
+that pointer can't be sent, the window tries the next session that fits.
 [What the window checks, and what leaves the laptop](../../docs/security.md#reply-pointers-the-relay).
 
 `timeline` is for operators only ([above](#what-cosmicwave-records)); the hub refuses anyone else.

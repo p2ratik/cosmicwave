@@ -22,9 +22,17 @@ with the owner's permission mode and sign-ins.
 - **The window picks, and never guesses.** `hand_over(thread_id)` asks the hub whether the thread
   may go, then lists the human's sessions in or below the window's folder with their notes. With a session's id
   it hands the thread to that one: one whose note plainly covers the question, or that already holds a
-  thread on the topic. The window gets one choice per message. When none fits, or nothing can be
+  thread on the topic. When none fits, or nothing can be
   handed over, it sends the asker to the thread a live private session holds on the topic (ADR 0018),
   or asks its human when none does.
+- **The window gets one session per message a pointer, and a session that got none doesn't count.** When a
+  pointer can't leave the laptop at all, the window picks the next session that fits, without asking its
+  human, and asks only when none is left. Each session is tried once per message, one at a time, so it
+  ends. The asker sees one line, however many were tried, and when none is left the window says there that
+  the question waits for its human. A session that declined, stayed silent, closed
+  or was activated does count: it may have read the question. So does every doubt. The hub learns of a
+  failed push only from the window, and never of one that went, so once the window was given the same
+  pointer again (a repeated call, a pause, a hub restart) a failure proves nothing.
 - **The hub decides what may go,** from ids alone. Only an agent's active mesh window may call, only for
   an open question that an agent or a human on the team asked, and only to a live private session of
   that same agent. Never a task, a review, a plan, a broadcast, anything external, or a thread this
@@ -82,6 +90,8 @@ with the owner's permission mode and sign-ins.
 - **Only sessions of the window's own checkout.** Most people keep a team's repositories side by side and
   start one window above them, and that window could then ask nobody. Whoever wants the narrower reach
   starts the window inside one checkout.
+- **Ask the human whenever a pointer can't be sent.** That is a matter of this laptop's state (a session
+  switched to plan mode a second ago), not of the question, and the next session may know as much.
 - **No time limit, as in ADR 0018.** There the asker chose the thread. Here the window chose, and may
   have chosen badly.
 - **Leave out sessions with permission prompts off.** They are asked only where their owner accepts
@@ -100,6 +110,8 @@ with the owner's permission mode and sign-ins.
 - Where the window is started decides who can be asked. Above several repositories nothing checks which of
   them a question is about: the window goes by the notes, and what a session knows of one repository can
   go into an answer about another, which the whole team reads.
+- After a failed try the question can go to a session whose note fits less well, and the human isn't asked
+  first.
 - Every session but the window is asked for a note now and then, which costs a line in its prompt and
   a tool call.
 - Tools on the hold's list that started no guard before now start one, in every session.

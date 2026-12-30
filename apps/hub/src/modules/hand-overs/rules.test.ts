@@ -31,6 +31,8 @@ const withTarget = (more: Parameters<typeof privateSession>[0]) => ({
   sessions: [windowSession(), privateSession(more)],
 });
 const used = handOver({ ended: 'returned', ended_at: minute(31) });
+/** Its pointer never left the laptop. */
+const unsent = handOver({ ended: 'refused', ended_at: minute(1) });
 
 describe('refusal()', () => {
   it.each<[string, Partial<HandOverFacts>]>([
@@ -50,6 +52,15 @@ describe('refusal()', () => {
     [
       'the hub, not the window, had passed the message on',
       { rows: [{ ...used, passed_by: 'hub' }] },
+    ],
+    [
+      'the pointer to another session never left the laptop',
+      { rows: [{ ...unsent, session_id: 's-first' }] },
+    ],
+    ['no session is named yet, and one was tried in vain', { targetId: null, rows: [unsent] }],
+    [
+      'the session was tried in vain for an older message',
+      { said: [ask, theirs(40)], rows: [unsent] },
     ],
   ])('allows it when %s', (_when, more) => {
     expect(refusal({ ...may, ...more })).toBeNull();
@@ -77,6 +88,16 @@ describe('refusal()', () => {
       /too old/,
     ],
     ['the mesh is paused', { paused: true }, /paused/],
+    [
+      'the last pointer is still being taken back',
+      { rows: [{ ...used, passed_by: 'hub', withdraw: 1 }] },
+      /still being taken back/,
+    ],
+    [
+      'the session was tried in vain for this message',
+      { targetId: 's-private', rows: [unsent] },
+      /could not be sent to that session/,
+    ],
     ['the session is not open', { targetId: 's-gone' }, /No open session/],
     ['the session is a mesh window', { targetId: 's-window' }, /A mesh window cannot/],
     ['the session is active', withTarget({ active: true }), /is active/],
@@ -126,6 +147,16 @@ describe('refusal()', () => {
     expect(refusal({ ...may, ...more })).toMatch(/Only a question/);
   });
 
+  it.each<[string, Partial<typeof used>]>([
+    ['whose pointer was given to the window again', { resent: 1 }],
+    ['that ended in any other way', { ended: 'gone' }],
+  ])('a hand-over %s is the one choice for its message', (_which, more) => {
+    const rows = [{ ...unsent, session_id: 's-first', ...more }];
+    expect(refusal({ ...may, rows })).toMatch(/already chose a session/);
+    // Also when an earlier or a later one never left.
+    expect(refusal({ ...may, rows: [...rows, unsent] })).toMatch(/already chose a session/);
+  });
+
   it('never hands over a broadcast posted into a question', () => {
     const said = [ask, ours(2), theirs(3, { messageKind: 'broadcast' })];
     expect(refusal({ ...may, said })).toMatch(/finds no message here/);
@@ -154,6 +185,12 @@ describe('repeated()', () => {
     const byHub = { ...used, id: 2, passed_by: 'hub' as const };
     expect(repeated({ ...may, rows: [byHub] })).toBeNull();
     expect(repeated({ ...may, rows: [used, byHub] })).toBe(used);
+  });
+
+  it('is none whose pointer never left the laptop: `refusal` names that', () => {
+    expect(repeated({ ...may, rows: [unsent] })).toBeNull();
+    const given = { ...unsent, resent: 1 };
+    expect(repeated({ ...may, rows: [given] })).toBe(given);
   });
 });
 
