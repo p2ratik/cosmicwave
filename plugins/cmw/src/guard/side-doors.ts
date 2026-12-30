@@ -10,7 +10,8 @@
 export const SIDE_DOORS =
   /^(?:mcp__terminal__(?!(?:read_terminal|list_terminal_tabs)$)|mcp__ccd_(?!turn__)|mcp__computer-use__|mcp__scheduled-tasks__|(?:mcp__Claude_Browser__preview_start|CronCreate|ScheduleWakeup|RemoteTrigger|Skill)$)/;
 
-/** The one skill a held session needs. The whole name: a project's own folder can be called `cmw`. */
+/** The one skill a held session needs, by its whole name, so that no other skill of a project's own
+ * `cmw` folder passes. One there with this very name may: which of the two loads is not documented. */
 const ANSWERING = 'cmw:mesh-collaboration';
 
 /** Whether hooks.json's list for side doors names the tool, whatever its arguments. */

@@ -52172,15 +52172,18 @@ function relayDeps(session, push, logger) {
 }
 
 // src/guard/hold.ts
-import { readFileSync as readFileSync17, rmSync as rmSync8 } from "node:fs";
+import { readFileSync as readFileSync17, rmSync as rmSync8, statSync as statSync5 } from "node:fs";
 import { join as join19 } from "node:path";
 var HOLD_MS = 10 * 6e4;
+var MAX_BYTES5 = 8192;
 function holdFile(dir, pid) {
   const id = /^[1-9]\d{0,9}$/.exec(String(pid))?.[0];
   return id ? join19(dir, `hold-${id}.json`) : null;
 }
 function readHold(file2) {
   try {
+    const found = statSync5(file2);
+    if (!found.isFile() || found.size > MAX_BYTES5) return null;
     const value = JSON.parse(readFileSync17(file2, "utf8"));
     if (value?.version !== 1 || !Array.isArray(value.threads)) return null;
     const threads = value.threads.filter(
@@ -52194,10 +52197,12 @@ function readHold(file2) {
 var write2 = (file2, { threads, at }) => replaceFile(file2, JSON.stringify({ version: 1, threads, at }));
 function holdThread(dir, pid, thread, now) {
   const file2 = holdFile(dir, pid);
-  if (!file2 || !THREAD_ID.test(thread) || !makeStateDir(dir)) return;
+  const added = [thread].flat().filter((t) => THREAD_ID.test(t));
+  if (!file2 || added.length === 0) return;
+  if (!makeStateDir(dir)) throw new Error("the folder for the hold is not there");
   const old = readHold(file2);
   const open2 = old && isFresh(old.at, now.getTime(), HOLD_MS) ? old.threads : [];
-  write2(file2, { threads: [.../* @__PURE__ */ new Set([...open2, thread])], at: now.toISOString() });
+  write2(file2, { threads: [.../* @__PURE__ */ new Set([...open2, ...added])], at: now.toISOString() });
 }
 function releaseThread(dir, pid, thread) {
   const file2 = holdFile(dir, pid);
@@ -52211,22 +52216,21 @@ function releaseThread(dir, pid, thread) {
 // src/tools/answer-hold.ts
 var refused = (err) => isMeshError(err) && err.code !== "timeout" && err.code !== "unavailable";
 function answerHold(o) {
-  const attempt2 = (thread, change) => {
+  const attempt2 = (threads, change) => {
     try {
       change();
     } catch (err) {
-      o.logger.warn({ err, thread }, "could not change the answer hold");
+      o.logger.warn({ err, threads }, "could not change the answer hold");
     }
   };
   const release = (raw) => {
     const id = parseId("thread", raw);
     const thread = id === null ? raw : formatId("thread", id);
-    attempt2(thread, () => releaseThread(o.dir, o.pid, thread));
+    attempt2([thread], () => releaseThread(o.dir, o.pid, thread));
   };
   return {
     open: (threads) => {
-      if (o.marked) return;
-      for (const t of threads) attempt2(t, () => holdThread(o.dir, o.pid, t, /* @__PURE__ */ new Date()));
+      if (!o.marked) attempt2(threads, () => holdThread(o.dir, o.pid, threads, /* @__PURE__ */ new Date()));
     },
     answering: async (thread, status, send) => {
       const answer = status !== "working" && status !== "info";

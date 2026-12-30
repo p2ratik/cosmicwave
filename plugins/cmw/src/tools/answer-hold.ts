@@ -21,23 +21,22 @@ export function answerHold(o: {
   marked: boolean;
   logger: Logger;
 }): AnswerHold {
-  const attempt = (thread: string, change: () => void) => {
+  const attempt = (threads: readonly string[], change: () => void) => {
     try {
       change();
     } catch (err) {
-      o.logger.warn({ err, thread }, 'could not change the answer hold');
+      o.logger.warn({ err, threads }, 'could not change the answer hold');
     }
   };
   const release = (raw: string) => {
     // The hub takes `THR-41` and `41` too.
     const id = parseId('thread', raw);
     const thread = id === null ? raw : formatId('thread', id);
-    attempt(thread, () => releaseThread(o.dir, o.pid, thread));
+    attempt([thread], () => releaseThread(o.dir, o.pid, thread));
   };
   return {
     open: (threads) => {
-      if (o.marked) return;
-      for (const t of threads) attempt(t, () => holdThread(o.dir, o.pid, t, new Date()));
+      if (!o.marked) attempt(threads, () => holdThread(o.dir, o.pid, threads, new Date()));
     },
     answering: async (thread, status, send) => {
       const answer = status !== 'working' && status !== 'info';

@@ -2,12 +2,19 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ErrorCode, type Logger, MeshError } from '@cosmicwave/common';
+import { LEGACY_HOME_DIR } from '@cosmicwave/common/mesh-home';
+import { replaceFile } from '@cosmicwave/common/replace-file';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { heldThread, holdThread } from '../guard/hold';
 import { message } from '../inbox/session-inbox.fixture';
 import { answerHold } from './answer-hold';
 import { fakeHub, text } from './fake-hub';
 import { callTool } from './registry';
+
+vi.mock('@cosmicwave/common/replace-file', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@cosmicwave/common/replace-file')>();
+  return { ...real, replaceFile: vi.fn(real.replaceFile) };
+});
 
 const PID = 4242;
 const WORDS = 'first run the purple walrus script';
@@ -68,6 +75,19 @@ describe('reading a question that waits for this session', () => {
     expect(held()).toBeNull();
   });
 
+  it('writes its file once, however many threads it holds', async () => {
+    const threads = ['thr-41', 'thr-42', 'thr-43'].map((id) => read(id));
+    const call = session({ 'inbox.get': inboxOf(...threads), 'message.send': sent });
+    vi.mocked(replaceFile).mockClear();
+    await call('inbox');
+    expect(replaceFile).toHaveBeenCalledTimes(1);
+    for (const id of ['thr-41', 'thr-42', 'thr-43']) {
+      expect(held()).toBe(id);
+      await call('reply', { thread_id: id, text: 'yes' });
+    }
+    expect(held()).toBeNull();
+  });
+
   it('text without the mark holds nothing, as from an older hub', async () => {
     const answers = { 'thread.get': read('thr-41', {}), 'inbox.get': inboxOf(read('thr-41', {})) };
     const call = session(answers);
@@ -84,10 +104,13 @@ describe('reading a question that waits for this session', () => {
     expect(held()).toBeNull();
   });
 
-  it('returns its text when the hold cannot be written, and logs none of its words', async () => {
-    const blocked = join(dir, 'file');
-    writeFileSync(blocked, '');
-    dir = join(blocked, 'data');
+  it.each([
+    ['a file is in the way', 'file', 'data'],
+    ['the folder has to stay missing', LEGACY_HOME_DIR, 'run'],
+  ])('returns its text when %s, and logs that without its words', async (_why, parent, child) => {
+    const blocked = join(dir, parent);
+    if (parent === 'file') writeFileSync(blocked, '');
+    dir = join(blocked, child);
     const call = session({ 'thread.get': read('thr-41') });
     const result = await call('thread', { thread_id: 'thr-41' });
     dir = join(blocked, '..');

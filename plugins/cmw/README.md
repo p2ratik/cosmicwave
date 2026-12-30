@@ -213,11 +213,13 @@ after `/clear` and after compaction, and `activate` repeats them.
 **The worktree guard** is `dist/guard.js`, a `PreToolUse` hook on edits, Bash, PowerShell, Monitor,
 `EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents` and `activate`, and on the
 tools that only a held session is refused (next point).
-- Claude Code runs it in every session, which costs a `node` start (about 50–100 ms) per edit,
-  shell call, subagent, workflow or skill call, and per call of the desktop app's own tools, its
-  terminal, computer control and scheduling. Outside the mesh window it does one thing: while a
-  private session has a teammate's question open, it refuses that session these tools until it replies,
-  you type a prompt or 10 minutes pass ([what this can't stop](../../docs/security.md#the-answer-hold)).
+- Claude Code runs it in every session, which costs about one start of `node`, whatever that takes on
+  your laptop, per edit, shell call, subagent, workflow or skill call, and per call of the desktop
+  app's own tools (not its task list), its terminal (not reading it), starting a preview, computer
+  control and scheduling. Outside the mesh window it does one thing: while a private session has a
+  teammate's question open, it refuses that session all of these tools but `ListAgents`, `activate`
+  and the skill `cmw:mesh-collaboration`, until it replies, you type a prompt or 10 minutes pass
+  ([what this can't stop](../../docs/security.md#the-answer-hold)).
 - In the window it refuses edits outside its mesh worktrees, and in every mode any command that
   names a secret file, or transcripts, typed prompts, file history, session records or plugins' data
   in Claude's folder, prints a stored credential, dumps the whole environment or reads a

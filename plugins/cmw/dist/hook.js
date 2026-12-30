@@ -68,7 +68,7 @@ function hookAgentId(env, home) {
 }
 
 // src/guard/hold.ts
-import { readFileSync as readFileSync4, rmSync as rmSync3 } from "node:fs";
+import { readFileSync as readFileSync4, rmSync as rmSync3, statSync } from "node:fs";
 import { join as join4 } from "node:path";
 
 // ../../packages/common/src/replace-file.ts
@@ -311,7 +311,7 @@ function promptContext({
 }
 
 // src/resume/claude-session.ts
-import { readdirSync as readdirSync2, readFileSync as readFileSync5, renameSync as renameSync3, rmSync as rmSync4, statSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { readdirSync as readdirSync2, readFileSync as readFileSync5, renameSync as renameSync3, rmSync as rmSync4, statSync as statSync2, writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join5 } from "node:path";
 var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var RECORD_MAX_AGE_MS = 24 * 36e5;
@@ -356,7 +356,7 @@ function pruneSessionRecords(dir, now) {
   for (const name of names) {
     try {
       const file = join5(dir, name);
-      if (now - statSync(file).mtimeMs > RECORD_MAX_AGE_MS) rmSync4(file, { force: true });
+      if (now - statSync2(file).mtimeMs > RECORD_MAX_AGE_MS) rmSync4(file, { force: true });
     } catch {
     }
   }
@@ -364,7 +364,7 @@ function pruneSessionRecords(dir, now) {
 
 // src/telemetry/events-file.ts
 import { randomUUID } from "node:crypto";
-import { appendFileSync, readdirSync as readdirSync3, readFileSync as readFileSync6, statSync as statSync2, unlinkSync } from "node:fs";
+import { appendFileSync, readdirSync as readdirSync3, readFileSync as readFileSync6, statSync as statSync3, unlinkSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { join as join6 } from "node:path";
 var MAX_EVENTS_FILE_BYTES = 256 * 1024;
@@ -388,7 +388,7 @@ function appendEvent(dataDir, event, agent = null) {
     if (agent !== null && !PARTICIPANT_ID.test(agent)) return;
     const name = agent === null ? `${process.pid}` : `${agent}-${process.pid}`;
     const file = join6(dataDir, `events-${name}.jsonl`);
-    const size = statSync2(file, { throwIfNoEntry: false })?.size;
+    const size = statSync3(file, { throwIfNoEntry: false })?.size;
     const full = size === void 0 ? waiting(dataDir, agent) >= MAX_EVENT_FILES : size >= MAX_EVENTS_FILE_BYTES;
     if (full || !makeStateDir(dataDir)) return;
     appendFileSync(file, `${JSON.stringify(event)}

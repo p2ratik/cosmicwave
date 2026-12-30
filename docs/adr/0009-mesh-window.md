@@ -106,6 +106,8 @@ the agent's team work (tasks, reviews, teammates' questions). Every other sessio
   - The plugin's `PreToolUse` hook, `dist/guard.js`, acts only when the marker is set. It denies
     edits outside a registered `.claude/worktrees/mesh-*` worktree, and inside `~/.cosmicwave` or
     any `.git`. It asks before any Bash command that isn't one of its exact forms. It never allows.
+    (Since then it also acts in a private session while a teammate's question is open there: see
+    [the answer hold](../security.md#the-answer-hold).)
   - A hook's deny or ask outranks every allow rule and mode, so both layers must agree before
     anything runs without a prompt. The one exception is an installed mod: without managed settings
     or a Team or Enterprise login, a mod can approve a call the guard denied or asked about

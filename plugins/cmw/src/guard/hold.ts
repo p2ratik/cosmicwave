@@ -1,5 +1,5 @@
 // Built-ins only: the guard and the hook bundles import this; the MCP server does too.
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { replaceFile } from '@cosmicwave/common/replace-file';
 import { isFresh, makeStateDir } from '../pull/state';
@@ -16,6 +16,10 @@ import { sideDoor } from './side-doors';
 
 /** How long a hold lasts after the last read that set it. */
 export const HOLD_MS = 10 * 60_000;
+
+/** A hold is far smaller. A huge file must not keep the guard busy until its hook times out, which
+ * blocks an edit. */
+const MAX_BYTES = 8_192;
 
 export const HELD_TOOLS = [
   'Edit',
@@ -42,9 +46,11 @@ function holdFile(dir: string, pid: unknown): string | null {
   return id ? join(dir, `hold-${id}.json`) : null;
 }
 
-/** What the file holds; null when it is missing, malformed or names no thread. */
+/** What the file holds; null when it is missing, too large, malformed or names no thread. */
 function readHold(file: string): Hold | null {
   try {
+    const found = statSync(file);
+    if (!found.isFile() || found.size > MAX_BYTES) return null;
     const value = JSON.parse(readFileSync(file, 'utf8'));
     if (value?.version !== 1 || !Array.isArray(value.threads)) return null;
     const threads = value.threads.filter(
@@ -59,13 +65,21 @@ function readHold(file: string): Hold | null {
 const write = (file: string, { threads, at }: Hold): void =>
   replaceFile(file, JSON.stringify({ version: 1, threads, at }));
 
-/** Holds the session for this thread too, and starts its 10 minutes anew. Throws when it can't. */
-export function holdThread(dir: string, pid: unknown, thread: string, now: Date): void {
+/** Holds the session for this thread, or these, too, and starts its 10 minutes anew. Throws when it
+ * can't. */
+export function holdThread(
+  dir: string,
+  pid: unknown,
+  thread: string | readonly string[],
+  now: Date,
+): void {
   const file = holdFile(dir, pid);
-  if (!file || !THREAD_ID.test(thread) || !makeStateDir(dir)) return;
+  const added = [thread].flat().filter((t) => THREAD_ID.test(t));
+  if (!file || added.length === 0) return;
+  if (!makeStateDir(dir)) throw new Error('the folder for the hold is not there');
   const old = readHold(file);
   const open = old && isFresh(old.at, now.getTime(), HOLD_MS) ? old.threads : [];
-  write(file, { threads: [...new Set([...open, thread])], at: now.toISOString() });
+  write(file, { threads: [...new Set([...open, ...added])], at: now.toISOString() });
 }
 
 /** The thread is answered; with none left the hold ends. Throws when the file can't be changed. */

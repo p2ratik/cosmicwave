@@ -1012,9 +1012,10 @@ function guardEvent(input2, d) {
 }
 
 // src/guard/hold.ts
-import { readFileSync as readFileSync8, rmSync as rmSync3 } from "node:fs";
+import { readFileSync as readFileSync8, rmSync as rmSync3, statSync as statSync2 } from "node:fs";
 import { join as join4 } from "node:path";
 var HOLD_MS = 10 * 6e4;
+var MAX_BYTES2 = 8192;
 var HELD_TOOLS = [
   "Edit",
   "Write",
@@ -1034,6 +1035,8 @@ function holdFile(dir, pid) {
 }
 function readHold(file) {
   try {
+    const found = statSync2(file);
+    if (!found.isFile() || found.size > MAX_BYTES2) return null;
     const value = JSON.parse(readFileSync8(file, "utf8"));
     if (value?.version !== 1 || !Array.isArray(value.threads)) return null;
     const threads = value.threads.filter(
@@ -1095,7 +1098,7 @@ function hookOutput(d) {
 
 // src/telemetry/events-file.ts
 import { randomUUID } from "node:crypto";
-import { appendFileSync, readdirSync as readdirSync4, readFileSync as readFileSync10, statSync as statSync2, unlinkSync as unlinkSync2 } from "node:fs";
+import { appendFileSync, readdirSync as readdirSync4, readFileSync as readFileSync10, statSync as statSync3, unlinkSync as unlinkSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { join as join6 } from "node:path";
 
@@ -1166,7 +1169,7 @@ function appendEvent(dataDir, event, agent = null) {
     if (agent !== null && !PARTICIPANT_ID.test(agent)) return;
     const name = agent === null ? `${process.pid}` : `${agent}-${process.pid}`;
     const file = join6(dataDir, `events-${name}.jsonl`);
-    const size = statSync2(file, { throwIfNoEntry: false })?.size;
+    const size = statSync3(file, { throwIfNoEntry: false })?.size;
     const full = size === void 0 ? waiting(dataDir, agent) >= MAX_EVENT_FILES : size >= MAX_EVENTS_FILE_BYTES;
     if (full || !makeStateDir(dataDir)) return;
     appendFileSync(file, `${JSON.stringify(event)}
@@ -1204,11 +1207,11 @@ function writeGuardStamp(dir, now, version) {
 
 // src/work/pin.ts
 import { join as join8 } from "node:path";
-var MAX_BYTES2 = 1024;
+var MAX_BYTES3 = 1024;
 var fileIn = (dir) => join8(dir, "hand-over.json");
 function readPin(dir) {
   try {
-    const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES2) ?? "");
+    const pin = JSON.parse(smallLine(fileIn(dir), MAX_BYTES3) ?? "");
     return pin.version === 1 && pin.level === "answer" ? "answer" : "off";
   } catch (error) {
     return error.code === "ENOENT" ? null : "off";

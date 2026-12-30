@@ -1217,10 +1217,11 @@ steers.
     refuses counts too, because a closed thread keeps its mark. With no answer from the hub at all the
     hold stays;
   - the owner types a prompt. One that starts as a cross-session message, a channel push or a
-    background task's report doesn't count, nor does an input the hook can't read;
+    background task's report doesn't count, nor does an input the hook can't read. What the last two
+    look like to the hook has not been seen (below);
   - 10 minutes after the last read that set it.
 - **The mesh window is never held.** The guard there keeps its own rules.
-- **It fails open.** A missing or broken file, no `CLAUDE_PID`, a call the guard can't read within 30
+- **It fails open.** A missing, broken or oversized file, no `CLAUDE_PID`, a call the guard can't read within 30
   seconds, or any error lets the call through: a mistake would block the owner's own work. (A guard
   that can't start at all still blocks edits and shell calls, as in every session.)
 
@@ -1240,11 +1241,16 @@ steers.
 - **Text without the mark:** an older hub sends none, and other words of teammates (a task, a review, an
   excerpt of `thread_search`) carry none.
 - **A tool under a new name.** The list is of names known today.
+- **A skill with the passing name.** A hostile repository could hold a nested folder
+  `cmw/.claude/skills/mesh-collaboration`, whose skill may get the same full name as the plugin's.
+  Claude Code doesn't document which of the two then loads.
 
 **Not tried live:** that Claude Code stops each of these tools at the hook's refusal, that its matcher
 reads the pattern as documented, and that the hook, the guard and the MCP server get the same data
 folder. The process id is known to match on Windows only; elsewhere a wrong one lets every call
-through.
+through. Nor has anyone seen what a channel push or a background task's report looks like to the prompt
+hook. If one doesn't start with `<channel ` or `<task-notification`, it counts as the owner's prompt, so
+work the session started itself could end the hold.
 
 **Cost.** Each call of a tool in the pattern now starts the guard, in every session, as an edit or a
 command already did.

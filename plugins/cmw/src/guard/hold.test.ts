@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { LEGACY_HOME_DIR } from '@cosmicwave/common/mesh-home';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   clearHold,
@@ -136,6 +137,24 @@ describe('the hold file', () => {
     rmSync(file());
     mkdirSync(file());
     expect(heldThread(dir, PID, after(0))).toBeNull();
+  });
+
+  it('a file larger than a hold can be is not read, and holds nothing', () => {
+    const good = JSON.stringify({ version: 1, threads: ['thr-41'], at: NOW.toISOString() });
+    writeFileSync(file(), good + ' '.repeat(4_000));
+    expect(heldThread(dir, PID, after(0))).toBe('thr-41');
+    writeFileSync(file(), good + ' '.repeat(20_000));
+    expect(heldThread(dir, PID, after(0))).toBeNull();
+    // the most threads one inbox call returns stay well under it
+    const many = Array.from({ length: 50 }, (_, i) => `thr-${100_000_000_000 + i}`);
+    holdThread(dir, PID, many, NOW);
+    expect(heldThread(dir, PID, after(0))).toBe(many[0]);
+  });
+
+  it('says so when the folder has to stay missing', () => {
+    const moved = join(dir, LEGACY_HOME_DIR, 'run');
+    expect(() => holdThread(moved, PID, 'thr-41', NOW)).toThrow('folder');
+    expect(existsSync(moved)).toBe(false);
   });
 
   it('only a thread id is ever read from it, or written to it', () => {
