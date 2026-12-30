@@ -126,6 +126,7 @@ export function createDispatchHarness(
     messaging: h.messaging,
     sessions,
     control: h.control,
+    transport,
   }).service;
   handOverService = handOvers;
   h.messaging.setPageReader((...page) => handOvers.read(...page));
@@ -134,6 +135,7 @@ export function createDispatchHarness(
   h.messaging.setReleasedReader((...read) => sessions.readReleased(...read));
   dispatcher = new SessionDispatcher({
     sessions,
+    handOvers,
     messaging: h.messaging,
     transport,
     logger: h.ctx.logger,

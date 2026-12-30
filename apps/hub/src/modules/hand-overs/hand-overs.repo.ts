@@ -175,6 +175,13 @@ export class HandOversRepo {
     );
   }
 
+  /** For a closed row whose pointer may have got there, whatever its ending says. */
+  oweWithdrawal(id: number): void {
+    this.#db.run('UPDATE hand_overs SET withdraw = 1 WHERE id = $id AND ended_at IS NOT NULL', {
+      id,
+    });
+  }
+
   /** The window dropped these rows' pointers. */
   withdrawn(ids: number[]): void {
     this.#db.run(

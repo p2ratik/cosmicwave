@@ -145,8 +145,9 @@ pending until the plugin acks. Why: [ADR 0006](adr/0006-per-session-delivery.md)
   Claude Code (`{ delivered: [] }` after it pushed a check). The hub chose the reply subject,
   `{p}.ack.{agent}.<token>`. It keeps only ids it sent, and a malformed reply counts as a failure.
   A relay's ack is `{ delivered: [], forwarded, reason }` (`reason` up to 200
-  characters). A withdrawal's is `{ delivered: [], withdrawn }`; `withdrawn: false` means a pointer's
-  file was in use, so the hub asks again.
+  characters). A withdrawal's is `{ delivered: [], withdrawn }`. Only `withdrawn: true` means done:
+  `false` (a pointer's file was in use), an ack without the field, or one the hub can't read means
+  the hub asks again.
 - **Released:** a `SessionDelivery` to a mesh window on 0.6.0 or later may carry
   `released: { bySession, closedAt, claudeSessionId }`: the thread's private asker has closed (see
   [Closed askers](#closed-askers)). `claudeSessionId` is null when the hub never learned it.
@@ -397,6 +398,22 @@ logs the answer and relies on nothing else: the private session's prompt hook ke
 unread threads until it reads them (for a teammate's question, until it replies). The hook finds
 that session by its Claude Code process (the MCP server's parent), which is verified on Windows; on Linux and macOS it relies on the MCP
 server being a child of the Claude Code process.
+
+A hand-over has a pointer of its own (`apps/hub/src/modules/hand-overs/pointers.ts`), with
+`handOver` set. The window's plugin sends the first one itself, right after `session.hand_over`. The
+hub sends it, at its next tick, to the longest-active ready push window on 0.10.0 or later when it is
+owed one: after a pause or a hub restart, every open hand-over is. While the session isn't live, or
+the mesh is paused, it waits. `forwarded: false` ends the hand-over as `refused`; with no answer the
+hub tries again at the next tick.
+
+When a hand-over ends, the hub has that window drop its pointer, so that a session isn't sent to a
+question that is closed. It asks at each tick (also while the mesh is paused) and before it delivers
+anything to the agent, naming up to 100 messages at a time, until the window confirms:
+- After `withdrawn: false` it asks for each message alone. A thread whose pointer is not confirmed
+  gets no delivery and no other pointer; the agent's other threads do.
+- With no answer in the time a delivery has, the window counts as away, as after a failed delivery.
+- A window before 0.10.0 is not asked, and nothing waits for it or for a window that isn't running.
+  The next newer window is asked first, before anything is delivered to it.
 
 ### Closed askers
 

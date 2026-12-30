@@ -186,6 +186,42 @@ describe('NatsSessionTransport', () => {
     }
   });
 
+  it('sends a withdrawal; only `withdrawn: true` counts as done', async () => {
+    const ids = [relay.messageId];
+    const { nc, requests } = fakeNats(() => [], undefined, { withdrawn: true });
+    const transport = new NatsSessionTransport(nc, 'mesh', logger);
+    expect(await transport.withdraw('bob-agent', 's-win000000001', ids)).toBe(true);
+    expect(requests[0]).toMatchObject({
+      subject: 'mesh.session.bob-agent.s-win000000001',
+      body: { type: 'withdraw', messageIds: ids },
+      noMux: true,
+    });
+    for (const extra of [{ withdrawn: false }, {}, { withdrawn: 'yes' }]) {
+      const other = new NatsSessionTransport(
+        fakeNats(() => [], undefined, extra).nc,
+        'mesh',
+        logger,
+      );
+      expect(await other.withdraw('bob-agent', 's-win000000001', ids)).toBe(false);
+    }
+  });
+
+  it('gives a withdrawal no more time than a delivery', async () => {
+    const limits: number[] = [];
+    const nc = {
+      info: { max_payload: 1024 * 1024 },
+      request: async (_subject: string, _data: string, opts: { timeout: number }) => {
+        limits.push(opts.timeout);
+        throw new Error('timeout');
+      },
+    } as unknown as NatsConnection;
+    const transport = new NatsSessionTransport(nc, 'mesh', logger);
+    await expect(transport.send('bob-agent', 'ses-1', messages(1))).rejects.toThrow('timeout');
+    const ids = [relay.messageId];
+    await expect(transport.withdraw('bob-agent', 'ses-1', ids)).rejects.toThrow('timeout');
+    expect(limits).toEqual([5000, 5000]);
+  });
+
   it('keeps each delivery under the payload limit', () => {
     const big = messages(3, 'x'.repeat(1000));
     expect(deliveryChunks(big, 2500).map((c) => c.map((m) => m.id))).toEqual([

@@ -46632,7 +46632,10 @@ var SessionAck = external_exports.object({
   delivered: external_exports.array(external_exports.string()),
   forwarded: external_exports.boolean().optional(),
   reason: external_exports.string().max(200).optional(),
-  /** On a `withdraw`: false when a pointer's file was in use, so the hub asks again. */
+  /**
+   * On a `withdraw`: true once every pointer it names is dropped. False (a pointer's file was in
+   * use) or absent is not done: the hub asks again and holds that thread's messages back.
+   */
   withdrawn: external_exports.boolean().optional()
 });
 

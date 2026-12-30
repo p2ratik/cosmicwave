@@ -37,6 +37,12 @@ export interface HandOvers {
   sessionsChanged(): void;
   /** Whether the session may answer in the thread and do nothing else for it. */
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean;
-  /** Before a flush delivers. Returns the threads that must wait this time. */
-  prepare(agentId: string, waiting: readonly SessionDelivery[]): Promise<ReadonlySet<string>>;
+  /**
+   * Before a flush delivers: takes back the pointers of hand-overs that ended. Resolves with the
+   * threads that must wait this time; null when there is nothing to wait for. Never fails.
+   */
+  prepare(
+    agentId: string,
+    waiting: readonly SessionDelivery[],
+  ): Promise<ReadonlySet<string>> | null;
 }

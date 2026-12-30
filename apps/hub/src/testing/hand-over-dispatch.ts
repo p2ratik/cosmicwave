@@ -121,6 +121,19 @@ export function createHandOverDispatch() {
     await h.outbox.flush();
     return { t, q, row: handOver(t) };
   };
+  /** So many questions handed to `p`, whose hand-overs then ran out with a message waiting. */
+  const returned = async (n = 1) => {
+    const made: Array<{ t: number; q: string; waits: string }> = [];
+    for (let i = 0; i < n; i += 1) {
+      const { t, q } = await handed();
+      made.push({ t, q: q.id, waits: h.reply(t).id });
+    }
+    await h.outbox.flush();
+    for (const { t } of made) repo.close(row(t).id, 'returned', h.clock.now().toISOString());
+    return made;
+  };
+  /** The messages whose pointers the window was asked to drop, by request. */
+  const withdrawn = () => h.transport.withdrawals.map((x) => x.messageIds);
 
   /** The hand-overs that ended, as the timeline got them. */
   const endings = () =>
@@ -181,6 +194,8 @@ export function createHandOverDispatch() {
     row,
     open,
     handed,
+    returned,
+    withdrawn,
     endings,
     waiting,
     pushedTo,

@@ -225,6 +225,10 @@ function badTarget(target: RouteSession | undefined): string | null {
     : 'That session cannot be reached now, so choose another or ask your human.';
 }
 
+/** A window that can carry a pointer and drop it again. */
+export const carries = (s: RouteSession): boolean =>
+  s.meshWindow && ready(s) && isAtLeast(s.clientVersion, HAND_OVER_MIN_VERSION);
+
 export interface FollowUpFacts extends QuestionFacts {
   /** The thread's newest row for this agent. */
   last: HandOverRow;
@@ -255,15 +259,8 @@ export function followUp(facts: FollowUpFacts): Said | null {
   if (facts.level === 'off' || facts.ownerWaiting || facts.externalSince) return null;
   if (notAQuestion(facts)) return null;
   if (!sessions.some((s) => s.id === last.session_id && isPrivate(s))) return null;
-  // A window that can carry the pointer and drop it again, and that holds the thread if anyone does.
-  const carrier = sessions.some(
-    (s) =>
-      s.meshWindow &&
-      ready(s) &&
-      isAtLeast(s.clientVersion, HAND_OVER_MIN_VERSION) &&
-      (holder === null || holder === s.id),
-  );
-  if (!carrier) return null;
+  // Its window holds the thread if anyone does.
+  if (!sessions.some((s) => carries(s) && (holder === null || holder === s.id))) return null;
 
   const open = facts.batch.filter((m) => canPass(m) && m.seq > reach(last));
   const [oldest] = open;

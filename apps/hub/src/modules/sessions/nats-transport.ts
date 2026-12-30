@@ -125,6 +125,13 @@ export class NatsSessionTransport implements SessionTransport {
     return { forwarded, reason };
   }
 
+  /** Only a plain yes counts: an ack without the field, or one the hub cannot read, is not one. */
+  async withdraw(agentId: string, sessionId: string, messageIds: string[]): Promise<boolean> {
+    const body: SessionInbound = { type: 'withdraw', messageIds };
+    const reply = await this.#ask(agentId, sessionId, JSON.stringify(body));
+    return SessionAck.safeParse(readJson(reply)).data?.withdrawn === true;
+  }
+
   expired(agentId: string, sessionId: string): void {
     const body: SessionInbound = { type: 'expired' };
     this.#nc.publish(this.#subjects.session(agentId, sessionId), JSON.stringify(body));

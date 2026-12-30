@@ -1,21 +1,15 @@
 import { MeshError, MINUTE_MS } from '@cosmicwave/common';
 import type { HandOverLevel } from '@cosmicwave/common/hand-over';
-import type { HandOverEnding, MeshMessage, RpcResult } from '@cosmicwave/protocol';
+import type { HandOverEnding, RpcResult, SessionDelivery } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
-import type {
-  Below,
-  ControlService,
-  HandOvers,
-  MessagingService,
-  Said,
-  SessionsService,
-} from '../../contracts';
+import type { Below, HandOvers, Said } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
 import type { RouteSession } from '../sessions/routing';
 import { leftOpen, noAnswerYet, passedOn, tellAgent, tellOthers } from './endings';
 import { type HandOverRow, HandOversRepo } from './hand-overs.repo';
 import { leavesNoGap } from './pages';
+import { messageOf, Pointers, type PointersDeps, pointerOf } from './pointers';
 import { effectOf } from './posted';
 import {
   endOf,
@@ -29,11 +23,7 @@ import {
   toPass,
 } from './rules';
 
-export interface HandOversDeps {
-  messaging: MessagingService;
-  sessions: SessionsService;
-  control: ControlService;
-}
+export type HandOversDeps = PointersDeps;
 
 /** What `session.hand_over` asks, with the ids the router verified. */
 export interface HandOverCall {
@@ -56,12 +46,17 @@ export class HandOversService implements HandOvers {
   readonly #ctx: HubContext;
   readonly #deps: HandOversDeps;
   readonly #repo: HandOversRepo;
+  readonly #pointers: Pointers;
   readonly #since: number;
 
   constructor(ctx: HubContext, deps: HandOversDeps) {
     this.#ctx = ctx;
     this.#deps = deps;
     this.#repo = new HandOversRepo(ctx.db);
+    // Nothing else tells a window that handed the thread over that its pointer did not go.
+    this.#pointers = new Pointers(ctx, deps, this.#repo, (row) =>
+      this.#end(row, 'refused', null, row.passed_by === 'window'),
+    );
     this.#since = this.#now().getTime();
   }
 
@@ -157,6 +152,7 @@ export class HandOversService implements HandOvers {
   tick(): void {
     if (this.#deps.control.isPaused()) this.refresh();
     else this.#sweep(() => true);
+    this.#pointers.tick();
   }
 
   /** Every open row gets its full time again, and its pointer is owed again. */
@@ -172,8 +168,8 @@ export class HandOversService implements HandOvers {
     return false;
   }
 
-  async prepare(): Promise<ReadonlySet<string>> {
-    return new Set();
+  prepare(agentId: string, waiting: readonly SessionDelivery[]) {
+    return this.#pointers.prepare(agentId, waiting);
   }
 
   /** Each row in its own transaction: one that fails stays open for the next tick, alone. */
@@ -249,27 +245,13 @@ export class HandOversService implements HandOvers {
 
   /** `open` by what holds now: an ending that nothing has recorded yet is an ending too. */
   #passed(row: HandOverRow, facts: HandOverFacts, again: boolean): Passed {
-    const message = this.#message(row);
     const sessions = this.#heard(facts.sessions);
     const now = this.#now().toISOString();
     return {
-      relay: {
-        type: 'relay',
-        threadId: threadKey(row.thread_id),
-        messageId: message.id,
-        from: message.from.id,
-        forSession: row.session_id,
-        handOver: { returnMinutes: this.#minutes() },
-      },
+      relay: pointerOf(this.#deps.messaging, row, this.#minutes()),
       open: row.ended_at === null && endOf(row, { ...facts, sessions, now }) === null,
       repeated: again,
     };
-  }
-
-  #message(row: HandOverRow): MeshMessage {
-    const message = this.#deps.messaging.messageAt(row.message_seq);
-    if (!message) throw new MeshError('internal', 'A hand-over names a message that is gone');
-    return message;
   }
 
   /** Last in its transaction: the event store has its own, and a call that failed records nothing. */
@@ -277,7 +259,7 @@ export class HandOversService implements HandOvers {
     recordHub(this.#ctx, row.agent_id, row.session_id, {
       kind: 'hand_over',
       thread: threadKey(row.thread_id),
-      message: this.#message(row).id,
+      message: messageOf(this.#deps.messaging, row).id,
       by: row.passed_by,
       phase,
     });

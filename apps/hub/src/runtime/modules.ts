@@ -61,8 +61,8 @@ export function buildModules(
   transport: IngestTransport | null,
   nats: {
     kick: ((agentId: string) => Promise<void>) | null;
-    /** Reaches sessions for activation checks; absent without NATS. */
-    sessionTransport?: Pick<SessionTransport, 'check'> | null;
+    /** Reaches sessions for activation checks and hand-over pointers; absent without NATS. */
+    sessionTransport?: Pick<SessionTransport, 'check' | 'relay' | 'withdraw'> | null;
   },
   http: { health?: () => Promise<{ ok: boolean }> } = {},
 ): BuiltModules {
@@ -112,6 +112,7 @@ export function buildModules(
     messaging: messaging.service,
     sessions,
     control: control.service,
+    transport: nats.sessionTransport ?? null,
   });
   handOverService = handOvers.service;
   messaging.service.setPageReader((...page) => handOvers.service.read(...page));

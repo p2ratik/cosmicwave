@@ -94,7 +94,10 @@ export const SessionAck = z.object({
   delivered: z.array(z.string()),
   forwarded: z.boolean().optional(),
   reason: z.string().max(200).optional(),
-  /** On a `withdraw`: false when a pointer's file was in use, so the hub asks again. */
+  /**
+   * On a `withdraw`: true once every pointer it names is dropped. False (a pointer's file was in
+   * use) or absent is not done: the hub asks again and holds that thread's messages back.
+   */
   withdrawn: z.boolean().optional(),
 });
 export type SessionAck = z.infer<typeof SessionAck>;
