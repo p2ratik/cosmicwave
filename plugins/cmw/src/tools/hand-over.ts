@@ -34,13 +34,15 @@ const NOT_LISTED = `That session is not among the sessions that can be asked now
 
 const OLD_HUB = `This hub cannot hand over yet; ${AS_BEFORE}.`;
 const SILENT = `The hub did not answer, so nothing was handed over: ${AS_BEFORE}.`;
-const SILENT_AFTER = `The hub did not answer, so it may have noted the hand-over, but no pointer went. Call hand_over again with the same session: that is safe. If it stays silent, ${AS_BEFORE}.`;
 const UNREADABLE = `The hub's answer can't be read, so nothing was handed over: ${AS_BEFORE}.`;
-const UNREADABLE_AFTER = "The hub's answer can't be read, so no pointer went.";
+/** The hub may have a row now, or had it from an earlier call that the session is answering. */
+const AGAIN = `This call sent no pointer, but the hub may have noted the hand-over. Call hand_over again with the same session: that is safe. If that does not help, the thread comes back to you by itself; ${AS_BEFORE}.`;
+const SILENT_AFTER = `The hub did not answer. ${AGAIN}`;
+const UNREADABLE_AFTER = `The hub's answer can't be read. ${AGAIN}`;
 const NOT_SENT =
   'Nothing was handed over: the pointer to that session could not be sent from this laptop.';
 const ENDED =
-  'That hand-over has already ended, so no pointer went. Read the thread: if the question still waits, answer it yourself or ask your human.';
+  'That hand-over has already ended, so this call sent no pointer. Read the thread: if the question still waits, answer it yourself or ask your human.';
 
 /** What this laptop has for a hand-over now. */
 interface Laptop {
@@ -96,15 +98,15 @@ function failure(err: unknown, silent: string): Error | null {
 type Hub = ToolDeps['hub'];
 type Passed = NonNullable<RpcResult<'session.hand_over'>['passed']>;
 
-/** Ends the hub's row, because no pointer goes; says where the thread is now. */
-async function takeBack(hub: Hub, { logger }: WindowRelayDeps, threadId: string, minutes?: number) {
+/** Ends the hub's row, because its pointer could not be pushed; says where the thread is now. */
+async function takeBack(hub: Hub, { logger }: WindowRelayDeps, relay: SessionRelay) {
+  const { threadId, handOver } = relay;
   try {
     await hub.call('session.hand_over_undo', { threadId });
     return 'The thread is back with you: answer it yourself or ask your human.';
   } catch (err) {
     logger.warn({ err, thread: threadId }, 'could not take a hand-over back');
-    const within = minutes ? ` within ${minutes} minutes` : ' after a while';
-    return `The hub could not be told, so the thread comes back to you by itself${within}; ${AS_BEFORE}.`;
+    return `The hub could not be told, so the thread comes back to you by itself within ${handOver?.returnMinutes} minutes; ${AS_BEFORE}.`;
   }
 }
 
@@ -136,7 +138,9 @@ export const handOverTools = [
           throw failure(err, SILENT) ?? new ToolRefusal(UNREADABLE);
         }
         if (!may) throw new ToolRefusal(UNREADABLE);
-        return listText(sessionsNow(here, work.conversation()), here);
+        // Anew: records were written while the hub answered, and by an older clock they are no records.
+        const now = laptop(relay());
+        return listText(sessionsNow(now, work.conversation()), now);
       }
 
       if (!sessionsNow(here, work.conversation()).some((s) => s.session === session)) {
@@ -147,12 +151,10 @@ export const handOverTools = [
         const named = { ...params, sessionId: session };
         passed = (await hub.call('session.hand_over', named, withKey(key))).passed;
       } catch (err) {
-        const known = failure(err, SILENT_AFTER);
-        if (known) throw known;
-        passed = null;
+        throw failure(err, SILENT_AFTER) ?? new ToolRefusal(UNREADABLE_AFTER);
       }
       if (!passed || !fits(passed, threadId, session)) {
-        throw new ToolRefusal(`${UNREADABLE_AFTER} ${await takeBack(hub, here.relay, threadId)}`);
+        throw new ToolRefusal(UNREADABLE_AFTER);
       }
       if (!passed.open) return ENDED;
       return sendPointer(passed.relay, relay(), hub);
@@ -162,13 +164,12 @@ export const handOverTools = [
 
 async function sendPointer(relay: SessionRelay, deps: WindowRelayDeps, hub: Hub): Promise<string> {
   const { threadId, forSession, handOver } = relay;
-  const minutes = handOver?.returnMinutes;
   const answer = await forwardRelay(relay, deps);
   if (!answer.forwarded) {
-    throw new ToolRefusal(`${NOT_SENT} ${await takeBack(hub, deps, threadId, minutes)}`);
+    throw new ToolRefusal(`${NOT_SENT} ${await takeBack(hub, deps, relay)}`);
   }
   if (answer.reason === ALREADY.reason) {
-    return `${threadId} is with ${forSession} already, and its pointer was pushed here before, so nothing was pushed again. If you have not forwarded that push yet, do it now. Post nothing in the thread.`;
+    return `${threadId} is with ${forSession} already, and its pointer was pushed here before, so nothing was pushed again. If you have not forwarded that push yet, do it now; if you no longer have it (the window restarted), ask your human. Post nothing in the thread.`;
   }
-  return `Handed over: ${threadId} goes to ${forSession}, and the hub told the others in the thread. The pointer arrives here as a push with kind="relay": forward it at once, exactly as it says. That session answers in the thread, so post nothing there. Without an answer in ${minutes} minutes the thread comes back to you.`;
+  return `Handed over: ${threadId} goes to ${forSession}, and the hub told the others in the thread. The pointer arrives here as a push with kind="relay": forward it at once, exactly as it says. That session answers in the thread, so post nothing there. Without an answer in ${handOver?.returnMinutes} minutes the thread comes back to you.`;
 }

@@ -18,18 +18,24 @@ vi.mock('../work/store', async (importOriginal) => {
 
 let l: Laptop;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
   vi.mocked(store.readNote).mockClear();
   l = laptop();
   l.writeRecord();
   l.writeFacts();
   l.writeNote();
 });
-afterEach(() => l.remove());
+afterEach(() => {
+  vi.useRealTimers();
+  l.remove();
+});
 
 const notesOpened = () => vi.mocked(store.readNote).mock.calls.length;
 const old = new MeshError('not_found', `Unknown method "${ASK}"`);
 const unreadable = new SyntaxError('Unexpected token MARK in JSON');
 const HUMAN = 'ask your human';
+const AGAIN =
+  'Call hand_over again with the same session: that is safe. If that does not help, the thread comes back to you by itself; ask your human as before.';
 
 // The relay runs on Windows only, and so does the tool.
 describe.skipIf(!win32)('hand_over with a thread alone', () => {
@@ -54,6 +60,19 @@ describe.skipIf(!win32)('hand_over with a thread alone', () => {
     const w = handOverWindow(l, { [ASK]: new MeshError('forbidden', why) });
     expect(await w.ask()).toBe(`forbidden: ${why}`);
     expect(notesOpened()).toBe(0);
+  });
+
+  // Its server writes a session's record again every half minute, so also during a slow answer.
+  it('the list is made by the clock and the laptop as they are after the answer', async () => {
+    const w = handOverWindow(l);
+    w.whileAsked(() => {
+      vi.setSystemTime(Date.now() + 5000);
+      l.writeRecord();
+    });
+    expect(await w.ask()).toContain(`${SESSION} · open`);
+    w.whileAsked(() => l.pin('off'));
+    expect(await w.ask()).toContain('turned off on this laptop');
+    expect(notesOpened()).toBe(1);
   });
 
   it('a note is opened only for a listed session of this project', async () => {
@@ -132,6 +151,17 @@ describe.skipIf(!win32)('hand_over with a session', () => {
     expect(notesOpened()).toBe(0);
   });
 
+  it('a record written again while the hub answers is still fresh for the pointer', async () => {
+    const w = handOverWindow(l, { [ASK]: passed() });
+    w.whileAsked(() => {
+      vi.setSystemTime(Date.now() + 5000);
+      l.writeRecord();
+    });
+    expect(await w.give()).toContain('Handed over');
+    expect(l.pushed).toHaveLength(1);
+    expect(w.methods()).toEqual([ASK]);
+  });
+
   it('each call has a key of its own', async () => {
     const w = handOverWindow(l, { [ASK]: passed() });
     await w.ask();
@@ -161,6 +191,7 @@ describe.skipIf(!win32)('hand_over with a session', () => {
     await w.give();
     const words = await w.give();
     expect(words).toContain('nothing was pushed again');
+    expect(words).toContain('no longer have it (the window restarted), ask your human');
     expect(l.pushed).toHaveLength(1);
     expect(claimForward(l.dataDir, NAME)).toBe(true);
     expect(await w.give()).toBe(words);
@@ -170,7 +201,7 @@ describe.skipIf(!win32)('hand_over with a session', () => {
 
   it('a repeated call whose row has ended pushes none and says what happened', async () => {
     const w = handOverWindow(l, { [ASK]: passed({ open: false, repeated: true }) });
-    expect(await w.give()).toContain('has already ended');
+    expect(await w.give()).toContain('has already ended, so this call sent no pointer');
     expect(l.pushed).toEqual([]);
     expect(w.methods()).toEqual([ASK]);
   });
@@ -202,11 +233,13 @@ describe.skipIf(!win32)('hand_over with a session', () => {
     ['no hand-over', { relay: { ...RELAY, handOver: undefined } }],
     ['another session', { relay: { ...RELAY, forSession: 's-bbbbbbbbbbbb' } }],
     ['another thread', { relay: { ...RELAY, threadId: 'thr-13' } }],
-  ])('an answer about %s sends no pointer and is taken back', async (_what, change) => {
+  ])('an answer about %s sends no pointer, and takes nothing back', async (_what, change) => {
     const w = handOverWindow(l, { [ASK]: passed(change) });
-    expect(await w.give()).toContain("The hub's answer can't be read");
+    const words = await w.give();
+    expect(words).toContain("The hub's answer can't be read. This call sent no pointer");
+    expect(words).toContain(AGAIN);
     expect(l.pushed).toEqual([]);
-    expect(w.methods()).toEqual([ASK, UNDO]);
+    expect(w.methods()).toEqual([ASK]);
   });
 });
 
@@ -236,15 +269,17 @@ describe.skipIf(!win32)('a hub that does not say yes', () => {
   it('no answer to a call that names a session: the same call again is safe', async () => {
     const w = handOverWindow(l, { [ASK]: silent });
     const words = await w.give();
-    expect(words).toContain('Call hand_over again with the same session: that is safe');
+    expect(words).toContain('The hub did not answer. This call sent no pointer');
+    expect(words).toContain(AGAIN);
     expect(w.methods()).toEqual([ASK]);
   });
 
-  it('an answer to it that cannot be read is taken back', async () => {
+  // The row may be one that the session is answering already, from an earlier call.
+  it('an answer to it that cannot be read takes nothing back', async () => {
     const w = handOverWindow(l, { [ASK]: unreadable });
     const words = await w.give();
-    expect(words).toContain("The hub's answer can't be read");
-    expect(words).toContain('The thread is back with you');
-    expect(w.methods()).toEqual([ASK, UNDO]);
+    expect(words).toContain("The hub's answer can't be read. This call sent no pointer");
+    expect(words).toContain(AGAIN);
+    expect(w.methods()).toEqual([ASK]);
   });
 });

@@ -88,7 +88,7 @@ describe('the sessions of this project', () => {
     expect(shown.slice(-3).map((s) => s.session)).toEqual([session(21), session(22), session(23)]);
   });
 
-  it('a session of another project, agent or mesh is not one', () => {
+  it('a session of another project is not one', () => {
     const web = checkout(l.base, 'web');
     add(1, { folder: web });
     // Filed under this project, though its folder is in another one by now.
@@ -96,10 +96,30 @@ describe('the sessions of this project', () => {
     const project = projectKeyOf(l.repo);
     l.writeFacts({ folder, project, conversation: conversation(2), claudePid: 1002 });
     expect(list()).toEqual([]);
-    add(3);
-    l.writeRecord({ hubSessionId: session(3), prefix: 'other', claudePid: 1003 });
-    l.writeRecord({ hubSessionId: session(4), agentId: 'carol-agent', claudePid: 1003 });
+  });
+
+  it("another agent's record does not make a session one that can be asked", () => {
+    add(3, {}, false);
+    const agentId = 'carol-agent';
+    const where = { hubSessionId: session(3), claudePid: 1003, claudeSessionId: conversation(3) };
+    l.writeRecord({ ...where, agentId });
     expect(states()).toEqual([['unreachable', 'this window finds no fresh record of it']]);
+  });
+
+  it('an open session of another mesh is left out, and a closed one cannot be told apart', () => {
+    add(1);
+    const where = { hubSessionId: session(1), claudePid: 1001, claudeSessionId: conversation(1) };
+    l.writeRecord({ ...where, prefix: 'other' });
+    expect(list()).toEqual([]);
+    add(1, { endedAt: ago(0) }, false);
+    expect(states()).toEqual([['closed', null]]);
+  });
+
+  it('a process with a record of this mesh too is listed', () => {
+    add(1);
+    const where = { claudePid: 1001, claudeSessionId: conversation(1) };
+    l.writeRecord({ ...where, hubSessionId: session(9), prefix: 'other' });
+    expect(ids()).toEqual([session(1)]);
   });
 
   it('a session that works in another project by its record cannot be reached', () => {

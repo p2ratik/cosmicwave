@@ -39,10 +39,9 @@ export interface ListContext {
 
 const lastAt = ({ facts }: Listed) => Date.parse(facts.lastPromptAt ?? facts.startedAt);
 
-/** The fresh records of this agent's other sessions on this mesh, newest first. */
-function freshRecords(place: Place, dataDir: string, ctx: ListContext): LocalSession[] {
-  const { own, prefix, nowMs } = ctx;
-  return readLocalSessions(dataDir, nowMs)
+/** Of the fresh records, those of this agent's other sessions on this mesh, newest first. */
+function ownRecords(fresh: LocalSession[], place: Place, { own, prefix }: ListContext) {
+  return fresh
     .filter((r) => r.prefix === prefix && r.agentId === place.agentId)
     .filter((r) => r.hubSessionId !== own.session && (r.uds === null || r.uds !== own.uds))
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
@@ -74,10 +73,16 @@ function listed(facts: Facts, records: readonly LocalSession[], ctx: ListContext
  * more, those that can be asked take the places first. Opens no note.
  */
 export function listSessions(place: Place, dataDir: string, ctx: ListContext): Listed[] {
-  const records = freshRecords(place, dataDir, ctx);
+  const fresh = readLocalSessions(dataDir, ctx.nowMs);
+  const records = ownRecords(fresh, place, ctx);
+  // Facts don't name their mesh; a running session's record does.
+  const elsewhere = ({ claudePid }: Facts) =>
+    fresh.some((r) => r.claudePid === claudePid && r.prefix !== ctx.prefix) &&
+    !records.some((r) => r.claudePid === claudePid);
   const all = readFacts(place, projectKey(ctx.project))
     .filter((facts) => facts.conversation !== ctx.own.conversation)
     .map((facts) => listed(facts, records, ctx))
+    .filter(({ facts, state }) => state === 'closed' || !elsewhere(facts))
     // Resolved anew. A closed session's worktree may be gone; its file's name still has the project.
     .filter(({ facts, state }) => {
       const root = ctx.rootOf(facts.folder);

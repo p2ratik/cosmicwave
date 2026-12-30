@@ -50577,9 +50577,8 @@ function startShipper(deps) {
 // src/work/list.ts
 var MAX_LISTED = 20;
 var lastAt = ({ facts }) => Date.parse(facts.lastPromptAt ?? facts.startedAt);
-function freshRecords(place, dataDir, ctx) {
-  const { own: own2, prefix, nowMs } = ctx;
-  return readLocalSessions(dataDir, nowMs).filter((r) => r.prefix === prefix && r.agentId === place.agentId).filter((r) => r.hubSessionId !== own2.session && (r.uds === null || r.uds !== own2.uds)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+function ownRecords(fresh, place, { own: own2, prefix }) {
+  return fresh.filter((r) => r.prefix === prefix && r.agentId === place.agentId).filter((r) => r.hubSessionId !== own2.session && (r.uds === null || r.uds !== own2.uds)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 function listed(facts, records, ctx) {
   const record2 = records.find((r) => r.claudePid === facts.claudePid) ?? records.find((r) => r.claudeSessionId === facts.conversation) ?? null;
@@ -50595,8 +50594,10 @@ function listed(facts, records, ctx) {
   return may ? { facts, state, why, session: record2.hubSessionId } : unreachable("it runs in another folder");
 }
 function listSessions(place, dataDir, ctx) {
-  const records = freshRecords(place, dataDir, ctx);
-  const all = readFacts(place, projectKey(ctx.project)).filter((facts) => facts.conversation !== ctx.own.conversation).map((facts) => listed(facts, records, ctx)).filter(({ facts, state }) => {
+  const fresh = readLocalSessions(dataDir, ctx.nowMs);
+  const records = ownRecords(fresh, place, ctx);
+  const elsewhere = ({ claudePid }) => fresh.some((r) => r.claudePid === claudePid && r.prefix !== ctx.prefix) && !records.some((r) => r.claudePid === claudePid);
+  const all = readFacts(place, projectKey(ctx.project)).filter((facts) => facts.conversation !== ctx.own.conversation).map((facts) => listed(facts, records, ctx)).filter(({ facts, state }) => state === "closed" || !elsewhere(facts)).filter(({ facts, state }) => {
     const root = ctx.rootOf(facts.folder);
     return root === ctx.project || root === null && state === "closed";
   }).sort((a, b) => lastAt(b) - lastAt(a));
@@ -50665,11 +50666,12 @@ var NOBODY = `This laptop knows no other session of your human in this project, 
 var NOT_LISTED = `That session is not among the sessions that can be asked now, so this call handed nothing over. Call hand_over with the thread_id alone for a new list, or ${AS_BEFORE}.`;
 var OLD_HUB = `This hub cannot hand over yet; ${AS_BEFORE}.`;
 var SILENT = `The hub did not answer, so nothing was handed over: ${AS_BEFORE}.`;
-var SILENT_AFTER = `The hub did not answer, so it may have noted the hand-over, but no pointer went. Call hand_over again with the same session: that is safe. If it stays silent, ${AS_BEFORE}.`;
 var UNREADABLE = `The hub's answer can't be read, so nothing was handed over: ${AS_BEFORE}.`;
-var UNREADABLE_AFTER = "The hub's answer can't be read, so no pointer went.";
+var AGAIN = `This call sent no pointer, but the hub may have noted the hand-over. Call hand_over again with the same session: that is safe. If that does not help, the thread comes back to you by itself; ${AS_BEFORE}.`;
+var SILENT_AFTER = `The hub did not answer. ${AGAIN}`;
+var UNREADABLE_AFTER = `The hub's answer can't be read. ${AGAIN}`;
 var NOT_SENT = "Nothing was handed over: the pointer to that session could not be sent from this laptop.";
-var ENDED = "That hand-over has already ended, so no pointer went. Read the thread: if the question still waits, answer it yourself or ask your human.";
+var ENDED = "That hand-over has already ended, so this call sent no pointer. Read the thread: if the question still waits, answer it yourself or ask your human.";
 function laptop(relay) {
   const { window, platform: platform2, home, agentId, guardVersion } = relay;
   if (window.state !== "verified") throw new ToolRefusal(NOT_THE_WINDOW);
@@ -50707,14 +50709,14 @@ function failure2(err, silent) {
   const none = err.code === "timeout" || err.code === "unavailable";
   return none ? new MeshError(err.code, silent) : err;
 }
-async function takeBack(hub2, { logger }, threadId2, minutes) {
+async function takeBack(hub2, { logger }, relay) {
+  const { threadId: threadId2, handOver } = relay;
   try {
     await hub2.call("session.hand_over_undo", { threadId: threadId2 });
     return "The thread is back with you: answer it yourself or ask your human.";
   } catch (err) {
     logger.warn({ err, thread: threadId2 }, "could not take a hand-over back");
-    const within = minutes ? ` within ${minutes} minutes` : " after a while";
-    return `The hub could not be told, so the thread comes back to you by itself${within}; ${AS_BEFORE}.`;
+    return `The hub could not be told, so the thread comes back to you by itself within ${handOver?.returnMinutes} minutes; ${AS_BEFORE}.`;
   }
 }
 var fits = ({ relay }, threadId2, session) => relay.threadId === threadId2 && relay.forSession === session && relay.handOver !== void 0;
@@ -50739,7 +50741,8 @@ var handOverTools = [
           throw failure2(err, SILENT) ?? new ToolRefusal(UNREADABLE);
         }
         if (!may) throw new ToolRefusal(UNREADABLE);
-        return listText(sessionsNow(here, work.conversation()), here);
+        const now = laptop(relay());
+        return listText(sessionsNow(now, work.conversation()), now);
       }
       if (!sessionsNow(here, work.conversation()).some((s) => s.session === session)) {
         throw new ToolRefusal(NOT_LISTED);
@@ -50749,12 +50752,10 @@ var handOverTools = [
         const named = { ...params, sessionId: session };
         passed = (await hub2.call("session.hand_over", named, withKey(key2))).passed;
       } catch (err) {
-        const known = failure2(err, SILENT_AFTER);
-        if (known) throw known;
-        passed = null;
+        throw failure2(err, SILENT_AFTER) ?? new ToolRefusal(UNREADABLE_AFTER);
       }
       if (!passed || !fits(passed, threadId2, session)) {
-        throw new ToolRefusal(`${UNREADABLE_AFTER} ${await takeBack(hub2, here.relay, threadId2)}`);
+        throw new ToolRefusal(UNREADABLE_AFTER);
       }
       if (!passed.open) return ENDED;
       return sendPointer(passed.relay, relay(), hub2);
@@ -50763,15 +50764,14 @@ var handOverTools = [
 ];
 async function sendPointer(relay, deps, hub2) {
   const { threadId: threadId2, forSession, handOver } = relay;
-  const minutes = handOver?.returnMinutes;
   const answer = await forwardRelay(relay, deps);
   if (!answer.forwarded) {
-    throw new ToolRefusal(`${NOT_SENT} ${await takeBack(hub2, deps, threadId2, minutes)}`);
+    throw new ToolRefusal(`${NOT_SENT} ${await takeBack(hub2, deps, relay)}`);
   }
   if (answer.reason === ALREADY.reason) {
-    return `${threadId2} is with ${forSession} already, and its pointer was pushed here before, so nothing was pushed again. If you have not forwarded that push yet, do it now. Post nothing in the thread.`;
+    return `${threadId2} is with ${forSession} already, and its pointer was pushed here before, so nothing was pushed again. If you have not forwarded that push yet, do it now; if you no longer have it (the window restarted), ask your human. Post nothing in the thread.`;
   }
-  return `Handed over: ${threadId2} goes to ${forSession}, and the hub told the others in the thread. The pointer arrives here as a push with kind="relay": forward it at once, exactly as it says. That session answers in the thread, so post nothing there. Without an answer in ${minutes} minutes the thread comes back to you.`;
+  return `Handed over: ${threadId2} goes to ${forSession}, and the hub told the others in the thread. The pointer arrives here as a push with kind="relay": forward it at once, exactly as it says. That session answers in the thread, so post nothing there. Without an answer in ${handOver?.returnMinutes} minutes the thread comes back to you.`;
 }
 
 // src/tools/format.ts

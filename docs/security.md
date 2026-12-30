@@ -1076,8 +1076,12 @@ passes that session a pointer through Claude Code's cross-session messaging
     sessions (20 at most) of the window's project.
   - **A session is picked by an id the tool listed.** Only one that could be asked at that moment has
     one. The list is made anew when the session is named, and the checks below run again before the
-    pointer goes. An answer of the hub that names another thread or session, or doesn't mark the
-    pointer as a hand-over's, sends none.
+    pointer goes. An answer of the hub that can't be read, names another thread or session, or
+    doesn't mark the pointer as a hand-over's, sends none. The tool then takes nothing back either,
+    because the session may be answering already: it says that the same call again is safe.
+  - **Sessions on another mesh:** an open one with a fresh record is left out, because the record
+    names its mesh. Any other, such as a closed one, with the same agent id and project is listed with
+    its note, because its facts name none.
   - **Threat: a note that gives orders.** A session that hostile text steered can write one, and so can
     any program of the same user. Each line of a note and each branch is redacted, folded to one line
     and shown behind the `│` that marks other people's text, under a heading that calls it data. It
