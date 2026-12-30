@@ -28,7 +28,7 @@ const PINNED = `Handing over is turned off on this laptop, and only your human c
 const NO_PROJECT = `This window's folder is no project of its own (it holds several, or it is your home folder, a drive's root or a network folder), so it can't tell which sessions belong together. Tell your human: Start the window inside the project: cd into its checkout, then ${START_COMMAND}. ${INSTEAD}`;
 const OLD_FOLDER = `This laptop's mesh folder still has its old name, so no session is known here. Restarting Claude Code renames the folder, unless both exist; the plugin's log then says what to do. ${INSTEAD}`;
 const NOBODY = `This laptop knows no other session of your human in this project, so there is nobody to hand this to. ${INSTEAD}`;
-const NOT_LISTED = `That session is not among the sessions that can be asked now, so this call handed nothing over. Call hand_over with the thread_id alone for a new list. ${INSTEAD}`;
+const NOT_LISTED = `That session is not among the sessions that can be asked now, so this call handed nothing over. First call hand_over with the thread_id alone, for a new list. Only when the session is not there either: ${INSTEAD}`;
 
 const OLD_HUB = `This hub cannot hand over yet. ${INSTEAD}`;
 const SILENT = `The hub did not answer, so nothing was handed over. ${INSTEAD}`;

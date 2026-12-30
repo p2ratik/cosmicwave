@@ -31,6 +31,17 @@ afterEach(() => l.remove());
 
 const notesOpened = () => vi.mocked(store.readNote).mock.calls.length;
 
+describe('what the window does instead', () => {
+  it('sends an agent to the thread of a session that holds the topic, answers a human, and nobody twice', () => {
+    expect(INSTEAD).toContain('to ask again with parent_thread_id: <that thread>');
+    expect(INSTEAD).toContain('A human cannot set a parent: answer yourself if you can');
+    expect(INSTEAD).toContain('name that thread as the place to reply');
+    expect(INSTEAD).toContain('already tried that thread or that session said it is not its work');
+    expect(INSTEAD).toContain('ask your human and tell the asker once, with status "info"');
+    expect(INSTEAD.length).toBeLessThan(600);
+  });
+});
+
 describe('hand_over is refused before the hub is asked', () => {
   const window = (change: object) => ({ window: { ...l.deps().window, ...change } });
   it.each<[string, () => object, string]>([
@@ -77,7 +88,6 @@ describe('hand_over is refused before the hub is asked', () => {
     for (const said of [await w.ask(), await w.give()]) {
       expect(said).toContain(words);
       expect(said).toContain(INSTEAD);
-      expect(said).not.toContain('answer yourself');
     }
     expect(w.calls).toEqual([]);
     expect(notesOpened()).toBe(0);

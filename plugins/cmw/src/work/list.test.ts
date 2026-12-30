@@ -2,7 +2,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADDRESS, type Laptop, laptop, SESSION } from '../relay/hand-over-relay.fixture';
-import { formatList, type ListContext, listSessions } from './list';
+import { formatList, INSTEAD, type ListContext, listSessions } from './list';
 import { projectOf } from './project';
 import { checkout, worktree } from './project.fixture';
 import type { Facts, Note } from './records';
@@ -229,7 +229,7 @@ describe('the text of the list', () => {
       '│ now: Now.',
       '│ can answer: That.',
       '',
-      'Pick one only if its note plainly covers the question, or if thread_search named it as the live private holder of a thread on this topic; if two fit, the one whose note is closest to the question, and if they are equal the one with the newest prompt. Call hand_over again with the same thread_id and that id as session. If none fits, hand nothing over. If thread_search named a live private session as the holder of a thread on this topic, tell the asker once to ask again with parent_thread_id: <that thread>; if not, ask your human and tell the asker once, with status "info", that it waits for them. If one without an id covers it, tell your human which one, and answer nothing from its note.',
+      `Pick one only if its note plainly covers the question, or if thread_search named it as the live private holder of a thread on this topic; if two fit, the one whose note is closest to the question, and if they are equal the one with the newest prompt. Call hand_over again with the same thread_id and that id as session. If none fits, hand nothing over. ${INSTEAD} If one without an id covers it, tell your human which one, and answer nothing from its note.`,
     ]);
   });
 

@@ -183,7 +183,12 @@ describe.skipIf(!win32)('hand_over with a session', () => {
   ])('a session not on the list is refused before the hub is asked: %s', async (_, arrange, id) => {
     arrange();
     const w = handOverWindow(l, { [ASK]: passed() });
-    expect(await w.give(id)).toContain('is not among the sessions that can be asked now');
+    const words = await w.give(id);
+    expect(words).toContain('is not among the sessions that can be asked now');
+    // One order after the other, not two at once.
+    expect(words).toContain(
+      `First call hand_over with the thread_id alone, for a new list. Only when the session is not there either: ${INSTEAD}`,
+    );
     expect(w.calls).toEqual([]);
     expect(l.pushed).toEqual([]);
   });
