@@ -125,6 +125,24 @@ describe("taking a hand-over's pointer back", () => {
     expect(h.withdrawn()).toHaveLength(2);
   });
 
+  it('a freed file arrives though every tick meets a request for another thread', async () => {
+    const h = createHandOverDispatch();
+    const [{ waits }] = (await h.returned()) as [Ended];
+    h.transport.withdrawAnswer = false;
+    await h.outbox.flush();
+    for (let i = 0; i < 2; i += 1) {
+      const { t } = await h.handed();
+      const answer = Promise.withResolvers<boolean>();
+      h.transport.withdrawAnswer = () => answer.promise;
+      h.say(h.w, t);
+      await h.kicked();
+      await h.tick();
+      answer.resolve(true);
+      await h.kicked();
+    }
+    expect(h.pushedTo(h.w)).toContain(waits);
+  });
+
   it('a 0.9.0 window delays nothing; the next newer one is asked first', async () => {
     const h = createHandOverDispatch();
     const [{ t, q, waits }] = (await h.returned()) as [Ended];

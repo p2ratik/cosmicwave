@@ -2,7 +2,7 @@ import { MINUTE_MS } from '@cosmicwave/common';
 import type { LoadedConfig } from '@cosmicwave/config';
 import type { HubEvent, ReplyStatus, RpcMethodName } from '@cosmicwave/protocol';
 import { vi } from 'vitest';
-import type { CallContext } from '../contracts';
+import type { CallContext, PostInput } from '../contracts';
 import {
   type HandOverRow,
   HandOversRepo,
@@ -66,11 +66,16 @@ export function createHandOverDispatch() {
       threadId: `thr-${t}`,
       urgent: false,
     });
-  const read = (session: string, t: number) =>
+  const read = (session: string, t: number, limit = 50) =>
     run(session, 'thread.get', threadHandlers(messaging)['thread.get'], {
       threadId: `thr-${t}`,
-      limit: 50,
+      limit,
     });
+  const post = (t: number, senderId: string, more: Partial<PostInput> = {}) =>
+    messaging.post({ threadId: t, senderId, kind: 'reply', body: `said ${++n}`, ...more }).message;
+  /** A word of the human who owns bob-agent. */
+  const owner = (t: number) => post(t, 'bob');
+  const outside = (t: number) => post(t, 'hermes', { trust: 'external' });
   /** What the session's prompt line is made from. */
   const peek = (session: string) =>
     run(session, 'inbox.peek', threadHandlers(messaging)['inbox.peek'], {});
@@ -121,6 +126,17 @@ export function createHandOverDispatch() {
     await h.outbox.flush();
     return { t, q, row: handOver(t) };
   };
+  /** The same, and `p` answered it: the next message may follow. */
+  const answered = async () => {
+    const { t, q } = await handed();
+    read(p, t);
+    say(p, t);
+    await kicked();
+    return { t, q };
+  };
+  /** The pointers the window got: for which message, to which session. */
+  const pointed = () =>
+    h.transport.relays.map(({ relay }) => [relay.messageId, relay.forSession] as const);
   /** So many questions handed to `p`, whose hand-overs then ran out with a message waiting. */
   const returned = async (n = 1) => {
     const made: Array<{ t: number; q: string; waits: string }> = [];
@@ -193,7 +209,12 @@ export function createHandOverDispatch() {
     place,
     row,
     open,
+    post,
+    owner,
+    outside,
     handed,
+    answered,
+    pointed,
     returned,
     withdrawn,
     endings,

@@ -120,8 +120,21 @@ describe("a hand-over's pointer", () => {
     expect(h.row(t).pointer_at).not.toBeNull();
   });
 
-  it.each(['0.9.0', null])('waits for a window that can take it (%s)', async (version) => {
+  it('what the hub passed on waits while no window runs', async () => {
     const h = owed();
+    h.sessions.close('bob-agent', h.w);
+    await h.tick();
+    expect(h.transport.relays).toEqual([]);
+    const w = h.meshWindow('0.10.0');
+    await h.tick();
+    expect(h.transport.relays.map((r) => r.sessionId)).toEqual([w]);
+  });
+
+  it.each(['0.9.0', null])('waits for a window that can take it (%s)', async (version) => {
+    const h = createHandOverDispatch();
+    const { t } = await h.handed();
+    h.repo.refresh(h.row(t).due_at);
+    h.reply(t);
     h.sessions.close('bob-agent', h.w);
     if (version) h.meshWindow(version);
     await h.tick();

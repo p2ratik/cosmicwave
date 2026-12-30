@@ -406,6 +406,25 @@ owed one: after a pause or a hub restart, every open hand-over is. While the ses
 the mesh is paused, it waits. `forwarded: false` ends the hand-over as `refused`; with no answer the
 hub tries again at the next tick.
 
+After the session answered, the hub passes a teammate's next messages in that thread to it as well
+(`apps/hub/src/modules/hand-overs/follow-ups.ts`): a new hand-over, `by: "hub"`, for all that waits
+there, whose pointer goes at once. Nobody is told. The hub checks each time, before a flush delivers
+anything, and gives the messages to the window instead unless all of this holds:
+- the thread's last hand-over ended with the session's answer, not `declined`, at most two hours
+  before the oldest of these messages;
+- since then no other session of the agent replied there, nobody took the thread, and nothing
+  external was posted in it;
+- none of what waits is a decision of the agent's owner (`refs.decidesFor`);
+- the thread is still open, the level allows it, the session is live and private, and no other
+  session holds the thread;
+- a ready push window on 0.10.0 or later runs. If an older one takes its place before the pointer
+  went, the hand-over ends as `refused` and the messages go to it.
+
+A `working` or `info` message alone starts none. While a hand-over is open, a message of the owner's,
+or an external one, to the agent ends it (`owner`, `external`): the hub withdraws the pointer, then
+delivers everything that waits to the window, in order. If the session answers before that happens,
+its answer marks nothing read from that message on.
+
 When a hand-over ends, the hub has that window drop its pointer, so that a session isn't sent to a
 question that is closed. It asks at each tick (also while the mesh is paused) and before it delivers
 anything to the agent, naming up to 100 messages at a time, until the window confirms:

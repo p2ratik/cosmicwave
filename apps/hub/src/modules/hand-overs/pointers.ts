@@ -44,7 +44,7 @@ export function pointerOf(
 }
 
 /** The window that forwards an agent's pointers and drops them again. */
-const carrier = (sessions: RouteSession[]): RouteSession | undefined =>
+const carrier = (sessions: readonly RouteSession[]): RouteSession | undefined =>
   longestActive(sessions.filter(carries));
 
 /**
@@ -85,15 +85,16 @@ export class Pointers {
    * stops the pointers, not the withdrawals: taking one back starts nothing, and leaving it would.
    */
   tick(): void {
+    // Also of an agent whose window is being asked: this tick skips it, and its next flush asks.
+    this.#inUse.clear();
     const due = this.#repo.toWithdraw().filter((r) => !this.#asking.has(r.agent_id));
-    for (const row of due) this.#inUse.delete(row.id);
     for (const agentId of new Set(due.map((r) => r.agent_id))) {
       void this.#withdraw(agentId).then((dropped) => {
         if (dropped) this.#ctx.outbox.kick();
       });
     }
     if (this.#deps.control.isPaused()) return;
-    for (const row of this.#repo.allOpen()) if (row.pointer_at === null) this.#send(row);
+    for (const row of this.#repo.allOpen()) if (row.pointer_at === null) this.send(row);
   }
 
   /** `HandOvers.prepare`. */
@@ -188,7 +189,14 @@ export class Pointers {
     return (await Promise.all(batches.map(drop))).includes(true);
   }
 
-  #send(row: HandOverRow): void {
+  /** Whether what the hub passed on waits for a pointer that none of these sessions can take. */
+  stranded(row: HandOverRow, sessions: readonly RouteSession[]): boolean {
+    const owed = row.passed_by === 'hub' && row.pointer_at === null && !this.#sending.has(row.id);
+    return owed && carrier(sessions) === undefined;
+  }
+
+  /** The pointer of an open row that is owed one, if it can go now; the next tick tries again. */
+  send(row: HandOverRow): void {
     const { agent_id: agentId, thread_id: threadId } = row;
     const { sessions, messaging } = this.#deps;
     const window = this.#window(agentId);

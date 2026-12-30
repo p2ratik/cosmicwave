@@ -62,7 +62,6 @@ const during = (row: HandOverRow, m: Said): boolean =>
  * The place in the thread up to which this agent has answered; 0 for nowhere. A message recorded on
  * a row reaches as far as `reach` says. One written while a row was open, and that did not close it,
  * is an afterthought and answers nothing. Any other answer reaches its own place.
- *
  * Known limit: for that last kind the hub cannot tell what its writer had seen. When the window
  * answers one question and has not noticed the next, both count as answered.
  */
@@ -208,8 +207,12 @@ export function refusal(facts: HandOverFacts): string | null {
     return 'You already chose a session for this message once, so now answer it yourself or ask your human.';
   }
   const now = notNow(facts, caller);
-  if (now || facts.targetId === null) return now;
-  return badTarget(sessions.find((s) => s.id === facts.targetId));
+  if (now) return now;
+  // A withdrawal names only the message, so it would drop the window's new pointer as well.
+  if (rows.some((r) => r.withdraw === 1 && r.message_seq === newest.seq)) {
+    return 'The last hand-over of this message is still being taken back, so try again in a moment.';
+  }
+  return facts.targetId === null ? null : badTarget(sessions.find((s) => s.id === facts.targetId));
 }
 
 function badTarget(target: RouteSession | undefined): string | null {

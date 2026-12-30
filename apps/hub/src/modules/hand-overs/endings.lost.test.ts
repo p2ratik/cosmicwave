@@ -53,6 +53,30 @@ describe('every message of a teammate reaches exactly one session', () => {
     expect(h.waiting()).toEqual([]);
   });
 
+  it("the owner writes while a teammate's message waits", async () => {
+    const { h, t, all } = await withTwoWaiting();
+    const word = h.owner(t).id;
+    const next = h.reply(t).id;
+    await h.outbox.flush();
+    expect(h.row(t).ended).toBe('owner');
+    expect(pushes([...all, word, next], h)).toEqual([[h.w], [h.w], [h.w], [h.w], [h.w]]);
+    expect(h.pushedTo(h.w)).toEqual([...all, word, next]);
+    expect(lines(h)).toEqual([]);
+    expect(h.waiting()).toEqual([]);
+  });
+
+  it('an external message does', async () => {
+    const { h, t, all } = await withTwoWaiting();
+    const word = h.outside(t).id;
+    const next = h.reply(t).id;
+    await h.outbox.flush();
+    expect(h.row(t).ended).toBe('external');
+    expect(h.pushedTo(h.w)).toEqual([...all, word, next]);
+    expect(h.pushedTo(h.p)).toEqual([]);
+    expect(lines(h)).toEqual([]);
+    expect(h.waiting()).toEqual([]);
+  });
+
   it('the session goes away and is back before the next tick', async () => {
     const { h, t, all } = await withTwoWaiting();
     h.sessions.unreachable(h.p);

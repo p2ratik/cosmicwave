@@ -18,9 +18,12 @@ export function leavesNoGap(
   rows: readonly HandOverRow[],
 ): boolean {
   if (below === null || below.seq <= row.read_seq) return true;
-  if (!below.read) return false;
-  const answered = answeredTo(said, rows);
+  const seen = Math.max(below.readTo, row.read_seq);
   const oldest = said.length < SAID_NEWEST ? 0 : (said[0]?.seq ?? 0);
+  // Older than `said`, a message this agent was never given could be hidden.
+  if (seen < oldest && below.seq > seen) return false;
+  if (said.some((m) => m.toMe && !m.mine && m.seq > seen && m.seq <= below.seq)) return false;
+  const answered = answeredTo(said, rows);
   // An open question older than `said` could be hidden: then only what was answered is no gap.
   if (answered < oldest) return below.seq <= answered;
   return !unanswered(said, rows).some((m) => m.seq > row.read_seq && m.seq <= below.seq);

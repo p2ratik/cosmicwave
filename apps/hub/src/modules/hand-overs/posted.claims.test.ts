@@ -197,7 +197,6 @@ describe('take', () => {
 
 describe('what waited goes at once, not with the next message', () => {
   it.each<[string, (h: Harness, t: number) => void]>([
-    ['an answer', (h, t) => h.say(h.p, t)],
     ["the window's word", (h, t) => h.say(h.w, t)],
     ['a take by the window', (h, t) => h.sessions.take('bob-agent', h.w, t)],
     ['an undo', (h, t) => h.undo(t)],

@@ -22,8 +22,10 @@ describe('a word of the session a thread is handed to', () => {
       { thread: `thr-${t}`, message: q.id, session: h.p, by: 'window', phase: 'answered' },
     ]);
     await h.outbox.flush();
-    expect(h.pushedTo(h.w)).toEqual([q.id, third.id]);
-    expect(h.waiting()).toEqual([]);
+    // What it had not read follows to it.
+    expect(h.pushedTo(h.w)).toEqual([q.id]);
+    expect(h.waiting()).toEqual([third.id]);
+    expect(h.pointed()).toEqual([[third.id, h.p]]);
   });
 
   it('a question of its own closes it too, whatever status it carries', async () => {
@@ -80,9 +82,13 @@ describe('a word of the session a thread is handed to', () => {
     h.say(h.p, t);
     const next = h.ask(t);
     await h.outbox.flush();
-    h.handOver(t);
     h.say(h.p, t);
-    expect(h.row(t)).toMatchObject({ ended: null, answer_seq: null, stopped: 0 });
+    expect(h.row(t)).toMatchObject({
+      message_seq: h.place(next.id),
+      ended: null,
+      answer_seq: null,
+      stopped: 0,
+    });
     h.read(h.p, t);
     h.say(h.p, t);
     expect(h.row(t).ended).toBe('answered');
@@ -160,6 +166,8 @@ describe('a word of another session of the agent', () => {
       if (what === 'its late first answer') {
         h.repo.close(row.id, 'returned', h.clock.now().toISOString());
       } else h.say(h.p, t);
+      // Else the next one would follow to `p`, and the window could give it to nobody.
+      h.repo.stop('bob-agent', t);
       h.clock.advance(1000);
       const next = h.ask(t);
       await h.outbox.flush();

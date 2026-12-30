@@ -6,8 +6,9 @@ import type { Below, HandOvers, Said } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
 import type { RouteSession } from '../sessions/routing';
-import { leftOpen, noAnswerYet, passedOn, tellAgent, tellOthers } from './endings';
-import { type HandOverRow, HandOversRepo } from './hand-overs.repo';
+import { leftOpen, noAnswerYet, passedOn, type Side, tellAgent, tellOthers } from './endings';
+import { FollowUps } from './follow-ups';
+import { type HandOverRow, HandOversRepo, type PassedBy } from './hand-overs.repo';
 import { leavesNoGap } from './pages';
 import { messageOf, Pointers, type PointersDeps, pointerOf } from './pointers';
 import { effectOf } from './posted';
@@ -22,6 +23,7 @@ import {
   repeated,
   toPass,
 } from './rules';
+import { answeredUpTo } from './waiting';
 
 export type HandOversDeps = PointersDeps;
 
@@ -47,6 +49,7 @@ export class HandOversService implements HandOvers {
   readonly #deps: HandOversDeps;
   readonly #repo: HandOversRepo;
   readonly #pointers: Pointers;
+  readonly #followUps: FollowUps;
   readonly #since: number;
 
   constructor(ctx: HubContext, deps: HandOversDeps) {
@@ -57,6 +60,15 @@ export class HandOversService implements HandOvers {
     this.#pointers = new Pointers(ctx, deps, this.#repo, (row) =>
       this.#end(row, 'refused', null, row.passed_by === 'window'),
     );
+    this.#followUps = new FollowUps(ctx, deps, this.#repo, this.#pointers, {
+      passOn: (side, sessionId, message) => {
+        const row = this.#insert(side, sessionId, message, 'hub');
+        if (row) this.#note(row, 'passed');
+        return row;
+      },
+      end: (row, ended) => this.#end(row, ended),
+      heard: (agentId) => this.#heard(deps.sessions.openSessions(agentId)),
+    });
     this.#since = this.#now().getTime();
   }
 
@@ -71,7 +83,7 @@ export class HandOversService implements HandOvers {
       if (row) return this.#passed(row, facts, true);
       if (call.targetId === null) return null;
       const message = toPass(facts.said, facts.rows);
-      const made = message && this.#insert(call, call.targetId, message);
+      const made = message && this.#insert(call, call.targetId, message, 'window');
       if (!made) throw new MeshError('internal', 'A thread that may be handed over got no row');
       tellOthers(this.#ctx, this.#deps, call, passedOn);
       this.#deps.sessions.decided(call.agentId, call.threadId);
@@ -126,7 +138,8 @@ export class HandOversService implements HandOvers {
     const last = rows.at(-1);
     if (!last) return;
     const { messaging, sessions } = this.#deps;
-    const word = messaging.said(threadId, agentId).find((m) => m.id === messageId);
+    const said = messaging.said(threadId, agentId);
+    const word = said.find((m) => m.id === messageId);
     if (!word) return;
     const { active } = sessions.verify(agentId, sessionId);
     const owns = sessions.ownerOf(threadId, agentId) === sessionId;
@@ -135,7 +148,8 @@ export class HandOversService implements HandOvers {
     if (late) this.#repo.answerLate(late.id, word.seq);
     if (ends === 'answered') {
       // Only what the session had read: anything newer still has to reach the window.
-      const read = messaging.messageAt(Math.min(last.read_seq, word.seq));
+      const upTo = Math.min(last.read_seq, word.seq);
+      const read = answeredUpTo(messaging, agentId, said, upTo);
       if (read) messaging.markRead(agentId, [read.id]);
       sessions.decided(agentId, threadId);
     }
@@ -172,7 +186,7 @@ export class HandOversService implements HandOvers {
   }
 
   prepare(agentId: string, waiting: readonly SessionDelivery[]) {
-    return this.#pointers.prepare(agentId, waiting);
+    return this.#followUps.prepare(agentId, waiting);
   }
 
   /** Each row in its own transaction: one that fails stays open for the next tick, alone. */
@@ -229,20 +243,20 @@ export class HandOversService implements HandOvers {
     };
   }
 
-  /** The window's plugin sends this row's pointer itself, so none is owed. */
-  #insert(call: HandOverCall, sessionId: string, message: Said): HandOverRow | null {
+  #insert(side: Side, sessionId: string, message: Said, passedBy: PassedBy): HandOverRow | null {
     const now = this.#now();
     const at = now.toISOString();
     const row = this.#repo.insert({
-      agentId: call.agentId,
-      threadId: call.threadId,
+      agentId: side.agentId,
+      threadId: side.threadId,
       messageSeq: message.seq,
       sessionId,
-      passedBy: 'window',
+      passedBy,
       at,
       dueAt: this.#due(now),
     });
-    if (row) this.#repo.setPointer(row.id, at);
+    // The window's plugin sends its own row's pointer itself, so none is owed.
+    if (row && passedBy === 'window') this.#repo.setPointer(row.id, at);
     return row;
   }
 

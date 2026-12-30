@@ -4,8 +4,8 @@ import type { SessionDelivery } from '@cosmicwave/protocol';
 /** The newest message under a page of a thread. */
 export interface Below {
   seq: number;
-  /** The agent has read as far. */
-  read: boolean;
+  /** How far this agent has read in the thread. */
+  readTo: number;
 }
 
 /** Threads an agent's mesh window handed to one of the agent's private sessions. */
@@ -38,8 +38,9 @@ export interface HandOvers {
   /** Whether the session may answer in the thread and do nothing else for it. */
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean;
   /**
-   * Before a flush delivers: takes back the pointers of hand-overs that ended. Resolves with the
-   * threads that must wait this time; null when there is nothing to wait for. Never fails.
+   * Before a flush delivers: ends hand-overs that a waiting message overtook, takes back the pointers
+   * of those that ended, and hands what waits in an answered thread to the same session. Resolves
+   * with the threads that must wait this time; null when there is nothing to wait for. Never fails.
    */
   prepare(
     agentId: string,
