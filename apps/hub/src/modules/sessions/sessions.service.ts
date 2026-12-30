@@ -10,6 +10,7 @@ import type {
 import type { HubContext } from '../../context';
 import type {
   CallContext,
+  HandOvers,
   MessagingService,
   OpenInput,
   SessionRecord,
@@ -33,8 +34,8 @@ export interface SessionsDeps {
   /** Late-bound: the task and planning modules are built after this one. */
   locate(taskId: number): { threadId: number; repo: string | null } | null;
   threadOf(planId: number): number | null;
-  /** The session the agent's thread is handed to now; without it nothing is handed over. */
-  handedTo?(agentId: string, threadId: number): string | null;
+  /** Late-bound likewise; without it nothing is handed over. */
+  handOvers?(): HandOvers | null;
 }
 
 /**
@@ -188,6 +189,10 @@ export class SessionsServiceImpl implements SessionsService {
     });
   }
 
+  decided(agentId: string, threadId: number): void {
+    this.orphans.answered(agentId, threadId);
+  }
+
   expire(now: Date) {
     return expireSessions(this.#ctx, this.repo, now);
   }
@@ -203,6 +208,7 @@ export class SessionsServiceImpl implements SessionsService {
       }
       const owner = this.repo.owner(threadId, agentId);
       if (owner !== sessionId) this.repo.setOwner(threadId, agentId, sessionId, this.#now());
+      this.#deps.handOvers?.()?.taken(agentId, threadId);
       return owner;
     });
     this.#ctx.logger.info(

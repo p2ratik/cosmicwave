@@ -1,5 +1,5 @@
 /** The hand-overs module's contract (re-exported from `contracts.ts`). */
-import type { ReplyStatus, SessionDelivery } from '@cosmicwave/protocol';
+import type { SessionDelivery } from '@cosmicwave/protocol';
 
 /** The newest message under a page of a thread. */
 export interface Below {
@@ -25,14 +25,9 @@ export interface HandOvers {
     seq: number,
     below: Below | null,
   ): void;
-  /** The session posted in the thread. */
-  posted(
-    agentId: string,
-    sessionId: string,
-    threadId: number,
-    post: { messageId: string; status: ReplyStatus | null },
-  ): void;
-  /** A session of the agent took the thread with `take`. */
+  /** The session posted this message in the thread. In the transaction that stored it. */
+  posted(agentId: string, sessionId: string, threadId: number, messageId: string): void;
+  /** A session of the agent took the thread with `take`. In the transaction that moved it. */
   taken(agentId: string, threadId: number): void;
   /** Whether the session may answer in the thread and do nothing else for it. */
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean;

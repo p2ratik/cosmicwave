@@ -1,6 +1,7 @@
 import type { RpcParams, RpcResult } from '@cosmicwave/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHandOverHub, type HandOverHub } from '../../testing/hand-over-hub';
+import { SessionsRepo } from '../sessions/sessions.repo';
 
 let h: HandOverHub;
 beforeEach(async () => {
@@ -67,7 +68,8 @@ describe('messages that wait for the session their thread is handed to', () => {
   it('stay unread though the session owns the thread itself', async () => {
     const { t, q } = await handed();
     const next = h.ask(t);
-    h.sessions.take('bob-agent', h.p, t);
+    // Not by `take`, which ends the hand-over: a resumed conversation gets back what it owned.
+    new SessionsRepo(h.db).setOwner(t, 'bob-agent', h.p, h.clock.now().toISOString());
     await read(t, h.p);
     expect(await listed(h.p)).toEqual([]);
     expect(cursor(t)).toBe(q.seq);

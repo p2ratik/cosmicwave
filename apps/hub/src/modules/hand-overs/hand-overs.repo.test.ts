@@ -170,6 +170,20 @@ describe('HandOversRepo', () => {
     expect(repo.open('bob-agent', t)?.read_seq).toBe(7);
   });
 
+  it('a late answer is noted once, on a row that ended without one, and leaves the ending', () => {
+    const { repo, thread, ask, stored } = setup();
+    const t = thread();
+    const { id } = stored(t);
+    const [first, second] = [ask(t), ask(t)];
+    repo.answerLate(id, first);
+    expect(repo.last('bob-agent', t)?.answer_seq).toBeNull();
+    repo.close(id, 'returned', LATER);
+    const closed = repo.last('bob-agent', t);
+    repo.answerLate(id, first);
+    repo.answerLate(id, second);
+    expect(repo.last('bob-agent', t)).toEqual({ ...closed, answer_seq: first });
+  });
+
   it('refresh gives every open row a new time and owes its pointer again; a closed one stays', () => {
     const { repo, thread, stored } = setup();
     const [a, b, c] = [thread(), thread(), thread()];

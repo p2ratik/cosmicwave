@@ -32,7 +32,9 @@ export function routeInput(
   return {
     sessions,
     // Asked only when it can matter: with a private session that could hold it.
-    handedTo: sessions.some(isPrivateLive) ? (deps.handedTo?.(agentId, threadId) ?? null) : null,
+    handedTo: sessions.some(isPrivateLive)
+      ? (deps.handOvers?.()?.open(agentId, threadId)?.sessionId ?? null)
+      : null,
     threadOwner: owner(threadId),
     parentOwner,
     taskOwner: task && task.threadId !== threadId ? owner(task.threadId) : null,

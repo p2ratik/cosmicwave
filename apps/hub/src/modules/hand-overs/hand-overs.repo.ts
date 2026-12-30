@@ -136,6 +136,15 @@ export class HandOversRepo {
     );
   }
 
+  /** The session answered after the row had ended without that. Only the first counts. */
+  answerLate(id: number, seq: number): void {
+    this.#db.run(
+      `UPDATE hand_overs SET answer_seq = $seq
+       WHERE id = $id AND ended_at IS NOT NULL AND answer_seq IS NULL`,
+      { id, seq },
+    );
+  }
+
   /** Moves forward only. */
   setRead(id: number, seq: number): void {
     this.#db.run('UPDATE hand_overs SET read_seq = MAX(read_seq, $seq) WHERE id = $id', {

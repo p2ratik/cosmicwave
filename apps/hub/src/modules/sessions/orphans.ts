@@ -56,7 +56,7 @@ export class OrphanDecisions {
     else this.record(agentId, threadId, released.bySession);
   }
 
-  /** The owner answered in the thread: a running timer is settled without a ping. */
+  /** The owner decided, or the agent dealt with it: a running timer is settled without a ping. */
   answered(agentId: string, threadId: number): void {
     this.#rows.markOrphanEscalated(threadId, agentId, this.#ctx.clock.now().toISOString());
   }

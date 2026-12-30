@@ -101,6 +101,8 @@ export interface SessionsService {
     threadId: number,
     handed: MeshMessage[],
   ): ReleasedMarker | null;
+  /** The agent dealt with what a closed private asker left in the thread: its owner is not pinged. */
+  decided(agentId: string, threadId: number): void;
   /** Tick: silent live sessions go away; away ones past the grace period close and release. */
   expire(now: Date): { away: number; closed: number };
   take(agentId: string, sessionId: string, threadId: number): { previous: string | null };

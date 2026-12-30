@@ -9,7 +9,7 @@ export type { SessionsDeps } from './sessions.service';
 export interface SessionsModuleDeps extends SessionsDeps {
   presence: PresenceService;
   /** Required here, so that no hub is wired without it. */
-  handedTo: NonNullable<SessionsDeps['handedTo']>;
+  handOvers: NonNullable<SessionsDeps['handOvers']>;
   /** Sends activation checks; null without NATS. */
   transport: Pick<SessionTransport, 'check'> | null;
 }

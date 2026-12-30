@@ -1,6 +1,6 @@
 import { MeshError, MINUTE_MS } from '@cosmicwave/common';
 import type { HandOverLevel } from '@cosmicwave/common/hand-over';
-import type { MeshMessage, RpcResult } from '@cosmicwave/protocol';
+import type { HandOverEnding, MeshMessage, RpcResult } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
 import type {
   Below,
@@ -14,6 +14,7 @@ import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
 import { type HandOverRow, HandOversRepo } from './hand-overs.repo';
 import { leavesNoGap } from './pages';
+import { effectOf } from './posted';
 import {
   endOf,
   type HandOverFacts,
@@ -73,6 +74,7 @@ export class HandOversService implements HandOvers {
       const made = message && this.#insert(call, call.targetId, message);
       if (!made) throw new MeshError('internal', 'A thread that may be handed over got no row');
       this.#tellTheOthers(call);
+      this.#deps.sessions.decided(call.agentId, call.threadId);
       this.#note(made, 'passed');
       return this.#passed(made, facts, false);
     });
@@ -84,9 +86,7 @@ export class HandOversService implements HandOvers {
     if (!isWindow(caller)) throw new MeshError('forbidden', NOT_THE_WINDOW);
     this.#ctx.db.transaction(() => {
       const row = this.#repo.open(agentId, threadId);
-      if (row?.passed_by !== 'window') return;
-      this.#repo.close(row.id, 'refused', this.#now().toISOString());
-      this.#note(row, 'refused');
+      if (row?.passed_by === 'window') this.#end(row, 'refused');
     });
   }
 
@@ -118,9 +118,30 @@ export class HandOversService implements HandOvers {
     if (leavesNoGap(below, row, said, rows)) this.#repo.setRead(row.id, seq);
   }
 
-  posted(): void {}
+  posted(agentId: string, sessionId: string, threadId: number, messageId: string): void {
+    const rows = this.#repo.of(agentId, threadId);
+    const last = rows.at(-1);
+    if (!last) return;
+    const { messaging, sessions } = this.#deps;
+    const word = messaging.said(threadId, agentId).find((m) => m.id === messageId);
+    if (!word) return;
+    const { ends, late, stops } = effectOf(rows, sessionId, word);
+    if (stops) this.#repo.stop(agentId, threadId);
+    if (late) this.#repo.answerLate(late.id, word.seq);
+    if (ends === 'answered') {
+      // Only what the session had read: anything newer still has to reach the window.
+      const read = messaging.messageAt(Math.min(last.read_seq, word.seq));
+      if (read) messaging.markRead(agentId, [read.id]);
+      sessions.decided(agentId, threadId);
+    }
+    if (ends) this.#end(last, ends, word.seq);
+  }
 
-  taken(): void {}
+  taken(agentId: string, threadId: number): void {
+    this.#repo.stop(agentId, threadId);
+    const row = this.#repo.open(agentId, threadId);
+    if (row) this.#end(row, 'taken');
+  }
 
   answerOnly(): boolean {
     return false;
@@ -128,6 +149,13 @@ export class HandOversService implements HandOvers {
 
   async prepare(): Promise<ReadonlySet<string>> {
     return new Set();
+  }
+
+  /** Last in its transaction, for `#note`. What waited for the session is routed again after it. */
+  #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null): void {
+    if (!this.#repo.close(row.id, ended, this.#now().toISOString(), answerSeq)) return;
+    this.#note(row, ended);
+    this.#ctx.outbox.kick();
   }
 
   #facts(call: HandOverCall): HandOverFacts {
@@ -208,7 +236,7 @@ export class HandOversService implements HandOvers {
   }
 
   /** Last in its transaction: the event store has its own, and a call that failed records nothing. */
-  #note(row: HandOverRow, phase: 'passed' | 'refused'): void {
+  #note(row: HandOverRow, phase: 'passed' | HandOverEnding): void {
     recordHub(this.#ctx, row.agent_id, row.session_id, {
       kind: 'hand_over',
       thread: threadKey(row.thread_id),

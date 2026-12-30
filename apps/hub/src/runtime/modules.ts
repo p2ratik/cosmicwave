@@ -100,7 +100,7 @@ export function buildModules(
     presence: presence.service,
     locate: (taskId) => tasks?.locate(taskId) ?? null,
     threadOf: (planId) => planning?.threadOf(planId) ?? null,
-    handedTo: (agentId, threadId) => handOverService?.open(agentId, threadId)?.sessionId ?? null,
+    handOvers: () => handOverService,
     transport: nats.sessionTransport ?? null,
   });
   sessions = sessionsModule.service;

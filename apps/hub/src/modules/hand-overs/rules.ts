@@ -14,7 +14,7 @@ import type { HandOverRow } from './hand-overs.repo';
 export const QUIET_MS = 2 * 3_600_000;
 
 /** What the agent said that can answer something: no progress report, no question to its human. */
-const isAnswer = (m: Said): boolean =>
+export const isAnswer = (m: Said): boolean =>
   m.mine && m.messageKind !== 'escalation' && m.status !== 'working' && m.status !== 'info';
 
 /**
