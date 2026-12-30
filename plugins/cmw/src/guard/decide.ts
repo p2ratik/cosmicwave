@@ -5,6 +5,7 @@
 // deny and ask carries the reason code the timeline records (a constant, never anything the call
 // carried). The live `permission_mode` of the call decides auto mode, not the policy's `mode`, so a
 // human who switches with Shift+Tab gets that mode's rules.
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type { WindowPolicy } from '@cosmicwave/common/window';
 import type { ReasonCode } from '@cosmicwave/protocol/observe-codes';
 import { checkoutTop, freeSlot, remoteRefExists } from './checkout';
@@ -27,6 +28,8 @@ export interface GuardContext {
   configDir?: string | null;
   /** The window's forward records; without them every SendMessage is refused. */
   forwards?: ForwardReader;
+  /** Reads this laptop's hand-over pin; called only when a hand-over's pointer is sent. */
+  pin?: () => HandOverLevel | null;
   now?: number;
 }
 

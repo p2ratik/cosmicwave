@@ -1038,6 +1038,23 @@ passes that session a pointer through Claude Code's cross-session messaging
     lifetime gives a forged record no more reach;)
   - it claims the record by creating `<record>.claimed` exclusively. A rename isn't exclusive on
     Windows. A replayed or parallel send finds the claim and is denied.
+- **A hand-over's pointer has a record of its own**, `hand-<32 hex>-<message id>.json`, with the
+  same checks and these besides:
+  - **The pin.** The guard reads `~/.cosmicwave/hand-over.json` at the send. When it says `off`, or
+    can't be read, the pointer is refused in the usual words (`send.pinned`) and the record is not
+    used up. An ordinary reply pointer never depends on the pin.
+  - **Its lifetime.** The record holds the hand-over's own minutes (`handOver.returnMinutes`), and
+    the guard refuses it after them, or when its expiry lies further ahead than they allow.
+  - **It can be withdrawn** (`withdrawForwards`). Deleting the record decides between a guard that
+    is claiming it and the withdrawal: a guard that can't delete it refuses. A withdrawal says it
+    is done only when nothing is left to send; a file in use means not done. A pointer the guard
+    has already passed can't be called back: the session then reads a thread whose question may be
+    closed.
+  - **An older guard refuses it.** Guards before 0.10.0 read only `fwd-` names, so they find no
+    record. Ordinary records kept their name and format, so they pass whichever side is older.
+  - Links, folders and files over 1 KB with such a name are not records.
+  - **Threat: a forged record or pin.** As for `fwd-`: a process that can write there is one of the
+    human's own, and gains one fixed pointer to one valid address.
 - **Every other `SendMessage`, and every `ListAgents`, is denied in the window.** Injected teammate
   text can't make the window message a private session. The plugin supplies the address, so the
   window never needs `ListAgents`. Outside the window the guard does nothing, as before.
@@ -1586,7 +1603,8 @@ the guard and hook bundles stay built-ins only).
 | `send.content_mismatch` | `content` is neither `message` nor Claude Code's preview of it. |
 | `send.bad_summary` | `summary` isn't text of at most 200 characters. |
 | `send.no_record` | No fresh forward record holds exactly this pointer for that address. |
-| `send.claim_failed` | The record was already claimed: a replay or a parallel send. |
+| `send.claim_failed` | The record was already claimed: a replay or a parallel send. For a hand-over, also withdrawn at that moment, or its file was in use. |
+| `send.pinned` | A hand-over's pointer, while this laptop's pin is `off` or can't be read. |
 | `list_agents` | `ListAgents` in the window. |
 | `path.no_file` | An edit names no file. |
 | `path.not_absolute` | The path is relative, untrimmed, or has a `.` or `..` segment. |

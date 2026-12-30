@@ -204,6 +204,18 @@ describe('the guard on SendMessage', () => {
     expect(inner).toEqual(CLAIMED);
   });
 
+  it('a pinned hand-over never stops an ordinary pointer with the same text', () => {
+    const claim = vi.fn<ForwardReader['claim']>(() => true);
+    const read = () => [
+      { name: 'hand', fields: FIELDS, handOver: true as const },
+      { name: 'fwd', fields: FIELDS },
+    ];
+    expect(run(send(POINTER), { ...ctx, forwards: { read, claim }, pin: () => 'off' })).toEqual(
+      CLAIMED,
+    );
+    expect(claim.mock.calls).toEqual([['fwd']]);
+  });
+
   it('denies ListAgents in the mesh window; elsewhere both pass', () => {
     expect(LIST_AGENTS).toBe(
       'mesh window: ListAgents is refused here; the plugin gives the address to send to',

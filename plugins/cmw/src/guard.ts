@@ -1,4 +1,5 @@
 import { homedir } from 'node:os';
+import { meshHome } from '@cosmicwave/common/mesh-home';
 import { VERSION } from '@cosmicwave/common/version';
 import { MESH_WINDOW_ENV, readMarker } from '@cosmicwave/common/window';
 import { decide } from './guard/decide';
@@ -8,6 +9,7 @@ import { forwardReader } from './guard/send';
 import { pullStateDirs } from './pull/state';
 import { leaveEvent } from './telemetry/events-file';
 import { writeGuardStamp } from './window/guard-stamp';
+import { readPin } from './work/pin';
 
 /**
  * The worktree guard, the plugin's PreToolUse hook (dist/guard.js). It runs in every session but
@@ -46,7 +48,8 @@ async function main(marked: boolean): Promise<0 | 2> {
   const forwards = forwardReader(dir);
   input = parse(text);
   const configDir = env.CLAUDE_CONFIG_DIR;
-  const decision = decide(input, { marked, policy, home, platform, configDir, forwards });
+  const pin = () => readPin(meshHome(home));
+  const decision = decide(input, { marked, policy, home, platform, configDir, forwards, pin });
   // The stamp carries this guard's version: the window relays only behind a SendMessage-aware one.
   if (decision.kind === 'stamp') writeGuardStamp(dir, new Date(), VERSION);
   const out = hookOutput(decision);

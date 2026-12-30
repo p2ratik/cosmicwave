@@ -78,12 +78,29 @@ export function sendMessage(args: Record<string, unknown>, ctx: GuardContext): G
   if (!contentOf(args.content, message)) return denied('send.content_mismatch');
   if (!shortLabel(args.summary)) return denied('send.bad_summary');
   if (!ctx.forwards) return denied('send.no_record');
-  const record = ctx.forwards
-    .read(hex, ctx.now ?? Date.now())
-    .find((c) => pointerText(c.fields) === message);
-  if (!record) return denied('send.no_record');
-  if (!ctx.forwards.claim(record.name)) return denied('send.claim_failed');
-  // The ids come from the record's fields, which pointerText validated.
-  const { messageId, threadId } = record.fields;
-  return { kind: 'pass', claimed: { message: messageId, thread: threadId } };
+  return forward(hex, message, ctx.forwards, ctx);
+}
+
+/** Passes `message` if a record for the address holds it and can be claimed. */
+function forward(
+  hex: string,
+  message: string,
+  forwards: ForwardReader,
+  { pin, now = Date.now() }: GuardContext,
+): GuardDecision {
+  let code: ReasonCode = 'send.no_record';
+  // Two at most: one message can have a reply pointer and a hand-over's, with the same text.
+  for (const { name, fields, handOver } of forwards.read(hex, now)) {
+    if (pointerText(fields) !== message) continue;
+    // Before the claim: a pinned record is not used up. A guard given no pin counts it as off.
+    if (handOver && (!pin || pin() === 'off')) {
+      code = 'send.pinned';
+    } else if (forwards.claim(name)) {
+      // The ids come from the record's fields, which pointerText validated.
+      return { kind: 'pass', claimed: { message: fields.messageId, thread: fields.threadId } };
+    } else {
+      code = 'send.claim_failed';
+    }
+  }
+  return denied(code);
 }

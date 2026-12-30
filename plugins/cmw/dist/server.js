@@ -5975,7 +5975,7 @@ var require_servers = __commonJS({
       }
       update(info, encrypted) {
         const added = [];
-        let deleted = [];
+        let deleted2 = [];
         const urlParseFn = (0, transport_1.getUrlParseFn)();
         const discovered = /* @__PURE__ */ new Map();
         if (info.connect_urls && info.connect_urls.length > 0) {
@@ -5996,7 +5996,7 @@ var require_servers = __commonJS({
         toDelete.reverse();
         toDelete.forEach((index) => {
           const removed = this.servers.splice(index, 1);
-          deleted = deleted.concat(removed[0].listen);
+          deleted2 = deleted2.concat(removed[0].listen);
         });
         discovered.forEach((v, k) => {
           this.servers.push(v);
@@ -6008,7 +6008,7 @@ var require_servers = __commonJS({
           (0, util_1.shuffle)(others);
           this.servers = cur ? [cur, ...others] : others;
         }
-        return { added, deleted };
+        return { added, deleted: deleted2 };
       }
     };
     exports.Servers = Servers;
@@ -11850,8 +11850,8 @@ var require_protocol = __commonJS({
           }
         }
         if (updates) {
-          const { added, deleted } = updates;
-          this.dispatchStatus({ type: "update", added, deleted });
+          const { added, deleted: deleted2 } = updates;
+          this.dispatchStatus({ type: "update", added, deleted: deleted2 });
         }
         const ldm = info.ldm !== void 0 ? info.ldm : false;
         if (ldm) {
@@ -49524,15 +49524,184 @@ function fyiLine(m) {
 import {
   closeSync,
   existsSync as existsSync5,
+  lstatSync as lstatSync3,
   openSync,
   readdirSync as readdirSync2,
-  readFileSync as readFileSync8,
+  readFileSync as readFileSync10,
   renameSync as renameSync3,
   rmSync as rmSync4,
   statSync,
+  unlinkSync,
   writeFileSync as writeFileSync3
 } from "node:fs";
 import { join as join9 } from "node:path";
+
+// src/work/project.ts
+import { createHash } from "node:crypto";
+import { lstatSync as lstatSync2, readFileSync as readFileSync9, realpathSync as realpathSync2 } from "node:fs";
+import path3 from "node:path";
+
+// ../../packages/common/src/folders.ts
+import { posix as posix2, win32 as win322 } from "node:path";
+var pathsOf = (platform2) => platform2 === "win32" ? win322 : posix2;
+function normalFolder(path5, platform2) {
+  const { normalize, parse: parse3, sep: sep2 } = pathsOf(platform2);
+  let folder = normalize(path5);
+  if (folder !== parse3(folder).root && folder.endsWith(sep2)) folder = folder.slice(0, -1);
+  return platform2 === "win32" ? folder.toLowerCase() : folder;
+}
+function selfAndAbove(folder, platform2) {
+  const { dirname: dirname2 } = pathsOf(platform2);
+  const dirs = [];
+  let dir = normalFolder(folder, platform2);
+  for (; ; ) {
+    dirs.push(dir);
+    const up = dirname2(dir);
+    if (up === dir) return dirs;
+    dir = up;
+  }
+}
+function tooWide(folder, home, platform2) {
+  const place = normalFolder(folder, platform2);
+  return selfAndAbove(home, platform2).includes(place) || place === pathsOf(platform2).parse(place).root;
+}
+
+// src/guard/paths.ts
+import { lstatSync, readFileSync as readFileSync8, realpathSync } from "node:fs";
+import path from "node:path";
+var NOT_ABSOLUTE = { refused: "the path is not absolute", code: "path.not_absolute" };
+var DEVICE = {
+  refused: "device, UNC and stream paths are refused",
+  code: "path.device"
+};
+var lib = (o) => o.platform === "win32" ? path.win32 : path.posix;
+function attempt(fn) {
+  try {
+    return fn();
+  } catch {
+    return void 0;
+  }
+}
+function key(segment, o) {
+  if (o.platform === "win32") return segment.toUpperCase();
+  if (o.platform === "darwin") {
+    const visible = segment.normalize("NFC").replace(new RegExp("\\p{Cf}", "gu"), "");
+    return visible.toUpperCase();
+  }
+  return segment;
+}
+function split(file2, o) {
+  const p = lib(o);
+  const top = p.parse(file2).root;
+  return { top, segments: file2.slice(top.length).split(p.sep).filter(Boolean) };
+}
+var keys = (file2, o) => {
+  const { top, segments } = split(file2, o);
+  return [key(top, o), ...segments.map((s) => key(s, o))];
+};
+var DOS_DEVICE = /^(con|prn|aux|nul|com[0-9\xb9\xb2\xb3]|lpt[0-9\xb9\xb2\xb3]|conin\$|conout\$) *(\.|$)/i;
+function badInput(file2, o) {
+  if (typeof file2 !== "string" || file2.includes("\0") || file2 !== file2.trim()) return NOT_ABSOLUTE;
+  const win = o.platform === "win32";
+  if (win && /^[\\/]([\\/]|\?\?[\\/])/.test(file2)) return DEVICE;
+  const segments = file2.split(win ? /[\\/]/ : "/");
+  if (segments.some((s) => s === "." || s === "..")) return NOT_ABSOLUTE;
+  if (!win) return file2.startsWith("/") ? null : NOT_ABSOLUTE;
+  if (!/^[a-z]:[\\/]/i.test(file2)) return NOT_ABSOLUTE;
+  if (file2.includes(":", 2)) return DEVICE;
+  return segments.slice(1).some((s) => /[. ]$/.test(s) || DOS_DEVICE.test(s)) ? DEVICE : null;
+}
+function realFile(file2, o) {
+  return badInput(file2, o) ? void 0 : attempt(() => realpathSync.native(file2));
+}
+var readLine = (file2) => attempt(() => readFileSync8(file2, "utf8"))?.replace(/[\r\n]+$/, "");
+function linkedWorktree(root, o, read2 = readLine) {
+  const p = lib(o);
+  const dotGit = p.join(root, ".git");
+  if (!attempt(() => lstatSync(dotGit))?.isFile()) return null;
+  const pointer = /^gitdir: (.+)$/.exec(read2(dotGit) ?? "")?.[1];
+  const gitDir2 = pointer === void 0 ? void 0 : realFile(p.resolve(root, pointer), o);
+  if (gitDir2 === void 0 || !attempt(() => lstatSync(p.join(gitDir2, "commondir")))) return null;
+  const back = read2(p.join(gitDir2, "gitdir"));
+  const backReal = back ? realFile(p.resolve(gitDir2, back), o) : void 0;
+  const dotGitReal = realFile(dotGit, o);
+  if (!backReal || !dotGitReal || keys(backReal, o).join("/") !== keys(dotGitReal, o).join("/")) {
+    return null;
+  }
+  return { gitDir: gitDir2, back: backReal };
+}
+
+// src/work/worktree-dir.ts
+import path2 from "node:path";
+var MAX_GIT_FILE = 4096;
+function worktreeCommonDir(dir, target, platform2) {
+  const p = platform2 === "win32" ? path2.win32 : path2.posix;
+  const resolved = p.resolve(dir, target);
+  if (badInput(resolved, { platform: platform2, home: "" })) return null;
+  const worktrees = p.dirname(resolved);
+  const common2 = p.dirname(worktrees);
+  return p.basename(worktrees) === "worktrees" && p.basename(common2) === ".git" ? common2 : null;
+}
+
+// src/work/project.ts
+function realFolder(folder, o) {
+  if (badInput(folder, o)) return null;
+  const real = realpathSync2.native(folder);
+  return badInput(real, o) ? null : real;
+}
+function smallLine(file2, max = MAX_GIT_FILE) {
+  const stat = lstatSync2(file2);
+  if (!stat.isFile() || stat.size > max) return void 0;
+  return readFileSync9(file2, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
+}
+function checkoutAbove(dir, o) {
+  const linked = linkedWorktree(dir, o, (file2) => {
+    try {
+      return smallLine(file2);
+    } catch {
+      return void 0;
+    }
+  });
+  if (linked?.back !== path3.join(dir, ".git")) return null;
+  const common2 = worktreeCommonDir(dir, linked.gitDir, o.platform);
+  if (!common2) return null;
+  const checkout = path3.dirname(common2);
+  for (let at = dir; at !== path3.dirname(at); at = path3.dirname(at)) {
+    if (path3.dirname(at) === checkout) return checkout;
+  }
+  return null;
+}
+function rootOf(folder, o) {
+  for (let dir = folder; ; dir = path3.dirname(dir)) {
+    const dotGit = path3.join(dir, ".git");
+    try {
+      if (!lstatSync2(dotGit).isFile()) return { root: dir, checkout: dir };
+    } catch (error63) {
+      if (error63.code !== "ENOENT") throw error63;
+      if (path3.dirname(dir) === dir) return { root: folder, checkout: null };
+      continue;
+    }
+    const above = smallLine(dotGit) === void 0 ? null : checkoutAbove(dir, o);
+    return { root: above ?? dir, checkout: dir };
+  }
+}
+function projectAt(folder, o) {
+  try {
+    const real = realFolder(folder, o);
+    if (real === null) return null;
+    const project = rootOf(real, o);
+    const home = realFolder(o.home, o);
+    if (home === null || [o.home, home].some((h) => tooWide(project.root, h, o.platform)))
+      return null;
+    return project;
+  } catch {
+    return null;
+  }
+}
+var projectOf = (folder, o) => projectAt(folder, o)?.root ?? null;
+function projectKey(root) {
+  return createHash("sha256").update(root).digest("hex").slice(0, 16);
+}
 
 // src/relay/pointer.ts
 var THREAD_ID = /^thr-[1-9]\d{0,11}$/;
@@ -49548,30 +49717,57 @@ function pointerText({ from, threadId: threadId2, messageId }) {
 // src/relay/forward-record.ts
 var FORWARD_TTL_MS = 24 * 36e5;
 var HEX = /^[0-9a-f]{32}$/;
-function forwardFile(hex3, messageId) {
-  return HEX.test(hex3) && MESSAGE_ID.test(messageId) ? `fwd-${hex3}-${messageId}.json` : null;
+var CLAIMED = ".claimed";
+var ORDINARY = "fwd";
+var HAND_OVER = "hand";
+var RECORD = /^(fwd|hand)-([0-9a-f]{32})-(.+)\.json$/;
+var MARKER = /^(fwd|hand)-.*\.claimed$/;
+var MAX_BYTES = 1024;
+function forwardFile(hex3, messageId, handOver = false) {
+  const kind = handOver ? HAND_OVER : ORDINARY;
+  return HEX.test(hex3) && MESSAGE_ID.test(messageId) ? `${kind}-${hex3}-${messageId}.json` : null;
 }
-function writeForward(dir, hex3, fields, expiresAt) {
-  const name = forwardFile(hex3, fields.messageId);
-  if (!name || !pointerText(fields)) throw new Error("refusing to write an invalid forward record");
+var wholeMinutes = (v) => Number.isInteger(v) && v > 0;
+function writeForward(dir, hex3, fields, expiresAt, handOver) {
+  const name = forwardFile(hex3, fields.messageId, !!handOver);
+  const badLife = handOver && !wholeMinutes(handOver.returnMinutes);
+  if (!name || !pointerText(fields) || badLife)
+    throw new Error("refusing to write an invalid forward record");
   if (!makeStateDir(dir)) throw new Error("the window data folder is gone");
   pruneClaimed(dir, Date.now());
   const file2 = join9(dir, name);
   const { from, threadId: threadId2, messageId } = fields;
   const staged = `${file2}.${process.pid}.tmp`;
-  writeFileSync3(staged, JSON.stringify({ from, threadId: threadId2, messageId, expiresAt }), { mode: 384 });
+  const life = handOver && { returnMinutes: handOver.returnMinutes };
+  const record2 = { from, threadId: threadId2, messageId, expiresAt, ...life };
+  writeFileSync3(staged, JSON.stringify(record2), { mode: 384 });
   renameSync3(staged, file2);
 }
-function candidate(dir, name, hex3, now) {
+function readRecord(dir, name) {
+  const [, kind, hex3 = ""] = RECORD.exec(name) ?? [];
+  if (!kind) return null;
+  const handOver = kind === HAND_OVER;
+  const file2 = join9(dir, name);
   try {
-    const v = JSON.parse(readFileSync8(join9(dir, name), "utf8"));
-    const fields = { from: v.from, threadId: v.threadId, messageId: v.messageId };
-    const ok = typeof v.expiresAt === "number" && now <= v.expiresAt && // Nothing in the file is trusted: a hand-written far-future expiry must not live forever.
-    v.expiresAt - now <= FORWARD_TTL_MS && pointerText(fields) !== null && forwardFile(hex3, fields.messageId) === name;
-    return ok ? [{ name, fields }] : [];
+    const text3 = handOver ? smallLine(file2, MAX_BYTES) ?? "" : readFileSync10(file2, "utf8");
+    const v = JSON.parse(text3);
+    const { from, threadId: threadId2, messageId, expiresAt, returnMinutes } = v;
+    const fields = { from, threadId: threadId2, messageId };
+    const ok = typeof expiresAt === "number" && pointerText(fields) !== null && forwardFile(hex3, fields.messageId, handOver) === name;
+    if (!ok) return null;
+    if (!handOver) return { name, fields, expiresAt, ttl: FORWARD_TTL_MS };
+    if (!wholeMinutes(returnMinutes)) return null;
+    const ttl = Math.min(returnMinutes * 6e4, FORWARD_TTL_MS);
+    return { name, fields, handOver, expiresAt, ttl };
   } catch {
-    return [];
+    return null;
   }
+}
+function candidate(dir, name, now) {
+  const record2 = readRecord(dir, name);
+  if (!record2 || now > record2.expiresAt || record2.expiresAt - now > record2.ttl) return [];
+  const { fields, handOver } = record2;
+  return [{ name, fields, ...handOver && { handOver } }];
 }
 function readForwards(dir, hex3, now) {
   if (!HEX.test(hex3)) return [];
@@ -49581,18 +49777,31 @@ function readForwards(dir, hex3, now) {
   } catch {
     return [];
   }
-  return names.filter((n) => n.startsWith(`fwd-${hex3}-`) && n.endsWith(".json")).flatMap((n) => candidate(dir, n, hex3, now));
+  return names.filter((n) => RECORD.exec(n)?.[2] === hex3).flatMap((n) => candidate(dir, n, now));
 }
-var CLAIMED = ".claimed";
 function claimForward(dir, name) {
   try {
     closeSync(openSync(join9(dir, `${name}${CLAIMED}`), "wx", 384));
   } catch {
     return false;
   }
+  if (name.startsWith(`${HAND_OVER}-`)) {
+    if (deleted(join9(dir, name)) === "now") return true;
+    removeForward(dir, `${name}${CLAIMED}`);
+    return false;
+  }
   if (!existsSync5(join9(dir, name))) return false;
   removeForward(dir, name);
   return true;
+}
+function deleted(file2) {
+  try {
+    if (!lstatSync3(file2).isFile()) return "before";
+    unlinkSync(file2);
+    return "now";
+  } catch (error63) {
+    return error63.code === "ENOENT" ? "before" : "busy";
+  }
 }
 function forwardedBefore(dir, hex3, name, now) {
   if (existsSync5(join9(dir, `${name}${CLAIMED}`))) return true;
@@ -49605,7 +49814,7 @@ function pruneClaimed(dir, now) {
   } catch {
     return;
   }
-  for (const n of names.filter((f) => f.startsWith("fwd-") && f.endsWith(CLAIMED))) {
+  for (const n of names.filter((f) => MARKER.test(f))) {
     try {
       if (now - statSync(join9(dir, n)).mtimeMs > FORWARD_TTL_MS) removeForward(dir, n);
     } catch {
@@ -49626,21 +49835,11 @@ function sweepExpired(dir, now) {
     return [];
   }
   const swept = [];
-  for (const name of names.filter((n) => n.startsWith("fwd-") && n.endsWith(".json"))) {
-    try {
-      const v = JSON.parse(readFileSync8(join9(dir, name), "utf8"));
-      const fields = {
-        from: v.from,
-        threadId: v.threadId,
-        messageId: v.messageId
-      };
-      const hex3 = name.slice(4, 36);
-      const valid4 = forwardFile(hex3, fields.messageId) === name && pointerText(fields) !== null;
-      if (valid4 && typeof v.expiresAt === "number" && now > v.expiresAt && claimForward(dir, name)) {
-        removeForward(dir, `${name}${CLAIMED}`);
-        swept.push(fields);
-      }
-    } catch {
+  for (const name of names) {
+    const record2 = readRecord(dir, name);
+    if (record2 && now > record2.expiresAt && claimForward(dir, name)) {
+      removeForward(dir, `${name}${CLAIMED}`);
+      swept.push(record2.fields);
     }
   }
   return swept;
@@ -49953,7 +50152,7 @@ function threadNotice(thread, minutes, selfId) {
 }
 
 // src/telemetry/events-file.ts
-import { appendFileSync, readdirSync as readdirSync3, readFileSync as readFileSync9, statSync as statSync2, unlinkSync } from "node:fs";
+import { appendFileSync, readdirSync as readdirSync3, readFileSync as readFileSync11, statSync as statSync2, unlinkSync as unlinkSync2 } from "node:fs";
 import { join as join10 } from "node:path";
 var MAX_EVENTS_FILE_BYTES = 256 * 1024;
 var UNNAMED = /^events-\d+\.jsonl$/;
@@ -49975,8 +50174,8 @@ function collectEventFiles(dataDir, agentId, unnamed) {
   for (const name of names) {
     try {
       const file2 = join10(dataDir, name);
-      const text3 = readFileSync9(file2, "utf8");
-      unlinkSync(file2);
+      const text3 = readFileSync11(file2, "utf8");
+      unlinkSync2(file2);
       for (const line2 of text3.split("\n")) if (line2) values.push(parseLine(line2));
     } catch {
     }
@@ -50446,8 +50645,8 @@ var planningTools = [
 ];
 
 // ../../packages/common/src/window.ts
-import { readFileSync as readFileSync10 } from "node:fs";
-import { posix as posix2, win32 as win322 } from "node:path";
+import { readFileSync as readFileSync12 } from "node:fs";
+import { posix as posix3, win32 as win323 } from "node:path";
 var MESH_WINDOW_ENV = "COSMICWAVE_MESH_WINDOW";
 var PLUGIN_CHANNEL = "plugin:cmw@cosmicwave";
 var CHANNEL_FLAG = `--dangerously-load-development-channels ${PLUGIN_CHANNEL}`;
@@ -50455,7 +50654,7 @@ var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform2) => platform2 === "win32" ? "mesh-window.cmd" : "mesh-window";
 var START_COMMAND = "claude-mesh";
 function windowFiles(home, platform2) {
-  const { join: join16 } = platform2 === "win32" ? win322 : posix2;
+  const { join: join16 } = platform2 === "win32" ? win323 : posix3;
   const dir = join16(home, homeDirName(home));
   return {
     dir,
@@ -50510,7 +50709,7 @@ function parseWindowPolicy(text3) {
 }
 function readWindowPolicy(home, platform2) {
   try {
-    return parseWindowPolicy(readFileSync10(windowFiles(home, platform2).policy, "utf8"));
+    return parseWindowPolicy(readFileSync12(windowFiles(home, platform2).policy, "utf8"));
   } catch {
     return null;
   }
@@ -50525,13 +50724,13 @@ function markerState(env, policy, agentId) {
 }
 
 // src/window/guard-stamp.ts
-import { readFileSync as readFileSync11, renameSync as renameSync4, writeFileSync as writeFileSync4 } from "node:fs";
+import { readFileSync as readFileSync13, renameSync as renameSync4, writeFileSync as writeFileSync4 } from "node:fs";
 import { join as join11 } from "node:path";
 var GUARD_STAMP = "guard-alive.json";
 var GUARD_STAMP_MAX_AGE_MS = 12e4;
 function readStamp(dir) {
   try {
-    const value = JSON.parse(readFileSync11(join11(dir, GUARD_STAMP), "utf8"));
+    const value = JSON.parse(readFileSync13(join11(dir, GUARD_STAMP), "utf8"));
     return typeof value === "object" && value !== null ? value : {};
   } catch {
     return {};
@@ -50788,7 +50987,7 @@ ${windowRules(window.policy)}${full}`;
 import { homedir as homedir7 } from "node:os";
 
 // src/window/checkouts.ts
-import { lstatSync as lstatSync2, readdirSync as readdirSync4, readFileSync as readFileSync13 } from "node:fs";
+import { lstatSync as lstatSync4, readdirSync as readdirSync4, readFileSync as readFileSync14 } from "node:fs";
 import { join as join12, sep } from "node:path";
 
 // src/git.ts
@@ -50815,85 +51014,6 @@ async function readGitInfo(cwd) {
     git(["rev-parse", "--abbrev-ref", "HEAD"], cwd)
   ]);
   return toGitInfo(remote, branch);
-}
-
-// src/work/worktree-dir.ts
-import path2 from "node:path";
-
-// src/guard/paths.ts
-import { lstatSync, readFileSync as readFileSync12, realpathSync } from "node:fs";
-import path from "node:path";
-var NOT_ABSOLUTE = { refused: "the path is not absolute", code: "path.not_absolute" };
-var DEVICE = {
-  refused: "device, UNC and stream paths are refused",
-  code: "path.device"
-};
-var lib = (o) => o.platform === "win32" ? path.win32 : path.posix;
-function attempt(fn) {
-  try {
-    return fn();
-  } catch {
-    return void 0;
-  }
-}
-function key(segment, o) {
-  if (o.platform === "win32") return segment.toUpperCase();
-  if (o.platform === "darwin") {
-    const visible = segment.normalize("NFC").replace(new RegExp("\\p{Cf}", "gu"), "");
-    return visible.toUpperCase();
-  }
-  return segment;
-}
-function split(file2, o) {
-  const p = lib(o);
-  const top = p.parse(file2).root;
-  return { top, segments: file2.slice(top.length).split(p.sep).filter(Boolean) };
-}
-var keys = (file2, o) => {
-  const { top, segments } = split(file2, o);
-  return [key(top, o), ...segments.map((s) => key(s, o))];
-};
-var DOS_DEVICE = /^(con|prn|aux|nul|com[0-9\xb9\xb2\xb3]|lpt[0-9\xb9\xb2\xb3]|conin\$|conout\$) *(\.|$)/i;
-function badInput(file2, o) {
-  if (typeof file2 !== "string" || file2.includes("\0") || file2 !== file2.trim()) return NOT_ABSOLUTE;
-  const win = o.platform === "win32";
-  if (win && /^[\\/]([\\/]|\?\?[\\/])/.test(file2)) return DEVICE;
-  const segments = file2.split(win ? /[\\/]/ : "/");
-  if (segments.some((s) => s === "." || s === "..")) return NOT_ABSOLUTE;
-  if (!win) return file2.startsWith("/") ? null : NOT_ABSOLUTE;
-  if (!/^[a-z]:[\\/]/i.test(file2)) return NOT_ABSOLUTE;
-  if (file2.includes(":", 2)) return DEVICE;
-  return segments.slice(1).some((s) => /[. ]$/.test(s) || DOS_DEVICE.test(s)) ? DEVICE : null;
-}
-function realFile(file2, o) {
-  return badInput(file2, o) ? void 0 : attempt(() => realpathSync.native(file2));
-}
-var readLine = (file2) => attempt(() => readFileSync12(file2, "utf8"))?.replace(/[\r\n]+$/, "");
-function linkedWorktree(root, o, read2 = readLine) {
-  const p = lib(o);
-  const dotGit = p.join(root, ".git");
-  if (!attempt(() => lstatSync(dotGit))?.isFile()) return null;
-  const pointer = /^gitdir: (.+)$/.exec(read2(dotGit) ?? "")?.[1];
-  const gitDir2 = pointer === void 0 ? void 0 : realFile(p.resolve(root, pointer), o);
-  if (gitDir2 === void 0 || !attempt(() => lstatSync(p.join(gitDir2, "commondir")))) return null;
-  const back = read2(p.join(gitDir2, "gitdir"));
-  const backReal = back ? realFile(p.resolve(gitDir2, back), o) : void 0;
-  const dotGitReal = realFile(dotGit, o);
-  if (!backReal || !dotGitReal || keys(backReal, o).join("/") !== keys(dotGitReal, o).join("/")) {
-    return null;
-  }
-  return { gitDir: gitDir2, back: backReal };
-}
-
-// src/work/worktree-dir.ts
-var MAX_GIT_FILE = 4096;
-function worktreeCommonDir(dir, target, platform2) {
-  const p = platform2 === "win32" ? path2.win32 : path2.posix;
-  const resolved = p.resolve(dir, target);
-  if (badInput(resolved, { platform: platform2, home: "" })) return null;
-  const worktrees = p.dirname(resolved);
-  const common2 = p.dirname(worktrees);
-  return p.basename(worktrees) === "worktrees" && p.basename(common2) === ".git" ? common2 : null;
 }
 
 // src/window/checkouts.ts
@@ -50931,22 +51051,22 @@ function originUrl(config2) {
 }
 function gitDir(dir, followWorktree) {
   const dotGit = join12(dir, ".git");
-  const stat = lstatSync2(dotGit);
+  const stat = lstatSync4(dotGit);
   if (stat.isDirectory()) return dotGit;
   if (!followWorktree || !stat.isFile() || stat.size > MAX_GIT_FILE) return null;
-  const line2 = readFileSync13(dotGit, "utf8").replace(/[\r\n]+$/, "");
+  const line2 = readFileSync14(dotGit, "utf8").replace(/[\r\n]+$/, "");
   const target = /^gitdir: (.+)$/.exec(line2)?.[1];
   const common2 = target ? worktreeCommonDir(dir, target, process.platform) : null;
-  return common2 && lstatSync2(common2).isDirectory() ? common2 : null;
+  return common2 && lstatSync4(common2).isDirectory() ? common2 : null;
 }
 function originRepo(dir, followWorktree = false) {
   try {
     const dotGit = gitDir(dir, followWorktree);
     if (!dotGit) return null;
     const config2 = join12(dotGit, "config");
-    const stat = lstatSync2(config2);
+    const stat = lstatSync4(config2);
     if (!stat.isFile() || stat.size > MAX_CONFIG) return null;
-    const url2 = originUrl(readFileSync13(config2, "utf8"));
+    const url2 = originUrl(readFileSync14(config2, "utf8"));
     return url2 && parseRemote(url2) || null;
   } catch {
     return null;
@@ -50978,96 +51098,6 @@ function checkoutLine(repo, folder) {
   if (!isOwnerName(repo)) return BAD_REPO;
   const found = findCheckout(repo, folder);
   return `checkout: ${"path" in found ? found.path : found.problem}`;
-}
-
-// src/work/project.ts
-import { createHash } from "node:crypto";
-import { lstatSync as lstatSync3, readFileSync as readFileSync14, realpathSync as realpathSync2 } from "node:fs";
-import path3 from "node:path";
-
-// ../../packages/common/src/folders.ts
-import { posix as posix3, win32 as win323 } from "node:path";
-var pathsOf = (platform2) => platform2 === "win32" ? win323 : posix3;
-function normalFolder(path5, platform2) {
-  const { normalize, parse: parse3, sep: sep2 } = pathsOf(platform2);
-  let folder = normalize(path5);
-  if (folder !== parse3(folder).root && folder.endsWith(sep2)) folder = folder.slice(0, -1);
-  return platform2 === "win32" ? folder.toLowerCase() : folder;
-}
-function selfAndAbove(folder, platform2) {
-  const { dirname: dirname2 } = pathsOf(platform2);
-  const dirs = [];
-  let dir = normalFolder(folder, platform2);
-  for (; ; ) {
-    dirs.push(dir);
-    const up = dirname2(dir);
-    if (up === dir) return dirs;
-    dir = up;
-  }
-}
-function tooWide(folder, home, platform2) {
-  const place = normalFolder(folder, platform2);
-  return selfAndAbove(home, platform2).includes(place) || place === pathsOf(platform2).parse(place).root;
-}
-
-// src/work/project.ts
-function realFolder(folder, o) {
-  if (badInput(folder, o)) return null;
-  const real = realpathSync2.native(folder);
-  return badInput(real, o) ? null : real;
-}
-function smallLine(file2, max = MAX_GIT_FILE) {
-  const stat = lstatSync3(file2);
-  if (!stat.isFile() || stat.size > max) return void 0;
-  return readFileSync14(file2, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
-}
-function checkoutAbove(dir, o) {
-  const linked = linkedWorktree(dir, o, (file2) => {
-    try {
-      return smallLine(file2);
-    } catch {
-      return void 0;
-    }
-  });
-  if (linked?.back !== path3.join(dir, ".git")) return null;
-  const common2 = worktreeCommonDir(dir, linked.gitDir, o.platform);
-  if (!common2) return null;
-  const checkout = path3.dirname(common2);
-  for (let at = dir; at !== path3.dirname(at); at = path3.dirname(at)) {
-    if (path3.dirname(at) === checkout) return checkout;
-  }
-  return null;
-}
-function rootOf(folder, o) {
-  for (let dir = folder; ; dir = path3.dirname(dir)) {
-    const dotGit = path3.join(dir, ".git");
-    try {
-      if (!lstatSync3(dotGit).isFile()) return { root: dir, checkout: dir };
-    } catch (error63) {
-      if (error63.code !== "ENOENT") throw error63;
-      if (path3.dirname(dir) === dir) return { root: folder, checkout: null };
-      continue;
-    }
-    const above = smallLine(dotGit) === void 0 ? null : checkoutAbove(dir, o);
-    return { root: above ?? dir, checkout: dir };
-  }
-}
-function projectAt(folder, o) {
-  try {
-    const real = realFolder(folder, o);
-    if (real === null) return null;
-    const project = rootOf(real, o);
-    const home = realFolder(o.home, o);
-    if (home === null || [o.home, home].some((h) => tooWide(project.root, h, o.platform)))
-      return null;
-    return project;
-  } catch {
-    return null;
-  }
-}
-var projectOf = (folder, o) => projectAt(folder, o)?.root ?? null;
-function projectKey(root) {
-  return createHash("sha256").update(root).digest("hex").slice(0, 16);
 }
 
 // src/window/local-sessions.ts
@@ -51262,7 +51292,7 @@ function claudeSessionFile(pid) {
   const text3 = String(pid);
   return /^\d{1,10}$/.test(text3) ? `cc-${text3}.json` : null;
 }
-function readRecord(file2) {
+function readRecord2(file2) {
   try {
     return JSON.parse(readFileSync15(file2, "utf8"));
   } catch {
@@ -51272,7 +51302,7 @@ function readRecord(file2) {
 function readClaudeSession(dir, ppid, startedAt) {
   const name = claudeSessionFile(ppid);
   if (!name) return null;
-  const value = readRecord(join13(dir, name));
+  const value = readRecord2(join13(dir, name));
   const id = value?.session_id;
   const at = typeof value?.at === "string" ? Date.parse(value.at) : Number.NaN;
   if (typeof id !== "string" || !CLAUDE_SESSION_ID.test(id)) return null;
@@ -51386,7 +51416,7 @@ function renameWhenFree(from, to, giveUpMs) {
 // src/work/store.ts
 var DAY_MS3 = 24 * 36e5;
 var KEEP_MS = 30 * DAY_MS3;
-var MAX_BYTES = 64 * 1024;
+var MAX_BYTES2 = 64 * 1024;
 function workPlace(home, agentId) {
   if (!agentId || homeDirName(home) !== HOME_DIR) return null;
   return { dir: join14(home, HOME_DIR, "run", "work"), agentId };
@@ -51399,7 +51429,7 @@ function read(kind, parse3, place, project, conversation) {
   const file2 = fileOf(kind, place, project, conversation);
   if (!file2) return null;
   try {
-    const r = parse3(JSON.parse(smallLine(file2, MAX_BYTES) ?? ""));
+    const r = parse3(JSON.parse(smallLine(file2, MAX_BYTES2) ?? ""));
     if (r?.agent !== place.agentId) return null;
     return r.project === project && r.conversation === conversation ? r : null;
   } catch {
@@ -51642,13 +51672,13 @@ function text2(value, isError2 = false) {
 import { homedir as homedir9 } from "node:os";
 
 // src/work/branch.ts
-import { lstatSync as lstatSync4 } from "node:fs";
+import { lstatSync as lstatSync5 } from "node:fs";
 import path4 from "node:path";
 var ON_BRANCH = /^ref: refs\/heads\/(?!\.invalid$)(.+)$/;
 function branchOf(checkout, o) {
   try {
     const dotGit = path4.join(checkout, ".git");
-    const target = lstatSync4(dotGit).isDirectory() ? dotGit : /^gitdir: (.+)$/.exec(smallLine(dotGit) ?? "")?.[1];
+    const target = lstatSync5(dotGit).isDirectory() ? dotGit : /^gitdir: (.+)$/.exec(smallLine(dotGit) ?? "")?.[1];
     const gitDir2 = target ? realFolder(path4.resolve(checkout, target), o) : null;
     const head = gitDir2 && smallLine(path4.join(gitDir2, "HEAD"));
     return ON_BRANCH.exec(head ?? "")?.[1] ?? null;

@@ -3,16 +3,19 @@
 import {
   closeSync,
   existsSync,
+  lstatSync,
   openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { makeStateDir } from '../pull/state';
+import { smallLine } from '../work/project';
 import { MESSAGE_ID, type PointerFields, pointerText } from './pointer';
 
 /**
@@ -24,24 +27,44 @@ import { MESSAGE_ID, type PointerFields, pointerText } from './pointer';
 export const FORWARD_TTL_MS = 24 * 3_600_000;
 
 const HEX = /^[0-9a-f]{32}$/;
+const CLAIMED = '.claimed';
+/**
+ * The first word of a record's name. A hand-over's pointer obeys this laptop's pin, which a guard
+ * older than 0.10.0 doesn't know. Such a guard reads only `fwd-` names, so it finds no record for
+ * the pointer and refuses it.
+ */
+const ORDINARY = 'fwd';
+const HAND_OVER = 'hand';
+const RECORD = /^(fwd|hand)-([0-9a-f]{32})-(.+)\.json$/;
+const MARKER = /^(fwd|hand)-.*\.claimed$/;
+/** Far above what a hand-over's record holds. */
+const MAX_BYTES = 1024;
 
 /** The record's file name, or null for a hex or message id outside its pattern. */
-export function forwardFile(hex: string, messageId: string): string | null {
-  return HEX.test(hex) && MESSAGE_ID.test(messageId) ? `fwd-${hex}-${messageId}.json` : null;
+export function forwardFile(hex: string, messageId: string, handOver = false): string | null {
+  const kind = handOver ? HAND_OVER : ORDINARY;
+  return HEX.test(hex) && MESSAGE_ID.test(messageId) ? `${kind}-${hex}-${messageId}.json` : null;
 }
+
+const wholeMinutes = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
 /**
  * The mesh window's note to its guard: it pushed this pointer, to forward to the address whose
  * 32-hex part names the file, until `expiresAt`. The guard passes one exact SendMessage per record.
+ * `handOver` marks the pointer of a hand-over; its `expiresAt` is at most `returnMinutes` ahead, or
+ * the guard refuses it.
  */
 export function writeForward(
   dir: string,
   hex: string,
   fields: PointerFields,
   expiresAt: number,
+  handOver?: { returnMinutes: number },
 ): void {
-  const name = forwardFile(hex, fields.messageId);
-  if (!name || !pointerText(fields)) throw new Error('refusing to write an invalid forward record');
+  const name = forwardFile(hex, fields.messageId, !!handOver);
+  const badLife = handOver && !wholeMinutes(handOver.returnMinutes);
+  if (!name || !pointerText(fields) || badLife)
+    throw new Error('refusing to write an invalid forward record');
   // The relay reports this as a failed write: the guard would refuse a pointer with no record.
   if (!makeStateDir(dir)) throw new Error('the window data folder is gone');
   pruneClaimed(dir, Date.now());
@@ -49,34 +72,58 @@ export function writeForward(
   const { from, threadId, messageId } = fields;
   // Write then rename, so the guard never reads half a file.
   const staged = `${file}.${process.pid}.tmp`;
-  writeFileSync(staged, JSON.stringify({ from, threadId, messageId, expiresAt }), { mode: 0o600 });
+  const life = handOver && { returnMinutes: handOver.returnMinutes };
+  const record = { from, threadId, messageId, expiresAt, ...life };
+  writeFileSync(staged, JSON.stringify(record), { mode: 0o600 });
   renameSync(staged, file);
 }
 
 export interface ForwardCandidate {
   name: string;
   fields: PointerFields;
+  /** The pointer of a hand-over: it goes only while this laptop's pin allows it. */
+  handOver?: true;
 }
 
-/**
- * One record's fields, if it is unexpired (and expires within the TTL), valid, and its name agrees
- * with its content.
- */
-function candidate(dir: string, name: string, hex: string, now: number): ForwardCandidate[] {
+interface StoredForward extends ForwardCandidate {
+  expiresAt: number;
+  /** The furthest ahead `expiresAt` may lie. */
+  ttl: number;
+}
+
+/** One record, expired or not, if it is valid and its name agrees with its content; else null. */
+function readRecord(dir: string, name: string): StoredForward | null {
+  const [, kind, hex = ''] = RECORD.exec(name) ?? [];
+  if (!kind) return null;
+  const handOver = kind === HAND_OVER;
+  const file = join(dir, name);
   try {
-    const v = JSON.parse(readFileSync(join(dir, name), 'utf8')) as Record<string, unknown>;
-    const fields = { from: v.from, threadId: v.threadId, messageId: v.messageId } as PointerFields;
+    // A hand-over's record is a small file of its own, never a link to another.
+    const text = handOver ? (smallLine(file, MAX_BYTES) ?? '') : readFileSync(file, 'utf8');
+    const v = JSON.parse(text) as Record<string, unknown>;
+    const { from, threadId, messageId, expiresAt, returnMinutes } = v;
+    const fields = { from, threadId, messageId } as PointerFields;
     const ok =
-      typeof v.expiresAt === 'number' &&
-      now <= v.expiresAt &&
-      // Nothing in the file is trusted: a hand-written far-future expiry must not live forever.
-      v.expiresAt - now <= FORWARD_TTL_MS &&
+      typeof expiresAt === 'number' &&
       pointerText(fields) !== null &&
-      forwardFile(hex, fields.messageId) === name;
-    return ok ? [{ name, fields }] : [];
+      forwardFile(hex, fields.messageId, handOver) === name;
+    if (!ok) return null;
+    if (!handOver) return { name, fields, expiresAt, ttl: FORWARD_TTL_MS };
+    if (!wholeMinutes(returnMinutes)) return null;
+    const ttl = Math.min(returnMinutes * 60_000, FORWARD_TTL_MS);
+    return { name, fields, handOver, expiresAt, ttl };
   } catch {
-    return [];
+    return null;
   }
+}
+
+/** One record, if it is unexpired (and expires within its lifetime) and valid. */
+function candidate(dir: string, name: string, now: number): ForwardCandidate[] {
+  const record = readRecord(dir, name);
+  // Nothing in the file is trusted: a hand-written far-future expiry must not live forever.
+  if (!record || now > record.expiresAt || record.expiresAt - now > record.ttl) return [];
+  const { fields, handOver } = record;
+  return [{ name, fields, ...(handOver && { handOver }) }];
 }
 
 /** The unexpired, valid records for the address whose 32-hex part is `hex`. */
@@ -90,18 +137,17 @@ export function readForwards(dir: string, hex: string, now: number): ForwardCand
   }
   // ponytail: expired records stay until claimed or removed; sweep them if they ever pile up.
   // Only `.json` names: a `.claimed` marker is never read as a record.
-  return names
-    .filter((n) => n.startsWith(`fwd-${hex}-`) && n.endsWith('.json'))
-    .flatMap((n) => candidate(dir, n, hex, now));
+  return names.filter((n) => RECORD.exec(n)?.[2] === hex).flatMap((n) => candidate(dir, n, now));
 }
-
-const CLAIMED = '.claimed';
 
 /**
  * Takes a record for one send. Creating its `.claimed` marker is exclusive, so exactly one caller
  * wins; a rename is not on Windows (it opens the source by name, then renames through the handle).
  * The marker stays, so a caller that read the record before it was removed can't claim it again,
  * and a record the window removed first can't be claimed at all.
+ *
+ * A hand-over's record can also be withdrawn at this moment. Deleting the record decides: a guard
+ * that can't delete it refuses, and removes its marker, which would stop the next hand-over.
  */
 export function claimForward(dir: string, name: string): boolean {
   try {
@@ -109,9 +155,64 @@ export function claimForward(dir: string, name: string): boolean {
   } catch {
     return false;
   }
+  if (name.startsWith(`${HAND_OVER}-`)) {
+    if (deleted(join(dir, name)) === 'now') return true;
+    removeForward(dir, `${name}${CLAIMED}`);
+    return false;
+  }
   if (!existsSync(join(dir, name))) return false;
   removeForward(dir, name);
   return true;
+}
+
+/** Deletes a file: `now`, or `before` when it was gone (a folder or a link was never a record or a
+ * marker), or `busy` when the disk refuses, as Windows does for a file in use. */
+function deleted(file: string): 'now' | 'before' | 'busy' {
+  try {
+    if (!lstatSync(file).isFile()) return 'before';
+    unlinkSync(file);
+    return 'now';
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'before' : 'busy';
+  }
+}
+
+/**
+ * Takes back the hand-over pointers of these messages, at every address: their records and claim
+ * markers. An ordinary reply pointer of the same message stays. True when none is left that could
+ * still be sent, so the same message can be handed over again; false when a file is in use, and
+ * the caller asks again. A pointer the guard passed already is out: there is nothing to take back,
+ * and the answer is true.
+ */
+export function withdrawForwards(dir: string, messageIds: readonly string[]): boolean {
+  const ids = new Set(messageIds.filter((id) => MESSAGE_ID.test(id)));
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT';
+  }
+  const records = new Set(
+    names
+      .map((n) => (n.endsWith(CLAIMED) ? n.slice(0, -CLAIMED.length) : n))
+      .filter((n) => {
+        const [, kind, , id = ''] = RECORD.exec(n) ?? [];
+        return kind === HAND_OVER && ids.has(id);
+      }),
+  );
+  let gone = true;
+  for (const name of records) {
+    // The record first: while it is there, its marker is what stops a second send.
+    const busy = deleted(join(dir, name)) === 'busy' && !expired(dir, name);
+    // The marker even if none was listed: a guard may have taken the record since.
+    if (busy || deleted(join(dir, `${name}${CLAIMED}`)) === 'busy') gone = false;
+  }
+  return gone;
+}
+
+function expired(dir: string, name: string): boolean {
+  const record = readRecord(dir, name);
+  return record !== null && Date.now() > record.expiresAt;
 }
 
 /** Whether this pointer was pushed already: its record was claimed, or is still unexpired. */
@@ -128,7 +229,7 @@ function pruneClaimed(dir: string, now: number): void {
   } catch {
     return;
   }
-  for (const n of names.filter((f) => f.startsWith('fwd-') && f.endsWith(CLAIMED))) {
+  for (const n of names.filter((f) => MARKER.test(f))) {
     try {
       if (now - statSync(join(dir, n)).mtimeMs > FORWARD_TTL_MS) removeForward(dir, n);
     } catch {
@@ -158,28 +259,13 @@ export function sweepExpired(dir: string, now: number): PointerFields[] {
     return [];
   }
   const swept: PointerFields[] = [];
-  for (const name of names.filter((n) => n.startsWith('fwd-') && n.endsWith('.json'))) {
-    try {
-      const v = JSON.parse(readFileSync(join(dir, name), 'utf8')) as Record<string, unknown>;
-      const fields = {
-        from: v.from,
-        threadId: v.threadId,
-        messageId: v.messageId,
-      } as PointerFields;
-      const hex = name.slice(4, 36);
-      const valid = forwardFile(hex, fields.messageId) === name && pointerText(fields) !== null;
-      if (
-        valid &&
-        typeof v.expiresAt === 'number' &&
-        now > v.expiresAt &&
-        claimForward(dir, name)
-      ) {
-        // The pointer never went out: drop the marker too, so a hub resend is forwarded normally.
-        removeForward(dir, `${name}${CLAIMED}`);
-        swept.push(fields);
-      }
-    } catch {
-      // Unreadable or half-written: left for a later sweep.
+  for (const name of names) {
+    // Unreadable or half-written: left for a later sweep.
+    const record = readRecord(dir, name);
+    if (record && now > record.expiresAt && claimForward(dir, name)) {
+      // The pointer never went out: drop the marker too, so a hub resend is forwarded normally.
+      removeForward(dir, `${name}${CLAIMED}`);
+      swept.push(record.fields);
     }
   }
   return swept;
