@@ -450,9 +450,10 @@ mesh window is set up.
 - Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
 - They are for your own mesh window, which reads them to choose who gets a question (above). It sees only
-  sessions in or below the folder it was started in ([which folder to choose](#your-mesh-window)), and for
-  each the path from there to its repo. To find them it reads the facts of all your sessions on this laptop,
-  and the notes only of the sessions it lists.
+  sessions in or below its folder (the checkout it was started in, or outside one the folder itself:
+  [which to choose](#your-mesh-window)), and for one in a repo below that folder, the path from there. To
+  find them it reads the facts of all your sessions on this laptop, and the notes only of the sessions it
+  lists.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 

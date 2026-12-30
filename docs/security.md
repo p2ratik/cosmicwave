@@ -1103,11 +1103,12 @@ passes that session a pointer through Claude Code's cross-session messaging
     is in any of them.
   - **When notes are opened:** after the hub said yes to that thread, and only those of the listed
     sessions (20 at most), all in or below the window's folder.
-  - **What it shows of a folder:** the path from the window's folder down to the session's repository (a
-    worktree inside its checkout counts as that checkout), or to the session's own folder when it is in none.
-    Never a full path, and nothing from above the window's folder: where the repository is that folder, lies
-    around it, or is gone, no folder is shown. It helps the model choose between two that fit. No code
-    compares it with the question, and it rules no session out.
+  - **What it shows of a folder:** the path from the window's folder (the root of its checkout, when it was
+    started inside one) down to the session's repository (a worktree inside its checkout counts as that
+    checkout), or to the session's own folder when it is in none. Never a full path, and nothing from
+    above the window's folder: where the repository is that folder, lies around it, or is gone, no folder
+    is shown. It helps the model choose between two that fit. No code compares it with the question, and
+    it rules no session out.
   - **A session is picked by an id the tool listed.** Only one that could be asked at that moment has
     one. The list is made anew when the session is named, and the checks below run again before the
     pointer goes. An answer of the hub that can't be read, names another thread or session, or
@@ -1122,19 +1123,24 @@ passes that session a pointer through Claude Code's cross-session messaging
   - **Sessions on another mesh:** an open one with a fresh record is left out, because the record
     names its mesh. Any other, such as a closed one, with the same agent id and in reach is listed with
     its note, because its facts name none.
-  - **Threat: a note that gives orders.** A session that hostile text steered can write one, and so can
-    any program of the same user; a branch or a folder can carry such words in its name. Each line of a
-    note, each branch and each folder is redacted, folded to one line and shown behind the
-    `│` that marks other people's text, under a heading that calls it data. It can't add a session, a line or an end to the list. It can still persuade a model. What that gains
-    is a wrong choice among the human's own sessions, which get the fixed pointer to a question they
-    could read anyway. For everything else the window's guard holds as before.
+  - **Threat: a note that gives orders.** A session that hostile text steered can write one, and so can any
+    program of the same user; a branch or a folder can carry such words in its name. Each line of a note,
+    each branch and each folder is redacted, folded to one line and shown behind the `│` that marks other
+    people's text, under a heading that calls it data. It can't add a session, a line or an end to the
+    list. It can still persuade a model. What that gains is a wrong choice among the human's own sessions,
+    which get the fixed pointer to a question they could read anyway. For everything else the window's
+    guard holds as before.
   - **Residual: the notes, branches and folder names are then in the window's conversation**, and in its
-    transcript. A teammate's question leads there, and its text can also ask the window for them. Code keeps
-    them out of what the plugin itself sends and logs. That the window's model repeats none of them in a
-    message is only a rule, in the list, the window's rules and the skill; nothing enforces it. So a note
-    holds only what a teammate could be told. The name of a repository with an `origin` is no secret
-    on the mesh: `peers` shows teammates one (`owner/name`, with a branch) for each agent, whichever its
-    sessions, private ones included, reported last. That a certain private session exists there is one.
+    transcript. A teammate's question leads there, and its text can also ask the window for them. Code
+    keeps them out of what a hand-over sends, out of the plugin's log and out of the timeline. That the
+    window's model repeats none of them in a message is only a rule, in the window's rules, the skill and
+    the tool's description; the list says it of notes, and of folders and branches when it shows a folder.
+    Nothing enforces it. So a note holds only what a teammate could be told. The name of a repository with
+    an `origin` is no secret on the mesh: `peers` shows teammates one (`owner/name`, with a branch) for
+    each agent, whichever its sessions, private ones included, reported last. So `peers` can show that a
+    private session exists there: a window above several repositories has none of its own, and when its
+    agent's line names one, another session of that agent reported it, now or earlier. `peers` also lists
+    an agent's active sessions one by one, each with its repository. A hand-over adds nothing to either.
 - **This laptop checks a hand-over before its pointer goes.** The hub names the session; the window's
   plugin forwards the pointer only when all of these hold, read anew for each pointer
   (`relay/hand-over-check.ts`, `work/target.ts`):
