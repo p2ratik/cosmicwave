@@ -17,11 +17,14 @@ export const QUIET_MS = 2 * 3_600_000;
 export const isAnswer = (m: Said): boolean =>
   m.mine && m.messageKind !== 'escalation' && m.status !== 'working' && m.status !== 'info';
 
+/** Unknown for a message older than `said`. */
+const statusAt = (said: readonly Said[], seq: number) => said.find((m) => m.seq === seq)?.status;
+
 /**
  * How far the message in `answer_seq` answers: the one that closed the row, or the session's late
  * reply after the row had ended without one. Never further than its writer is known to have seen.
  */
-function reach(row: HandOverRow): number {
+function reach(row: HandOverRow, said: readonly Said[] = []): number {
   if (row.answer_seq === null) return 0;
   switch (row.ended) {
     case 'answered':
@@ -33,7 +36,9 @@ function reach(row: HandOverRow): number {
       // nor, in either case, what waited for the private session meanwhile.
       return row.passed_by === 'window' ? row.message_seq : 0;
     default:
-      // Late: at most the question it was given, and only when it had read that.
+      // Late: at most the question it was given, and only when it had read that. To decline what the
+      // hub passed on is no answer, late or not.
+      if (row.passed_by === 'hub' && statusAt(said, row.answer_seq) === 'declined') return 0;
       return Math.min(row.message_seq, row.read_seq);
   }
 }
@@ -66,7 +71,7 @@ export function answeredTo(said: readonly Said[], rows: readonly HandOverRow[]):
   const free = said.filter(
     (m) => isAnswer(m) && !recorded.has(m.seq) && !rows.some((r) => during(r, m)),
   );
-  return Math.max(0, ...rows.map(reach), ...free.map((m) => m.seq));
+  return Math.max(0, ...rows.map((r) => reach(r, said)), ...free.map((m) => m.seq));
 }
 
 /** An agent or a human asks this agent for something. Never the hub's own lines, nor outside text. */

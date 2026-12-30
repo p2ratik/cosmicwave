@@ -6,6 +6,7 @@ import {
   HandOversRepo,
   type PassedBy,
 } from '../modules/hand-overs/hand-overs.repo';
+import { unanswered } from '../modules/hand-overs/rules';
 import type { HandOversService } from '../modules/hand-overs/service';
 import type { MessagingServiceImpl } from '../modules/messaging/messaging.service';
 import { sendHandlers } from '../modules/messaging/send.handlers';
@@ -101,6 +102,9 @@ export function createHandOverDispatch() {
     if (!last) throw new Error('no row');
     return last;
   };
+  /** What the hub still counts as unanswered in the thread. */
+  const open = (t: number): string[] =>
+    unanswered(messaging.said(t, 'bob-agent'), repo.of('bob-agent', t)).map((m) => m.id);
   /** A question the window got and handed to `p`. */
   const handed = async () => {
     const t = h.thread();
@@ -149,6 +153,7 @@ export function createHandOverDispatch() {
     insert,
     place,
     row,
+    open,
     handed,
     endings,
     waiting,

@@ -42,6 +42,103 @@ describe('who owns a thread that was handed over', () => {
   });
 });
 
+describe('a question under a thread a private session owns', () => {
+  /** `p` owns the parent; the window got the question while `p` was away. */
+  const setup = async () => {
+    const h = createHandOverDispatch();
+    const parent = h.thread();
+    h.sessions.take('bob-agent', h.p, parent);
+    const t = h.messaging.createThread({
+      kind: 'conversation',
+      subject: 'the same topic',
+      createdBy: 'alice-agent',
+      participants: ['bob-agent'],
+      parentThreadId: parent,
+    }).id;
+    h.sessions.unreachable(h.p);
+    h.ask(t);
+    await h.outbox.flush();
+    h.sessions.touch('bob-agent', h.p);
+    const pointed = () =>
+      h.transport.relays
+        .filter((r) => r.relay.threadId === `thr-${t}`)
+        .map((r) => [r.relay.messageId, r.relay.forSession]);
+    return { h, t, pointed };
+  };
+
+  it.each(['that session', 'another one'])(
+    'once handed to %s, the next ones reach the one that owns the parent, and nobody twice',
+    async (to) => {
+      const { h, t, pointed } = await setup();
+      const answerer = to === 'that session' ? h.p : h.privateSession();
+      h.handOver(t, answerer);
+      h.read(answerer, t);
+      h.say(answerer, t);
+      h.sessions.close('bob-agent', h.w);
+      expect(owner(h, t)).toBeNull();
+      const w = h.meshWindow('0.10.0');
+
+      const second = h.reply(t);
+      await h.kicked();
+      expect(pointed()).toEqual([[second.id, h.p]]);
+      h.read(h.p, t);
+      h.say(h.p, t);
+      expect(owner(h, t)).toBe(h.p);
+      h.read(h.p, t);
+      await h.outbox.flush();
+      expect([h.cursor(t) >= h.place(second.id), h.waiting()]).toEqual([true, []]);
+
+      const third = h.reply(t);
+      await h.kicked();
+      expect(pointed()).toEqual([
+        [second.id, h.p],
+        [third.id, h.p],
+      ]);
+      h.read(h.p, t);
+      h.say(h.p, t);
+      h.sessions.close('bob-agent', h.p);
+      await h.kicked();
+      expect(h.pushedTo(w)).toEqual([]);
+      expect(h.waiting()).toEqual([]);
+    },
+  );
+
+  it('is not claimed while it is handed over, nor from the window that owns it', async () => {
+    const { h, t } = await setup();
+    const other = h.privateSession();
+    h.handOver(t, other);
+    expect(h.say(h.p, t).notes).toEqual([]);
+    expect(owner(h, t)).toBe(h.w);
+    h.sessions.close('bob-agent', h.w);
+    h.say(h.p, t);
+    expect(owner(h, t)).toBeNull();
+    expect(h.row(t)).toMatchObject({ session_id: other, ended: null });
+    h.read(other, t);
+    h.say(other, t);
+    expect(owner(h, t)).toBeNull();
+  });
+
+  it("is still the window's after the answer: its session is not told to take it", async () => {
+    const { h, t } = await setup();
+    const other = h.privateSession();
+    h.handOver(t, other);
+    h.read(other, t);
+    h.say(other, t);
+    expect(h.say(h.p, t).notes).toEqual([]);
+    expect(owner(h, t)).toBe(h.w);
+  });
+
+  it('is not claimed by a session that does not own the parent', async () => {
+    const { h, t } = await setup();
+    h.handOver(t);
+    h.read(h.p, t);
+    h.say(h.p, t);
+    h.sessions.close('bob-agent', h.w);
+    h.say(h.privateSession(), t);
+    expect(owner(h, t)).toBeNull();
+  });
+});
+
 describe('take', () => {
   it('moves the thread, closes the row and stops follow-ups', async () => {
     const h = createHandOverDispatch();

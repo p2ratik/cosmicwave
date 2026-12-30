@@ -22,7 +22,50 @@ describe('a word of the session after its hand-over ended without its answer', (
     },
   );
 
-  it.each<HandOverEnding>(['taken', 'window', 'over'])('%s: nothing is noted', async (ended) => {
+  it('taken by the window: noted too, so it does not answer what the session never saw', async () => {
+    const h = createHandOverDispatch();
+    const { t } = await h.handed();
+    h.read(h.p, t);
+    h.sessions.take('bob-agent', h.w, t);
+    h.clock.advance(1000);
+    const next = h.ask(t);
+    const { messageId } = h.say(h.p, t);
+    expect(h.row(t)).toMatchObject({ ended: 'taken', answer_seq: h.place(messageId) });
+    expect(h.open(t)).toEqual([next.id]);
+  });
+
+  it('taken by the session itself: it speaks as the owner, and nothing is noted', async () => {
+    const h = createHandOverDispatch();
+    const { t } = await h.handed();
+    h.read(h.p, t);
+    h.sessions.take('bob-agent', h.p, t);
+    const taken = h.row(t);
+    h.say(h.p, t);
+    expect(h.row(t)).toEqual(taken);
+    expect(h.open(t)).toEqual([]);
+  });
+
+  it.each(['window', 'hub'] as const)(
+    'declined late, on a row made by the %s: noted, and as much an answer as in time',
+    async (passedBy) => {
+      const reached = async (late: boolean) => {
+        const h = createHandOverDispatch();
+        const t = h.thread();
+        const q = h.ask(t);
+        const row = h.insert(t, q.id, passedBy);
+        h.read(h.p, t);
+        if (late) h.repo.close(row.id, 'returned', h.clock.now().toISOString());
+        h.clock.advance(1000);
+        const { messageId } = h.say(h.p, t, { status: 'declined' });
+        expect(h.row(t).answer_seq).toBe(h.place(messageId));
+        return h.open(t).length;
+      };
+      const open = passedBy === 'hub' ? 1 : 0;
+      expect([await reached(false), await reached(true)]).toEqual([open, open]);
+    },
+  );
+
+  it.each<HandOverEnding>(['window', 'over'])('%s: nothing is noted', async (ended) => {
     const h = createHandOverDispatch();
     const { t, row } = await h.handed();
     h.read(h.p, t);

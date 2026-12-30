@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHandOverDispatch } from '../../testing/hand-over-dispatch';
 import { createHandOverHub, type HandOverHub } from '../../testing/hand-over-hub';
-import { unanswered } from './rules';
 
 describe('a word of the session a thread is handed to', () => {
   it('answers it: the row closes with that word, and what the session had read is read', async () => {
@@ -168,13 +167,11 @@ describe('a word of another session of the agent', () => {
       const made = h.handOver(t, other);
       h.say(h.p, t);
       expect(h.row(t)).toEqual({ ...made, stopped: 1 });
-      const open = () =>
-        unanswered(h.messaging.said(t, 'bob-agent'), h.repo.of('bob-agent', t)).map((m) => m.id);
-      expect(open()).toEqual([next.id]);
+      expect(h.open(t)).toEqual([next.id]);
       h.read(other, t);
       const { messageId } = h.say(other, t);
       expect(h.row(t)).toMatchObject({ ended: 'answered', answer_seq: h.place(messageId) });
-      expect(open()).toEqual([]);
+      expect(h.open(t)).toEqual([]);
     },
   );
 

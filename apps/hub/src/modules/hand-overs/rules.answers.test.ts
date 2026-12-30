@@ -125,6 +125,15 @@ describe('what counts as an answer', () => {
     },
   );
 
+  it('a late declined on what the hub passed on answers nothing, as one in time', () => {
+    const late = { answer_seq: 34, ended: 'returned', ended_at: minute(31), read_seq: 1 } as const;
+    const said = [ask, theirs(33), ours(34, { status: 'declined' })];
+    expect(waiting(said, [handOver({ ...late, passed_by: 'hub' })])).toEqual([1, 33]);
+    expect(waiting(said, [handOver(late)])).toEqual([33]);
+    // Older than the messages at hand, its status is not known.
+    expect(answeredTo([theirs(40)], [handOver({ ...late, passed_by: 'hub' })])).toBe(1);
+  });
+
   it("the window's answer between the ending and the late reply counts as its own", () => {
     const row = handOver({ answer_seq: 35, read_seq: 1, ended: 'returned', ended_at: minute(31) });
     const said = [ask, theirs(32), ours(33), theirs(34), ours(35)];
