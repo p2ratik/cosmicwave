@@ -1,6 +1,13 @@
 /** What a masked secret is replaced with. */
 export const REDACTED = '[REDACTED]';
 
+const AWS_KEY = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
+// Anchored on the left: unanchored, a run like `eyJ-eyJ-…` backtracks quadratically.
+const JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
+/** A JWT with the word it touches: anchored too, at that word, once its three parts are seen. */
+const GLUED_JWT =
+  /(?<![\w-])(?=[\w-]+\.[\w-]{8,}\.[\w-]{8,})[\w-]*?eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g;
+
 /**
  * Credentials recognizable by shape, replaced wholesale. Specific prefixes come
  * before generic ones (e.g. `sk-ant-` before `sk-`).
@@ -8,7 +15,7 @@ export const REDACTED = '[REDACTED]';
 const TOKEN_PATTERNS: readonly RegExp[] = [
   // PEM private keys, including a block truncated before its END line.
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
+  AWS_KEY,
   /\bgh[pousr]_[A-Za-z0-9]{36,255}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{22,255}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
@@ -16,13 +23,21 @@ const TOKEN_PATTERNS: readonly RegExp[] = [
   /\bsk-[A-Za-z0-9_-]{32,}/g,
   // Discord bot tokens: base64 user id . timestamp . HMAC.
   /\b[MNO][A-Za-z\d_-]{23,27}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,40}\b/g,
-  // Anchored on the left: unanchored, a run like `eyJ-eyJ-…` backtracks quadratically.
-  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  JWT,
   // NATS nkey seeds (user, account, operator).
   /\bS[UAO][A-Z2-7]{56}\b/g,
 ];
 
 const BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/-]{16,}=*/g;
+
+const unbounded = (pattern: RegExp) =>
+  new RegExp(pattern.source.replaceAll('\\b', ''), pattern.flags);
+/** The AWS key last: without its boundaries it matches inside a NATS seed and leaves the rest. */
+const GLUED_PATTERNS = [
+  ...TOKEN_PATTERNS.filter((p) => p !== AWS_KEY).map((p) => (p === JWT ? GLUED_JWT : unbounded(p))),
+  unbounded(AWS_KEY),
+];
+const GLUED_BEARER = unbounded(BEARER);
 
 /**
  * `password=…`, `api_key: "…"`, `DB_SECRET=…`, `"token": "…"`: keeps the key,
@@ -89,12 +104,23 @@ function maskValue(value: string): string {
   return `${quote}${REDACTED}${quote}`;
 }
 
-/** Masks obvious secrets before a message is stored or published. Idempotent. */
-export function redactSecrets(text: string): string {
+function mask(text: string, patterns: readonly RegExp[], bearer: RegExp): string {
   let out = text;
-  for (const pattern of TOKEN_PATTERNS) out = out.replace(pattern, REDACTED);
-  out = out.replace(BEARER, `$1${REDACTED}`);
+  for (const pattern of patterns) out = out.replace(pattern, REDACTED);
+  out = out.replace(bearer, `$1${REDACTED}`);
   return out.replace(ASSIGNMENT, (match, key: string, value: string) =>
     isNonSecretValue(value, key) ? match : `${key}${maskValue(value)}`,
   );
 }
+
+/** Masks obvious secrets before a message is stored or published. Idempotent. */
+export const redactSecrets = (text: string): string => mask(text, TOKEN_PATTERNS, BEARER);
+
+/**
+ * For text that characters showing nothing were taken out of, which may have joined a token to the
+ * words beside it: masks a token inside a word too, and so now and then a long name that is none.
+ * After redactSecrets, because such a name may be a secret's (`disk-…-password=`), and without it
+ * the value would not be recognized.
+ */
+export const redactGlued = (text: string): string =>
+  mask(redactSecrets(text), GLUED_PATTERNS, GLUED_BEARER);

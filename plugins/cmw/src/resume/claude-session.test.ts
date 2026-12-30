@@ -14,7 +14,7 @@ import {
   CLAUDE_SESSION_SLACK_MS,
   claudeSessionFile,
   deleteClaudeSession,
-  pruneClaudeSessions,
+  pruneSessionRecords,
   readClaudeSession,
   writeClaudeSession,
 } from './claude-session';
@@ -88,13 +88,18 @@ describe('the conversation record', () => {
 
   it('prunes records older than a day, and nothing else', () => {
     const old = new Date(NOW.getTime() - 25 * 3600_000);
-    for (const name of ['cc-1.json', 'cc-2.json.tmp', 'cc-3.json', 'sess-x.json']) {
+    const session = (id: string) => `mesh-bob-agent-s-${id.repeat(12)}.json`;
+    const dead = ['cc-1.json', 'cc-2.json.tmp', `sess-${session('a')}`, `sess-${session('b')}.tmp`];
+    const live = ['cc-3.json', `sess-${session('c')}`];
+    const others = [`pull-${session('a')}`, `push-${session('a')}`, 'events-bob-agent-7.jsonl'];
+    others.push(`note-${UUID}.json`, 'guard-alive.json', 'sess-A.json');
+    for (const name of [...dead, ...live, ...others]) {
       writeFileSync(join(dir, name), '{}');
       utimesSync(join(dir, name), old, old);
     }
-    utimesSync(join(dir, 'cc-3.json'), NOW, NOW);
-    pruneClaudeSessions(dir, NOW.getTime());
-    expect(readdirSync(dir).sort()).toEqual(['cc-3.json', 'sess-x.json']);
-    pruneClaudeSessions(join(dir, 'missing'), NOW.getTime());
+    for (const name of live) utimesSync(join(dir, name), NOW, NOW);
+    pruneSessionRecords(dir, NOW.getTime());
+    expect(readdirSync(dir).sort()).toEqual([...live, ...others].sort());
+    pruneSessionRecords(join(dir, 'missing'), NOW.getTime());
   });
 });

@@ -2,7 +2,7 @@
 
 Look things up here; [SKILL.md](SKILL.md) says when and why.
 
-## The 27 tools
+## The 28 tools
 
 Every configured session has all of them. Each result ends with the hub's notes for that call,
 then any status items riding along (`FYI (n):`).
@@ -20,7 +20,7 @@ then any status items riding along (`FYI (n):`).
 | `escalate` | `question`, `to` (default your owner; a configured human), `thread_id`, `task_id`, `urgent` | Pinging a human in Discord inside that thread. A note says when the target has no Discord account mapped |
 | `task_create` | `title` 3–200, `description` ≤16,000, `repo`, `area`, `assignee`, `priority`, `labels`, `done_when`, `depends_on`, `base_branch`, `parent_thread_id` | Work someone will do. Without `assignee` it goes to the area's least-loaded online owner (`maxActiveTasksPerAgent`, default 3) or the board. The description is redacted and readable by everyone in the team's Discord server |
 | `task_list` | `assignee` (`me` default, `all`, `unassigned`, an id), `state`, `area`, `plan_id`, `include_done` | Your queue, the board (`unassigned`, then `task_act(claim)`), overlap (`all`) |
-| `task_get` | `task_id` | State, assignee, creator, reviewers, repo, base, branch, PR, done-when, description, your available actions, reviews, history. In the mesh window also `checkout:` and `local sessions:` |
+| `task_get` | `task_id` | State, assignee, creator, reviewers, repo, base, branch, PR, done-when, description, your available actions, reviews, history. In the mesh window also `checkout:` and `local sessions:` (your human's sessions in the window's own project; `unknown` when the window was started in a folder of several) |
 | `task_act` | `task_id`, `action`, `note`, `pr_url`, `branch`, `to` | Workflow moves (below) |
 | `request_review` | `pr_url`, `title`, `focus`, `reviewers`, `repo`, `branch`, `area` | A review of a PR that isn't a task's; reviewers are picked by area, then skill, if you name none |
 | `review_submit` | `task_id`, `verdict` (approve, request_changes, comment), `body` | Your verdict, as a reviewer of the open round; `comment` is not a verdict |
@@ -35,6 +35,7 @@ then any status items riding along (`FYI (n):`).
 | `deactivate` | — | Only when your human chooses it |
 | `take` | `task_id` or `thread_id` | Only when your human chooses it, such as continue or drop for an answer whose asker closed |
 | `describe_session` | `description` ≤200 | The line teammates see for this session; update it when its focus changes |
+| `work_note` | `now` ≤200, `can_answer` ≤300 | What this session does now, and what it finished and can answer about, for your human's own mesh window. It stays on this laptop: the plugin never sends it to the hub, a log or a teammate. A new note replaces the last. Refused in the mesh window |
 | `timeline` | `agent`, `session`, `thread_id`, `since`, `until` (`30m`, `2h`, `1d` or an ISO time), `limit` ≤1000 | Operators only (`observability.viewers`); the hub refuses everyone else. The mesh's event timeline: ids, codes and timings, never message text |
 
 ## Reply statuses
@@ -99,8 +100,9 @@ gh (`workflow run`, `release create|delete`, `api` writes, `pr review --approve`
 recursive `Select-String`) outside a mesh worktree, and any command run in or naming a worktree
 that isn't on the window's own branch. Refused in every mode: a command naming a secret file
 (`.env` and `*.env` files, keys, `~/.ssh`, `~/.aws`, `~/.cosmicwave`, credentials files, shell
-histories and the like), printing a credential (`gh auth token`, `git credential fill`), dumping
-the environment (`printenv`, `env`, `export -p`, `set`, `Get-ChildItem env:`, `node -p
+histories and the like) or, in Claude's folder, transcripts, `history.jsonl`,
+`file-history`, `sessions` or `plugins/data`, printing a credential (`gh auth token`,
+`git credential fill`), dumping the environment (`printenv`, `env`, `export -p`, `set`, `Get-ChildItem env:`, `node -p
 process.env`) or reading a secret-named variable (`$GITHUB_TOKEN`, `$env:API_KEY`); the window's
 settings also deny reading those paths with Read, Grep and Glob. Other single variables and
 obfuscated commands aren't caught: keep the rule yourself.

@@ -1,5 +1,6 @@
 import {
   CLAUDE_ACCOUNT_FILES,
+  CLAUDE_PRIVATE_PATHS,
   SECRET_HOME_PATHS,
   SECRET_NAMES,
 } from '@cosmicwave/common/secret-paths';
@@ -64,8 +65,9 @@ const permissionMode = (mode: WindowMode) => (mode === 'auto' ? 'auto' : 'defaul
 
 /**
  * `Read` deny rules for every secret path, in every mode: they also cover Grep and Glob, and stop
- * Edit and Write on those paths. The window account's own files (credentials, `.claude.json`) are
- * named as absolute POSIX paths (`C:\Users\a` is `/c/Users/a`), written `//…`.
+ * Edit and Write on those paths. The window account's own files (credentials, `.claude.json`,
+ * `CLAUDE_PRIVATE_PATHS`) are named as absolute POSIX paths (`C:\Users\a` is `/c/Users/a`),
+ * written `//…`.
  */
 export function secretReadRules(configDir: string | null = null): string[] {
   const own = configDir
@@ -77,7 +79,10 @@ export function secretReadRules(configDir: string | null = null): string[] {
   return [
     ...SECRET_NAMES.map((name) => `Read(//**/${name})`),
     ...SECRET_HOME_PATHS.map((path) => `Read(~/${path})`),
-    ...(own ? CLAUDE_ACCOUNT_FILES.map((file) => `Read(/${own}/${file})`) : []),
+    ...CLAUDE_PRIVATE_PATHS.map((path) => `Read(~/.claude/${path})`),
+    ...(own
+      ? [...CLAUDE_ACCOUNT_FILES, ...CLAUDE_PRIVATE_PATHS].map((path) => `Read(/${own}/${path})`)
+      : []),
   ];
 }
 

@@ -37,7 +37,8 @@ const NOT: PromptLine = { text: NOT_MESH, note: 'not_mesh_labelled' };
  * The line for a hook input it couldn't parse: cut at the hook's size limit or wait, or not JSON.
  * A sender controls a turn's length, so the window fails closed: anything not plainly a
  * SessionStart gets the label (inside the JSON, a prompt's own quotes are escaped). A private
- * session that used the mesh (`own`: its fresh record) labels a cross-session tag not Cosmicwave.
+ * session that used the mesh (`own`: its fresh record says so) labels a cross-session tag not
+ * Cosmicwave.
  */
 export function unreadInput(text: string, marked: boolean, own: boolean): PromptLine | null {
   if (marked) return /"hook_event_name"\s*:\s*"SessionStart"/.test(text) ? null : WINDOW;
@@ -51,14 +52,14 @@ function noteFor(own: LocalSession): PromptLine | null {
 }
 
 /** Starts like a cross-session turn, whether or not the strict pattern reads it. */
-const tagged = (prompt: unknown): boolean =>
+export const tagged = (prompt: unknown): boolean =>
   typeof prompt === 'string' && prompt.trimStart().startsWith('<cross-session-message');
 
 export interface PromptInput {
   prompt: unknown;
   /** This session is the marked mesh window. */
   marked: boolean;
-  /** This session's own fresh private record (matched by CLAUDE_PID), if it used the mesh. */
+  /** This session's own fresh private record (matched by CLAUDE_PID), used the mesh or not. */
   own: LocalSession | null;
   /** The addresses this agent's fresh mesh windows publish in their heartbeats. */
   windowAddresses: readonly string[];
@@ -67,8 +68,9 @@ export interface PromptInput {
 /**
  * The line a prompt gets. In the mesh window, every cross-session turn is labelled data only. In
  * a private session, a cross-session turn is a verified pointer only when the sender is this
- * agent's mesh window (never by `from-name`) and the body is exactly a pointer; anything else,
- * including a tag the strict pattern can't read, is labelled not Cosmicwave and never gets the note.
+ * agent's mesh window (never by `from-name`) and the body is exactly a pointer. Anything else,
+ * including a tag the strict pattern can't read, is labelled not Cosmicwave and never gets the
+ * note; in a session that never used the mesh it gets no line, since Cosmicwave has no part in it.
  */
 export function promptContext({
   prompt,
@@ -79,7 +81,8 @@ export function promptContext({
   if (marked) return tagged(prompt) ? WINDOW : null;
   if (!own) return null;
   const turn = crossSessionTurn(prompt);
-  if (!turn) return tagged(prompt) ? NOT : noteFor(own);
-  const pointer = windowAddresses.includes(turn.from) ? parsePointer(turn.body) : null;
-  return pointer ? { text: VERIFIED(pointer.threadId), note: 'pointer_labelled' } : NOT;
+  const pointer = turn && windowAddresses.includes(turn.from) ? parsePointer(turn.body) : null;
+  if (pointer) return { text: VERIFIED(pointer.threadId), note: 'pointer_labelled' };
+  if (!own.used) return null;
+  return tagged(prompt) ? NOT : noteFor(own);
 }

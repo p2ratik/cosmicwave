@@ -45,7 +45,8 @@ async function main(marked: boolean): Promise<0 | 2> {
   const dir = pullStateDirs(env, home)[0] ?? '.';
   const forwards = forwardReader(dir);
   input = parse(text);
-  const decision = decide(input, { marked, policy, home, platform, forwards });
+  const configDir = env.CLAUDE_CONFIG_DIR;
+  const decision = decide(input, { marked, policy, home, platform, configDir, forwards });
   // The stamp carries this guard's version: the window relays only behind a SendMessage-aware one.
   if (decision.kind === 'stamp') writeGuardStamp(dir, new Date(), VERSION);
   const out = hookOutput(decision);

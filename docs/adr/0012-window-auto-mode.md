@@ -50,7 +50,10 @@ Pratik decided on 2026-11-08:
     (`~/.ssh`, `~/.aws`, `~/.azure`, `~/.config/gcloud`, `~/.config/gh`, `~/.kube`,
     `~/.docker/config.json`, `~/.gnupg`, `~/.netrc`, `~/.git-credentials`, `~/.npmrc`, `~/.pypirc`,
     `~/.cosmicwave`, Claude's credentials and `~/.claude.json`); shell histories; browser profiles;
-    and the window account's own `.credentials.json` and `.claude.json`.
+    and the window account's own `.credentials.json` and `.claude.json`. (Amended 2026-12-30: also
+    transcripts, typed prompts, file history, session records and the plugins' data, in `~/.claude`
+    and the window account's own folder. See
+    [security.md](../security.md#other-sessions-files-and-the-mesh-window).)
   - The guard denies a Bash, PowerShell or Monitor command that names one of those paths
     (`secret.path`), prints a stored credential (`gh auth token`, `git credential fill`;
     `secret.credential`), or dumps the whole environment or reads a secret-named variable

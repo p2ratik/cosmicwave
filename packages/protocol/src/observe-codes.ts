@@ -90,6 +90,7 @@ export const HOOK_NOTES = [
   'pointer_labelled',
   'window_labelled',
   'not_mesh_labelled',
+  'work_note_asked',
   'error',
 ] as const;
 export const HUB_SESSION_PHASES = [

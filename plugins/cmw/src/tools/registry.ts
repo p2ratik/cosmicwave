@@ -10,6 +10,7 @@ import { planningTools } from './planning';
 import { sessionTools } from './sessions';
 import { taskTools } from './tasks';
 import { type ToolDef, type ToolDeps, ToolRefusal } from './types';
+import { workTools } from './work';
 
 export const ALL_TOOLS: readonly ToolDef[] = [
   ...messagingTools,
@@ -17,6 +18,7 @@ export const ALL_TOOLS: readonly ToolDef[] = [
   ...planningTools,
   ...leaseTools,
   ...sessionTools,
+  ...workTools,
   ...observeTools,
 ] as readonly ToolDef[];
 

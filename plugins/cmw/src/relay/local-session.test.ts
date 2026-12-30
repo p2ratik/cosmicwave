@@ -26,6 +26,7 @@ function record(over: Partial<LocalSession> = {}): LocalSession {
     claudeSessionId: null,
     projectDir: '/work/api',
     relay: true,
+    used: true,
     threads: 0,
     from: [],
     updatedAt: new Date(now - 10_000).toISOString(),
@@ -89,12 +90,21 @@ describe('local session records', () => {
       { claudePid: 0 },
       { claudePid: 1.5 },
       { relay: 'yes' },
+      { used: 'yes' },
+      { used: null },
       { threads: -1 },
       { hubSessionId: 's-x' },
       { uds: 7 },
     ]) {
       expect(parseLocalSession({ ...record(), ...bad })).toBeNull();
     }
+  });
+
+  // An older plugin wrote its record only once the session had used the mesh.
+  it('an old file without the field still reads, as a session that used the mesh', () => {
+    const { used: _, ...old } = record({ threads: 1 });
+    expect(parseLocalSession(old)).toEqual(record({ threads: 1 }));
+    expect(parseLocalSession(record({ used: false }))).toEqual(record({ used: false }));
   });
 
   it('reads one fresh record and builds one from the peek counts', () => {

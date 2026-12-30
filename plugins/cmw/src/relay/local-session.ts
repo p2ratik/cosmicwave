@@ -6,7 +6,8 @@ import { isFresh, PARTICIPANT_ID, readJsonFiles } from '../pull/state';
 /**
  * A private session's local record, `sess-{prefix}-{agent}-{hubSession}.json` in the shared
  * plugin data folder: the mesh window resolves a relay to its address, and the prompt hook
- * finds it by `CLAUDE_PID` for the reply note. Written only after the session's first mesh call.
+ * finds it by `CLAUDE_PID` for the reply note and the pointer's label. Written from the session's
+ * first hello, so the window finds a session that never called the mesh too.
  */
 export interface LocalSession {
   agentId: string;
@@ -19,6 +20,8 @@ export interface LocalSession {
   projectDir: string;
   /** False when the human set COSMICWAVE_RELAY=off. */
   relay: boolean;
+  /** False until its first mesh call; the counts below are then 0, since nothing asked the hub. */
+  used: boolean;
   threads: number;
   from: string[];
   updatedAt: string;
@@ -57,8 +60,8 @@ export function localSessionRecord(
   peek: { threads: number; from: readonly string[] },
   updatedAt: string,
 ): LocalSession {
-  const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId, projectDir, relay } =
-    base;
+  const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId } = base;
+  const { projectDir, relay, used } = base;
   const { threads, from } = peek;
   return {
     agentId,
@@ -69,6 +72,7 @@ export function localSessionRecord(
     claudeSessionId,
     projectDir,
     relay,
+    used,
     threads,
     from: [...from],
     updatedAt,
@@ -89,6 +93,7 @@ export function parseLocalSession(value: unknown): LocalSession | null {
     (v.claudeSessionId === null || typeof v.claudeSessionId === 'string') &&
     typeof v.projectDir === 'string' &&
     typeof v.relay === 'boolean' &&
+    (v.used === undefined || typeof v.used === 'boolean') &&
     Number.isInteger(v.threads) &&
     (v.threads as number) >= 0 &&
     Array.isArray(v.from) &&
@@ -96,7 +101,9 @@ export function parseLocalSession(value: unknown): LocalSession | null {
   if (!ok) return null;
   const s = v as unknown as LocalSession;
   const from = (v.from as unknown[]).filter((f): f is string => valid(PARTICIPANT_ID, f));
-  return localSessionRecord(s, { threads: s.threads, from }, s.updatedAt);
+  // An older plugin wrote no `used`, and its record only after the first mesh call.
+  const base = { ...s, used: s.used ?? true };
+  return localSessionRecord(base, { threads: s.threads, from }, s.updatedAt);
 }
 
 /** The well-typed records written in the last two minutes (and not in the future). */

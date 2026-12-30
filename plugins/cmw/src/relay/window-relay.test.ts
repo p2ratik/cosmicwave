@@ -41,6 +41,7 @@ function writeRecord(over: Partial<LocalSession> = {}, at = now): void {
     claudeSessionId: null,
     projectDir: '/work/api',
     relay: true,
+    used: true,
     threads: 1,
     from: ['alice-agent'],
     updatedAt: new Date(at - 10_000).toISOString(),

@@ -15,6 +15,7 @@ import { ReportedEvent } from '@cosmicwave/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LIST_AGENTS, SEND_DENIED } from './guard/send';
 import { WINDOW_LABEL } from './hook/prompt';
+import { setUpWindow } from './hook.fixture';
 import { FORWARD_TTL_MS, writeForward } from './relay/forward-record';
 import { type LocalSession, localSessionFile, replyNote } from './relay/local-session';
 import { pointerText } from './relay/pointer';
@@ -151,6 +152,7 @@ describe('the built hook and guard bundles', () => {
       claudeSessionId: null,
       projectDir: base,
       relay: true,
+      used: true,
       threads: 2,
       from: ['alice-agent'],
       updatedAt: new Date().toISOString(),
@@ -165,6 +167,82 @@ describe('the built hook and guard bundles', () => {
     expect(events()).toEqual([
       expect.objectContaining({ source: 'hook', note: 'note_shown', unread: 2 }),
     ]);
+
+    // The same line, and no error, where the session's facts have no folder to go to.
+    const work = join(base, 'home', '.cosmicwave', 'run', 'work');
+    const cwd = join(base, 'web');
+    const kept = { ...prompt, session_id: '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10', cwd };
+    const env = { CLAUDE_PID: '4242', CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
+    for (const dir of [join(work, '..'), cwd]) mkdirSync(dir, { recursive: true });
+    writeFileSync(work, 'a file where the folder should be');
+    const { status, stdout, stderr } = run('hook', kept, env);
+    expect({ status, stdout, stderr }).toEqual({ status: 0, stdout: r.stdout, stderr: '' });
+    rmSync(work);
+    expect(run('hook', kept, env).stdout).toBe(r.stdout);
+    expect(readdirSync(work)).toHaveLength(1);
+  });
+
+  it("the hook keeps a session's facts from what Claude Code gives it, without the prompt", () => {
+    const cwd = join(base, 'web');
+    for (const dir of [join(base, 'home'), cwd]) mkdirSync(dir);
+    const session_id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+    const prompt = { hook_event_name: 'UserPromptSubmit', prompt: 'secret words' };
+    const r = run(
+      'hook',
+      { ...prompt, session_id, cwd, permission_mode: 'acceptEdits' },
+      { CLAUDE_PID: '4242', CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' },
+    );
+    expect(r).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    const work = join(base, 'home', '.cosmicwave', 'run', 'work');
+    const [name = '', ...others] = readdirSync(work);
+    expect(others).toEqual([]);
+    expect(name).toMatch(new RegExp(`^facts-bob-agent-[0-9a-f]{16}-${session_id}\\.json$`));
+    const text = readFileSync(join(work, name), 'utf8');
+    expect(text).not.toContain('secret');
+    expect(JSON.parse(text)).toMatchObject({
+      ...{ conversation: session_id, folder: cwd, branch: null, prompts: 1 },
+      ...{ claudePid: 4242, mode: 'acceptEdits', modePid: 4242, endedAt: null },
+    });
+  });
+
+  it('the hook forgets the mode of a conversation that is resumed in the same process', () => {
+    const cwd = join(base, 'web');
+    for (const dir of [join(base, 'home'), cwd]) mkdirSync(dir);
+    const A = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+    const B = '7d1e0c3a-2b4f-4e6a-8c9d-1a2b3c4d5e6f';
+    const env = { CLAUDE_PID: '4242', CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
+    const start = (session_id: string, source: string) =>
+      run('hook', { hook_event_name: 'SessionStart', session_id, cwd, source }, env);
+    const prompt = (session_id: string, permission_mode: string) =>
+      run('hook', { hook_event_name: 'UserPromptSubmit', session_id, cwd, permission_mode }, env);
+    const modeOfA = () => {
+      const work = join(base, 'home', '.cosmicwave', 'run', 'work');
+      const name = readdirSync(work).find((n) => n.endsWith(`${A}.json`)) ?? '';
+      return JSON.parse(readFileSync(join(work, name), 'utf8')).mode;
+    };
+    start(A, 'startup');
+    prompt(A, 'auto');
+    start(A, 'compact');
+    expect(modeOfA()).toBe('auto');
+    start(B, 'clear');
+    prompt(B, 'bypassPermissions');
+    start(A, 'resume');
+    expect(modeOfA()).toBeNull();
+    prompt(A, 'bypassPermissions');
+    expect(modeOfA()).toBe('bypassPermissions');
+  });
+
+  it('the hook asks a private session for its work note at the third prompt', () => {
+    const cwd = join(base, 'web');
+    mkdirSync(cwd);
+    setUpWindow(join(base, 'home'), 'bob-agent');
+    const session_id = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+    const env = { CLAUDE_PID: '4242', CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
+    const input = { hook_event_name: 'UserPromptSubmit', prompt: 'go on', session_id, cwd };
+    const [first, second, third] = [1, 2, 3].map(() => run('hook', input, env));
+    expect([first?.stdout, second?.stdout]).toEqual(['', '']);
+    expect(third).toMatchObject({ status: 0, stderr: '' });
+    expect(context(third?.stdout ?? '')).toMatch(/^Cosmicwave: your work note is missing\. /);
   });
 
   it('the hook writes cc-<CLAUDE_PID>.json at session start and deletes it at its end', () => {

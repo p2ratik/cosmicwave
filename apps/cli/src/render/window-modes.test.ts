@@ -61,7 +61,24 @@ const DENY = [
   'Read(~/.mozilla/**)',
   'Read(~/.config/google-chrome/**)',
   'Read(~/.config/chromium/**)',
+  'Read(~/.claude/projects/**/*.jsonl)',
+  'Read(~/.claude/history.jsonl)',
+  'Read(~/.claude/file-history/**)',
+  'Read(~/.claude/sessions/**)',
+  'Read(~/.claude/plugins/data/**)',
 ];
+
+/** What the deny list adds for the window account's own folder, an absolute POSIX path. */
+const ownRules = (folder: string) =>
+  [
+    '.credentials.json',
+    '.claude.json',
+    'projects/**/*.jsonl',
+    'history.jsonl',
+    'file-history/**',
+    'sessions/**',
+    'plugins/data/**',
+  ].map((path) => `Read(/${folder}/${path})`);
 
 describe('the window in auto mode (the default)', () => {
   it('starts in auto mode, refuses bypass, and leaves auto in the Shift+Tab cycle', () => {
@@ -101,20 +118,17 @@ describe('the secret deny list', () => {
     expect(secretReadRules(null)).toEqual(DENY);
   });
 
-  it("adds the window account's own credentials and .claude.json as absolute POSIX paths", () => {
+  it("adds the window account's own files, as absolute POSIX paths", () => {
     expect(secretReadRules('/home/bob/.claude-work')).toEqual([
       ...DENY,
-      'Read(//home/bob/.claude-work/.credentials.json)',
-      'Read(//home/bob/.claude-work/.claude.json)',
+      ...ownRules('/home/bob/.claude-work'),
     ]);
     expect(secretReadRules('C:\\Users\\bob\\.claude-work\\')).toEqual([
       ...DENY,
-      'Read(//c/Users/bob/.claude-work/.credentials.json)',
-      'Read(//c/Users/bob/.claude-work/.claude.json)',
+      ...ownRules('/c/Users/bob/.claude-work'),
     ]);
-    expect(permissions(inputs('auto', '/home/bob/.cw')).deny.slice(-2)).toEqual([
-      'Read(//home/bob/.cw/.credentials.json)',
-      'Read(//home/bob/.cw/.claude.json)',
-    ]);
+    const own = ownRules('/home/bob/.cw');
+    expect(own[2]).toBe('Read(//home/bob/.cw/projects/**/*.jsonl)');
+    expect(permissions(inputs('auto', '/home/bob/.cw')).deny.slice(-own.length)).toEqual(own);
   });
 });

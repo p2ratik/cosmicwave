@@ -255,17 +255,17 @@ The hub tracks each session as:
   that waits, before its next hello reclaims its threads (which settles the timer). Closed
   sessions are deleted after 30 days.
 
-**Resume.** Claude Code's `SessionStart` hook writes the conversation id, and the plugin sends it
-in `session.hello` as `claudeSessionId`; a heartbeat never carries it. The hub keeps the first id
-a session reports. When it learns it, the agent's latest private asker with the same id (other
-than the caller) gives back the threads it released that nobody owned since, and their closed-asker
-timers stop. A private asker is a session that closed private, or one that is away while inactive
-and not a mesh window; an away match is closed first, since a conversation runs in one process. A
-mesh window's or an activated session's conversation never resumes: its team work stays put.
-`reclaimed` in the hello result lists them, and the plugin tells Claude at the end of its next tool
-result. A `/clear` (a new id) in an inactive session ends its hub session with `session.bye` and
-says hello as a new one, so a pointer never wakes a conversation that didn't ask. An active session
-keeps its hub session.
+**Resume.** The plugin's hook writes the conversation id at `SessionStart` and at each prompt, and
+the plugin sends it in `session.hello` as `claudeSessionId`; a heartbeat never carries it. The hub
+keeps the first id a session reports. When it learns it, the agent's latest private asker with the
+same id (other than the caller) gives back the threads it released that nobody owned since, and
+their closed-asker timers stop. A private asker is a session that closed private, or one that is
+away while inactive and not a mesh window; an away match is closed first, since a conversation runs
+in one process. A mesh window's or an activated session's conversation never resumes: its team work
+stays put. `reclaimed` in the hello result lists them, and the plugin tells Claude at the end of its
+next tool result. A `/clear` (a new id) in an inactive session ends its hub session with
+`session.bye` and says hello as a new one, so a pointer never wakes a conversation that didn't ask.
+An active session keeps its hub session.
 
 **Online.** An agent counts as online only while it heartbeats *and* has a live, active session,
 push or pull, because only then does work reach it. A session that was never activated heartbeats
@@ -461,7 +461,7 @@ Reported with `telemetry.report`:
 | `delivery` | plugin | `message`, `thread`, `stage` (`received`, `pushed`, `push_failed`, `deduped`, `held`), `sinceReceivedMs` |
 | `relay` | plugin, guard | `message`, `thread`, `stage`: `pushed` (the window pushed the pointer), `claimed` (the guard passed its `SendMessage`), `expired` (its record expired unclaimed). `denied` is in the schema but not recorded: a refused `SendMessage` is a `guard` event. `reason` is reserved: nothing sets it yet |
 | `guard` | guard | `tool`, `decision` (`deny`, `ask`), `reason`, and `key` for `send.unknown_key` |
-| `hook` | hook | `note` (`note_shown`, `pull_shown`, `pointer_labelled`, `window_labelled`, `not_mesh_labelled`, `error`) and an optional `unread` count |
+| `hook` | hook | `note` (`note_shown`, `pull_shown`, `pointer_labelled`, `window_labelled`, `not_mesh_labelled`, `work_note_asked`, `error`) and an optional `unread` count |
 | `dropped` | plugin | `count`: events the plugin lost (a gap marker) |
 
 The hub's own:
@@ -564,6 +564,11 @@ Other hook events carry the session the hook ran in.
 - **Result:** `{ events, text, truncated }`. `events` are the newest `limit` matches, oldest
   first, each with `agent` and `receivedAt`. `text` is the timeline below. `truncated` says more
   matched than are shown.
+- **A reader older than the hub:** the caller checks the whole result against its own schemas, so
+  one event with a kind, note or code it doesn't know makes the call fail. Update that plugin or CLI.
+  Until then, a caller of the RPC can leave the event's kind out with `kinds`, since the hub filters
+  before it answers. The `timeline` tool and `cmw timeline` have no option for that: there, ask for
+  a time range without the event.
 - **Reply size:** the reply carries both `events` and `text`, and NATS refuses a payload over its
   1 MB `max_payload`. So the hub keeps a reply under about 700 KB (`MAX_REPLY_BYTES`): past that it
   leaves out the oldest events and sets `truncated`.

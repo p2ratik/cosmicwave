@@ -228,6 +228,8 @@ follow, as built.
 - The window reads the task, its thread and the parent the header names, and asks the creator
   first. Then it checks for overlap: `leases`, `task_list(assignee: "all")`, and `task_get`'s count
   of the human's local sessions in that repo. It tells its human and never messages those sessions.
+  (Amended 2026-12-30: it counts only sessions of the window's own project, the checkout it was
+  started in and the worktrees inside it. In a folder that only holds repositories it says unknown.)
 - Consults are by hand in 0.6.0. The window drafts one question, the human pastes it into the
   private session, and the answer is data.
 
@@ -274,7 +276,8 @@ policy, which the instructions cut at 4096 characters.
 - **The SessionStart record counts if it was written up to 60 s before the MCP server started.**
   The design said "after", but the hook and the server start together. The record names the
   process id, which Windows reuses; SessionEnd deletes it, and SessionStart deletes records older
-  than a day.
+  than a day. (Amended after 0.9.0: each prompt writes the record again, because a server that
+  started later, after a join or a restart, never learned its conversation from the start's.)
 - **The `released` marker carries the closed session's `claudeSessionId`,** so the window can print
   `claude --resume <uuid>` after that process is gone.
 - **A `/clear` ends the hub session only while the session is inactive.** An active session keeps
@@ -309,6 +312,9 @@ policy, which the instructions cut at 4096 characters.
   reclaims a thread someone else took since.
 - **`task_get`'s local sessions line says "with unread mesh replies", not "busy".** The records
   don't know busy from idle. It counts only private sessions that used the mesh.
+  (Amended after 0.9.0: every inactive private session keeps a record from its first hello, so that
+  the window can find it, and is counted; until its first mesh call its record says so and asks the
+  hub nothing.)
 
 Added during the build:
 

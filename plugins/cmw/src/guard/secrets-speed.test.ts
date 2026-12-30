@@ -1,5 +1,5 @@
-// The environment-dump check stays linear on a long command, and refuses exactly what the single
-// pattern it replaced refused.
+// The checks stay linear on a long command, and the environment-dump check refuses exactly what the
+// single pattern it replaced refused.
 import { describe, expect, it } from 'vitest';
 import { dumpsAnywhere, secretUse } from './secrets';
 
@@ -36,6 +36,43 @@ describe('dumpsAnywhere on a long command', () => {
       expect(secretUse(command)).toBeNull();
     });
   }
+});
+
+describe("the check for other sessions' files on a long command", () => {
+  // About 400 KB each: spellings that a search retried from every folder, slash or dot, or a cap on
+  // a path's length, would be slow on or miss.
+  const near = {
+    'repeated folder': '~/.claude/projects/x/ '.repeat(18_000),
+    'repeated folder in one word': '.claude/projects/'.repeat(23_000),
+    'near miss at the end': `cat ~/.claude/projects/${'a/'.repeat(200_000)}y.json`,
+    'many slashes': `cat ~/.claude${'/'.repeat(400_000)}project`,
+    'many slashes, many times': `.claude${'/'.repeat(400)}x `.repeat(980),
+    'many dots': `cat ~/.claude/projects${'.'.repeat(400_000)}x`,
+    'many quotes': `cat $CLAUDE_CONFIG_DIR${'"'.repeat(400_000)}x`,
+    'many commands': `cat ~/.claude/projects/x${';'.repeat(400_000)}y.jsonl`,
+  };
+  const check = (command: string) => {
+    const started = performance.now();
+    const use = secretUse(command, '/home/bob/.claude-work');
+    return { use, elapsed: performance.now() - started };
+  };
+
+  for (const [name, command] of Object.entries(near)) {
+    it(`checks ${name} in bounded time`, () => {
+      const { use, elapsed } = check(command);
+      expect(use).toBeNull();
+      expect(elapsed).toBeLessThan(1_000);
+    });
+  }
+
+  it('refuses a transcript behind a path of any length', () => {
+    for (const filler of ['a/', '/', './', 'a']) {
+      const long = filler.repeat(400_000 / filler.length);
+      const { use, elapsed } = check(`cat ~/.claude/projects/${long}/y.jsonl`);
+      expect(use).toBe('secret.path');
+      expect(elapsed).toBeLessThan(1_000);
+    }
+  });
 });
 
 describe('dumpsAnywhere refuses what the single pattern refused', () => {

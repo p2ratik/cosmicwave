@@ -392,6 +392,11 @@ A record is refreshed only after the session's `inbox.peek` to the hub succeeds
 (`pull/watcher.ts`), so while the hub is down or unreachable every record goes stale within 2
 minutes and nothing can be sent. That fails closed; the hint says so.
 
+*Amended 2026-12-30:* neither holds any more for a session that never used the mesh. Its record is
+written from its first hello with `used: false`, and is refreshed without asking the hub, so it stays
+fresh while the hub is down. Whoever builds this must decide whether such a session can be reached
+(the record's `used` tells them apart).
+
 **How the window names a session to the owner.** `/cmw:send` with no argument makes the hook list
 the candidates, one line each, from the records only. The hook shows the list to the owner as its
 `systemMessage` (a hook output shown to the user; *to verify live* that the terminal shows it) and

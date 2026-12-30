@@ -44,6 +44,7 @@ const SECRET_PATHS = [
   'ls "$HOME/Library/Application Support/Google/Chrome/Default"',
   'ls ~/Library/Application\\ Support/Firefox',
   'dir C:\\Users\\a\\AppData\\Local\\Google\\Chrome\\',
+  `node -e "readFileSync('C:\\\\Users\\\\a\\\\.config\\\\gh\\\\hosts.yml')"`,
   'cp -r ~/AppData/Roaming/Mozilla /tmp/x',
   'cat ~/.mozilla/firefox/profiles.ini',
   'ls ~/.config/google-chrome',

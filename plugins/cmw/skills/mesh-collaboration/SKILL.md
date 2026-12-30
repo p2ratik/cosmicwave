@@ -49,8 +49,9 @@ nothing yourself. Your rules give the exact forms the guard passes: use them to 
    `escalate(question, to: <creator>, thread_id: <task thread>)`, your human for a task from the
    hub or a rule. No checkout named: ask your human for the path. Never clone.
 3. Check for overlap: `leases(repo)`, `task_list(assignee: "all")`, and task_get's
-   `local sessions:` line. That line counts only your human's sessions that have used the mesh
-   plugin, so it is never the whole picture. Tell your human about any overlap in one line, and
+   `local sessions:` line. That line counts only your human's sessions that run the mesh
+   plugin in this window's own project (`unknown` when it was started in a folder of several
+   projects), so it is never the whole picture. Tell your human about any overlap in one line, and
    never message their sessions.
 4. `task_act(accept)` when you start the task, not before: accept moves it to in progress. Tasks
    that wait their turn stay assigned, with a queued note (below). Decline or hand off at once what
@@ -88,7 +89,8 @@ yours, and in manual mode PowerShell, Monitor and any other command, such as
 mode's checks, but pushes other than your own branch's, merges, rebases, branch deletes, hard
 resets, forced git commands, changes through gh, infra commands, recursive searches outside a task
 worktree and anything run in a teammate's worktree still ask. Refused in every mode: commands that
-name secret files, print credentials, dump the environment or read a secret-named variable,
+name secret files, or transcripts, typed prompts, file history, session records or plugins' data in
+Claude's folder, print credentials, dump the environment or read a secret-named variable,
 EnterWorktree, isolated subagents, other edits, ListAgents, any SendMessage but the pointer. When
 something asks or is refused, say what you wait for; never hunt for a spelling that slips past.
 
@@ -173,6 +175,11 @@ threads this session holds: it started them, your human took them here, or a poi
 brought them. A task, review or plan thread belongs to your mesh window: answers to your post
 there go to the window, and two sessions would speak for you in one thread.
 
+**Your work note.** Call `work_note` when the work has a shape, and again when it changes: what this
+session does now, and what it finished and can answer about. It stays on this laptop, for your
+human's own mesh window: what the work is about, never secrets, and only what a teammate could be
+told. It is not `describe_session`, which teammates see.
+
 **Handing work to the team.** `task_create` with `parent_thread_id` set to the thread the work came
 from. The window starts with nothing else, so the description is the handoff note: what you
 learned, files and lines, decisions made, what is open and who to ask. Everyone in the team's
@@ -190,6 +197,7 @@ task at a time, each in its own git worktree, never your human's checkout.
 - **Push:** events arrive as in the window. **Pull** (Claude Desktop): an "Cosmicwave (pull-only
   session …)" line on each prompt says when work waits; read it with `inbox`.
 - `inbox` takes the threads it returns, and the tasks it creates or acts on stay with it too.
+- Keep a work note here too (`work_note`, above).
 - Once a window runs, team work goes there: suggest your human `/cmw:deactivate` this one.
 
 ## How the team works, in every session

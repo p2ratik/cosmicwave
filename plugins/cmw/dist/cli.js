@@ -16063,7 +16063,7 @@ var require_nacl_fast = __commonJS({
       };
       poly1305.prototype.finish = function(mac3, macpos) {
         var g = new Uint16Array(10);
-        var c, mask, f, i;
+        var c, mask2, f, i;
         if (this.leftover) {
           i = this.leftover;
           this.buffer[i++] = 1;
@@ -16094,10 +16094,10 @@ var require_nacl_fast = __commonJS({
           g[i] &= 8191;
         }
         g[9] -= 1 << 13;
-        mask = (c ^ 1) - 1;
-        for (i = 0; i < 10; i++) g[i] &= mask;
-        mask = ~mask;
-        for (i = 0; i < 10; i++) this.h[i] = this.h[i] & mask | g[i];
+        mask2 = (c ^ 1) - 1;
+        for (i = 0; i < 10; i++) g[i] &= mask2;
+        mask2 = ~mask2;
+        for (i = 0; i < 10; i++) this.h[i] = this.h[i] & mask2 | g[i];
         this.h[0] = (this.h[0] | this.h[1] << 13) & 65535;
         this.h[1] = (this.h[1] >>> 3 | this.h[2] << 10) & 65535;
         this.h[2] = (this.h[2] >>> 6 | this.h[3] << 7) & 65535;
@@ -25709,10 +25709,13 @@ function expandHome(path, home = homedir4()) {
 
 // ../../packages/common/src/redact.ts
 var REDACTED = "[REDACTED]";
+var AWS_KEY = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
+var JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
+var GLUED_JWT = /(?<![\w-])(?=[\w-]+\.[\w-]{8,}\.[\w-]{8,})[\w-]*?eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g;
 var TOKEN_PATTERNS = [
   // PEM private keys, including a block truncated before its END line.
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
+  AWS_KEY,
   /\bgh[pousr]_[A-Za-z0-9]{36,255}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{22,255}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
@@ -25720,12 +25723,17 @@ var TOKEN_PATTERNS = [
   /\bsk-[A-Za-z0-9_-]{32,}/g,
   // Discord bot tokens: base64 user id . timestamp . HMAC.
   /\b[MNO][A-Za-z\d_-]{23,27}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,40}\b/g,
-  // Anchored on the left: unanchored, a run like `eyJ-eyJ-…` backtracks quadratically.
-  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  JWT,
   // NATS nkey seeds (user, account, operator).
   /\bS[UAO][A-Z2-7]{56}\b/g
 ];
 var BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/-]{16,}=*/g;
+var unbounded = (pattern) => new RegExp(pattern.source.replaceAll("\\b", ""), pattern.flags);
+var GLUED_PATTERNS = [
+  ...TOKEN_PATTERNS.filter((p) => p !== AWS_KEY).map((p) => p === JWT ? GLUED_JWT : unbounded(p)),
+  unbounded(AWS_KEY)
+];
+var GLUED_BEARER = unbounded(BEARER);
 var ASSIGNMENT = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]{0,64}?(?:password|passwd|secret|token|api[_-]?key)[A-Za-z0-9_-]{0,64}["']?\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s,;'"&]+)/gi;
 var PLAIN_WORDS = /* @__PURE__ */ new Set([
   "string",
@@ -25764,15 +25772,16 @@ function maskValue(value) {
   const quote3 = value[0] === '"' || value[0] === "'" ? value[0] : "";
   return `${quote3}${REDACTED}${quote3}`;
 }
-function redactSecrets(text) {
+function mask(text, patterns, bearer) {
   let out = text;
-  for (const pattern of TOKEN_PATTERNS) out = out.replace(pattern, REDACTED);
-  out = out.replace(BEARER, `$1${REDACTED}`);
+  for (const pattern of patterns) out = out.replace(pattern, REDACTED);
+  out = out.replace(bearer, `$1${REDACTED}`);
   return out.replace(
     ASSIGNMENT,
     (match, key, value) => isNonSecretValue(value, key) ? match : `${key}${maskValue(value)}`
   );
 }
+var redactSecrets = (text) => mask(text, TOKEN_PATTERNS, BEARER);
 
 // ../../packages/common/src/retry.ts
 var sleep = (ms, signal) => new Promise((resolve3, reject) => {
@@ -27037,7 +27046,7 @@ var BIGINT_FORMAT_RANGES = {
   int64: [/* @__PURE__ */ BigInt("-9223372036854775808"), /* @__PURE__ */ BigInt("9223372036854775807")],
   uint64: [/* @__PURE__ */ BigInt(0), /* @__PURE__ */ BigInt("18446744073709551615")]
 };
-function pick(schema, mask) {
+function pick(schema, mask2) {
   const currDef = schema._zod.def;
   const checks = currDef.checks;
   const hasChecks = checks && checks.length > 0;
@@ -27045,29 +27054,29 @@ function pick(schema, mask) {
     throw new Error(".pick() cannot be used on object schemas containing refinements");
   }
   const newShape = {};
-  mirrorShape(newShape, schema, maskedKeys(schema, mask));
+  mirrorShape(newShape, schema, maskedKeys(schema, mask2));
   return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
 }
-function maskedKeys(schema, mask) {
+function maskedKeys(schema, mask2) {
   const raw = sourceShape(schema);
   const keys = [];
-  for (const key of Reflect.ownKeys(mask)) {
+  for (const key of Reflect.ownKeys(mask2)) {
     if (!Object.getOwnPropertyDescriptor(raw, key)?.enumerable) {
       throw new Error(`Unrecognized key: "${String(key)}"`);
     }
-    if (mask[key])
+    if (mask2[key])
       keys.push(key);
   }
   return keys;
 }
-function omit(schema, mask) {
+function omit(schema, mask2) {
   const currDef = schema._zod.def;
   const checks = currDef.checks;
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
     throw new Error(".omit() cannot be used on object schemas containing refinements");
   }
-  const omitted = new Set(maskedKeys(schema, mask));
+  const omitted = new Set(maskedKeys(schema, mask2));
   const newShape = {};
   mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key) => !omitted.has(key)));
   return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
@@ -27119,20 +27128,20 @@ function merge(a, b) {
   });
   return clone(a, def);
 }
-function partial(Class2, schema, mask, name = "partial") {
+function partial(Class2, schema, mask2, name = "partial") {
   const currDef = schema._zod.def;
   const checks = currDef.checks;
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
     throw new Error(`.${name}() cannot be used on object schemas containing refinements`);
   }
-  const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
+  const selected = mask2 ? new Set(maskedKeys(schema, mask2)) : void 0;
   const newShape = {};
   mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), Class2 && ((value, key) => selected && !selected.has(key) ? value : new Class2({ type: "optional", innerType: value })));
   return clone(schema, mergeDefs(schema._zod.def, { shape: newShape, checks: [] }));
 }
-function required(Class2, schema, mask) {
-  const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
+function required(Class2, schema, mask2) {
+  const selected = mask2 ? new Set(maskedKeys(schema, mask2)) : void 0;
   const newShape = {};
   mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), (value, key) => (
     // overwrite with non-optional
@@ -44092,11 +44101,11 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
   merge(other) {
     return util_exports.merge(this, other);
   },
-  pick(mask) {
-    return util_exports.pick(this, mask);
+  pick(mask2) {
+    return util_exports.pick(this, mask2);
   },
-  omit(mask) {
-    return util_exports.omit(this, mask);
+  omit(mask2) {
+    return util_exports.omit(this, mask2);
   },
   partial(...args) {
     return util_exports.partial(ZodOptional, this, args[0]);
@@ -46243,6 +46252,7 @@ var HOOK_NOTES = [
   "pointer_labelled",
   "window_labelled",
   "not_mesh_labelled",
+  "work_note_asked",
   "error"
 ];
 var HUB_SESSION_PHASES = [
@@ -51296,6 +51306,13 @@ var SECRET_HOME_PATHS = [
   ".config/chromium/**"
 ];
 var CLAUDE_ACCOUNT_FILES = [".credentials.json", ".claude.json"];
+var CLAUDE_PRIVATE_PATHS = [
+  "projects/**/*.jsonl",
+  "history.jsonl",
+  "file-history/**",
+  "sessions/**",
+  "plugins/data/**"
+];
 
 // ../../apps/cli/src/render/window.ts
 var sessionName = (agentId) => `mesh-${agentId}`.slice(0, 64);
@@ -51316,7 +51333,8 @@ function secretReadRules(configDir = null) {
   return [
     ...SECRET_NAMES.map((name) => `Read(//**/${name})`),
     ...SECRET_HOME_PATHS.map((path) => `Read(~/${path})`),
-    ...own2 ? CLAUDE_ACCOUNT_FILES.map((file2) => `Read(/${own2}/${file2})`) : []
+    ...CLAUDE_PRIVATE_PATHS.map((path) => `Read(~/.claude/${path})`),
+    ...own2 ? [...CLAUDE_ACCOUNT_FILES, ...CLAUDE_PRIVATE_PATHS].map((path) => `Read(/${own2}/${path})`) : []
   ];
 }
 function windowSettings(i) {

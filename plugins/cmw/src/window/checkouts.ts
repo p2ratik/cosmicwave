@@ -1,16 +1,15 @@
 // The server bundle's (task_get): reads git's files and never spawns git.
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
-import path, { join, sep } from 'node:path';
+import { join, sep } from 'node:path';
 import { parseRemote } from '../git';
-import { badInput } from '../guard/paths';
+import { MAX_GIT_FILE, worktreeCommonDir } from '../work/worktree-dir';
 
 const NO_REPO = 'checkout: this task names no repo. Ask your human which checkout to use.';
 const BAD_REPO =
   "checkout: this task's repo isn't owner/name. Ask your human which checkout to use.";
 /** The only repo shape echoed into tool output: one line, no path or shell characters. */
 const OWNER_NAME = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
-/** A worktree's `.git` file is one line; a repo's config is a few KB. */
-const MAX_GIT_FILE = 4096;
+/** A repo's config is a few KB. */
 const MAX_CONFIG = 64 * 1024;
 
 /** A repo as compared: case-insensitive, without a `.git` suffix. For matching only. */
@@ -51,24 +50,6 @@ function originUrl(config: string): string | null {
     if (entry?.[1]?.toLowerCase() === 'url') return configValue(entry[2] ?? '');
   }
   return null;
-}
-
-/**
- * `<X>/.git` for a worktree's `gitdir:` target `<X>/.git/worktrees/<name>`, from the text alone
- * (`..` folded): null for any other target, and for a UNC, device or stream spelling
- * (guard/paths.ts `badInput`), so no UNC or device spelling is opened.
- */
-export function worktreeCommonDir(
-  dir: string,
-  target: string,
-  platform: NodeJS.Platform,
-): string | null {
-  const p = platform === 'win32' ? path.win32 : path.posix;
-  const resolved = p.resolve(dir, target);
-  if (badInput(resolved, { platform, home: '' })) return null;
-  const worktrees = p.dirname(resolved);
-  const common = p.dirname(worktrees);
-  return p.basename(worktrees) === 'worktrees' && p.basename(common) === '.git' ? common : null;
 }
 
 /**

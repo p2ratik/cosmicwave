@@ -3,7 +3,7 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 // src/hook.ts
 import { existsSync as existsSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { join as join6 } from "node:path";
+import { join as join7 } from "node:path";
 
 // ../../packages/common/src/mesh-home.ts
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -47,11 +47,11 @@ function parseSavedAgent(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const record = value;
   const saved = {};
-  for (const key of FIELDS) {
-    const v = record[key];
+  for (const key2 of FIELDS) {
+    const v = record[key2];
     if (v === void 0) continue;
     if (typeof v !== "string") return null;
-    saved[key] = v;
+    saved[key2] = v;
   }
   return saved;
 }
@@ -162,7 +162,8 @@ var HUB_SESSION = /^s-[a-z0-9]{12}$/;
 var valid = (re, v) => typeof v === "string" && re.test(v);
 var isLocalSessionFile = (name) => name.startsWith("sess-") && name.endsWith(".json");
 function localSessionRecord(base, peek, updatedAt) {
-  const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId, projectDir, relay } = base;
+  const { agentId, prefix, hubSessionId, uds, claudePid, claudeSessionId } = base;
+  const { projectDir, relay, used } = base;
   const { threads, from } = peek;
   return {
     agentId,
@@ -173,6 +174,7 @@ function localSessionRecord(base, peek, updatedAt) {
     claudeSessionId,
     projectDir,
     relay,
+    used,
     threads,
     from: [...from],
     updatedAt
@@ -181,11 +183,12 @@ function localSessionRecord(base, peek, updatedAt) {
 function parseLocalSession(value) {
   if (typeof value !== "object" || value === null) return null;
   const v = value;
-  const ok = valid(PARTICIPANT_ID, v.agentId) && valid(PREFIX, v.prefix) && valid(HUB_SESSION, v.hubSessionId) && (v.uds === null || typeof v.uds === "string") && Number.isInteger(v.claudePid) && v.claudePid > 0 && (v.claudeSessionId === null || typeof v.claudeSessionId === "string") && typeof v.projectDir === "string" && typeof v.relay === "boolean" && Number.isInteger(v.threads) && v.threads >= 0 && Array.isArray(v.from) && typeof v.updatedAt === "string";
+  const ok = valid(PARTICIPANT_ID, v.agentId) && valid(PREFIX, v.prefix) && valid(HUB_SESSION, v.hubSessionId) && (v.uds === null || typeof v.uds === "string") && Number.isInteger(v.claudePid) && v.claudePid > 0 && (v.claudeSessionId === null || typeof v.claudeSessionId === "string") && typeof v.projectDir === "string" && typeof v.relay === "boolean" && (v.used === void 0 || typeof v.used === "boolean") && Number.isInteger(v.threads) && v.threads >= 0 && Array.isArray(v.from) && typeof v.updatedAt === "string";
   if (!ok) return null;
   const s = v;
   const from = v.from.filter((f) => valid(PARTICIPANT_ID, f));
-  return localSessionRecord(s, { threads: s.threads, from }, s.updatedAt);
+  const base = { ...s, used: s.used ?? true };
+  return localSessionRecord(base, { threads: s.threads, from }, s.updatedAt);
 }
 function freshLocalSessions(values, now) {
   return values.map(parseLocalSession).filter((s) => s !== null && isFresh(s.updatedAt, now));
@@ -252,9 +255,10 @@ function promptContext({
   if (marked) return tagged(prompt) ? WINDOW : null;
   if (!own) return null;
   const turn = crossSessionTurn(prompt);
-  if (!turn) return tagged(prompt) ? NOT : noteFor(own);
-  const pointer = windowAddresses2.includes(turn.from) ? parsePointer(turn.body) : null;
-  return pointer ? { text: VERIFIED(pointer.threadId), note: "pointer_labelled" } : NOT;
+  const pointer = turn && windowAddresses2.includes(turn.from) ? parsePointer(turn.body) : null;
+  if (pointer) return { text: VERIFIED(pointer.threadId), note: "pointer_labelled" };
+  if (!own.used) return null;
+  return tagged(prompt) ? NOT : noteFor(own);
 }
 
 // src/resume/claude-session.ts
@@ -262,7 +266,7 @@ import { readdirSync as readdirSync2, readFileSync as readFileSync4, renameSync 
 import { join as join4 } from "node:path";
 var CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var RECORD_MAX_AGE_MS = 24 * 36e5;
-var RECORD_FILE = /^cc-\d{1,10}\.json(?:\.tmp)?$/;
+var RECORD_FILE = /^(?:cc-\d{1,10}|sess-[a-z0-9_-]+)\.json(?:\.tmp)?$/;
 function claudeSessionFile(pid) {
   if (typeof pid !== "string" && typeof pid !== "number") return null;
   const text = String(pid);
@@ -293,7 +297,7 @@ function deleteClaudeSession(dir, pid, sessionId) {
   const file = join4(dir, name);
   if (readRecord(file)?.session_id === sessionId) rmSync2(file, { force: true });
 }
-function pruneClaudeSessions(dir, now) {
+function pruneSessionRecords(dir, now) {
   let names;
   try {
     names = readdirSync2(dir).filter((name) => RECORD_FILE.test(name));
@@ -382,15 +386,15 @@ var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform) => platform === "win32" ? "mesh-window.cmd" : "mesh-window";
 var START_COMMAND = "claude-mesh";
 function windowFiles(home, platform) {
-  const { join: join7 } = platform === "win32" ? win322 : posix2;
-  const dir = join7(home, homeDirName(home));
+  const { join: join8 } = platform === "win32" ? win322 : posix2;
+  const dir = join8(home, homeDirName(home));
   return {
     dir,
-    policy: join7(dir, "mesh-window.json"),
-    settings: join7(dir, "mesh-window.settings.json"),
-    launcher: join7(dir, launcherName(platform)),
-    emptyHooks: join7(dir, "empty-git-hooks"),
-    bin: join7(dir, "bin")
+    policy: join8(dir, "mesh-window.json"),
+    settings: join8(dir, "mesh-window.settings.json"),
+    launcher: join8(dir, launcherName(platform)),
+    emptyHooks: join8(dir, "empty-git-hooks"),
+    bin: join8(dir, "bin")
   };
 }
 var WINDOW_MODES = ["auto", "manual"];
@@ -548,6 +552,553 @@ function windowStartState(env, agentId, home, platform, readPolicy = readWindowP
   return { policy, setUp, stale };
 }
 
+// src/work/branch.ts
+import { lstatSync as lstatSync3 } from "node:fs";
+import path4 from "node:path";
+
+// src/work/project.ts
+import { createHash } from "node:crypto";
+import { lstatSync as lstatSync2, readFileSync as readFileSync9, realpathSync as realpathSync2 } from "node:fs";
+import path3 from "node:path";
+
+// ../../packages/common/src/folders.ts
+import { posix as posix3, win32 as win323 } from "node:path";
+var pathsOf = (platform) => platform === "win32" ? win323 : posix3;
+function normalFolder(path5, platform) {
+  const { normalize, parse: parse2, sep } = pathsOf(platform);
+  let folder = normalize(path5);
+  if (folder !== parse2(folder).root && folder.endsWith(sep)) folder = folder.slice(0, -1);
+  return platform === "win32" ? folder.toLowerCase() : folder;
+}
+function selfAndAbove(folder, platform) {
+  const { dirname: dirname2 } = pathsOf(platform);
+  const dirs = [];
+  let dir = normalFolder(folder, platform);
+  for (; ; ) {
+    dirs.push(dir);
+    const up = dirname2(dir);
+    if (up === dir) return dirs;
+    dir = up;
+  }
+}
+function tooWide(folder, home, platform) {
+  const place = normalFolder(folder, platform);
+  return selfAndAbove(home, platform).includes(place) || place === pathsOf(platform).parse(place).root;
+}
+
+// src/guard/paths.ts
+import { lstatSync, readFileSync as readFileSync8, realpathSync } from "node:fs";
+import path from "node:path";
+var NOT_ABSOLUTE = { refused: "the path is not absolute", code: "path.not_absolute" };
+var DEVICE = {
+  refused: "device, UNC and stream paths are refused",
+  code: "path.device"
+};
+var lib = (o) => o.platform === "win32" ? path.win32 : path.posix;
+function attempt(fn) {
+  try {
+    return fn();
+  } catch {
+    return void 0;
+  }
+}
+function key(segment, o) {
+  if (o.platform === "win32") return segment.toUpperCase();
+  if (o.platform === "darwin") {
+    const visible = segment.normalize("NFC").replace(new RegExp("\\p{Cf}", "gu"), "");
+    return visible.toUpperCase();
+  }
+  return segment;
+}
+function split(file, o) {
+  const p = lib(o);
+  const top = p.parse(file).root;
+  return { top, segments: file.slice(top.length).split(p.sep).filter(Boolean) };
+}
+var keys = (file, o) => {
+  const { top, segments } = split(file, o);
+  return [key(top, o), ...segments.map((s) => key(s, o))];
+};
+var DOS_DEVICE = /^(con|prn|aux|nul|com[0-9\xb9\xb2\xb3]|lpt[0-9\xb9\xb2\xb3]|conin\$|conout\$) *(\.|$)/i;
+function badInput(file, o) {
+  if (typeof file !== "string" || file.includes("\0") || file !== file.trim()) return NOT_ABSOLUTE;
+  const win = o.platform === "win32";
+  if (win && /^[\\/]([\\/]|\?\?[\\/])/.test(file)) return DEVICE;
+  const segments = file.split(win ? /[\\/]/ : "/");
+  if (segments.some((s) => s === "." || s === "..")) return NOT_ABSOLUTE;
+  if (!win) return file.startsWith("/") ? null : NOT_ABSOLUTE;
+  if (!/^[a-z]:[\\/]/i.test(file)) return NOT_ABSOLUTE;
+  if (file.includes(":", 2)) return DEVICE;
+  return segments.slice(1).some((s) => /[. ]$/.test(s) || DOS_DEVICE.test(s)) ? DEVICE : null;
+}
+function realFile(file, o) {
+  return badInput(file, o) ? void 0 : attempt(() => realpathSync.native(file));
+}
+var readLine = (file) => attempt(() => readFileSync8(file, "utf8"))?.replace(/[\r\n]+$/, "");
+function linkedWorktree(root, o, read2 = readLine) {
+  const p = lib(o);
+  const dotGit = p.join(root, ".git");
+  if (!attempt(() => lstatSync(dotGit))?.isFile()) return null;
+  const pointer = /^gitdir: (.+)$/.exec(read2(dotGit) ?? "")?.[1];
+  const gitDir = pointer === void 0 ? void 0 : realFile(p.resolve(root, pointer), o);
+  if (gitDir === void 0 || !attempt(() => lstatSync(p.join(gitDir, "commondir")))) return null;
+  const back = read2(p.join(gitDir, "gitdir"));
+  const backReal = back ? realFile(p.resolve(gitDir, back), o) : void 0;
+  const dotGitReal = realFile(dotGit, o);
+  if (!backReal || !dotGitReal || keys(backReal, o).join("/") !== keys(dotGitReal, o).join("/")) {
+    return null;
+  }
+  return { gitDir, back: backReal };
+}
+
+// src/work/worktree-dir.ts
+import path2 from "node:path";
+var MAX_GIT_FILE = 4096;
+function worktreeCommonDir(dir, target, platform) {
+  const p = platform === "win32" ? path2.win32 : path2.posix;
+  const resolved = p.resolve(dir, target);
+  if (badInput(resolved, { platform, home: "" })) return null;
+  const worktrees = p.dirname(resolved);
+  const common = p.dirname(worktrees);
+  return p.basename(worktrees) === "worktrees" && p.basename(common) === ".git" ? common : null;
+}
+
+// src/work/project.ts
+function realFolder(folder, o) {
+  if (badInput(folder, o)) return null;
+  const real = realpathSync2.native(folder);
+  return badInput(real, o) ? null : real;
+}
+function smallLine(file, max = MAX_GIT_FILE) {
+  const stat = lstatSync2(file);
+  if (!stat.isFile() || stat.size > max) return void 0;
+  return readFileSync9(file, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
+}
+function checkoutAbove(dir, o) {
+  const linked = linkedWorktree(dir, o, (file) => {
+    try {
+      return smallLine(file);
+    } catch {
+      return void 0;
+    }
+  });
+  if (linked?.back !== path3.join(dir, ".git")) return null;
+  const common = worktreeCommonDir(dir, linked.gitDir, o.platform);
+  if (!common) return null;
+  const checkout = path3.dirname(common);
+  for (let at = dir; at !== path3.dirname(at); at = path3.dirname(at)) {
+    if (path3.dirname(at) === checkout) return checkout;
+  }
+  return null;
+}
+function rootOf(folder, o) {
+  for (let dir = folder; ; dir = path3.dirname(dir)) {
+    const dotGit = path3.join(dir, ".git");
+    try {
+      if (!lstatSync2(dotGit).isFile()) return { root: dir, checkout: dir };
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      if (path3.dirname(dir) === dir) return { root: folder, checkout: null };
+      continue;
+    }
+    const above = smallLine(dotGit) === void 0 ? null : checkoutAbove(dir, o);
+    return { root: above ?? dir, checkout: dir };
+  }
+}
+function projectAt(folder, o) {
+  try {
+    const real = realFolder(folder, o);
+    if (real === null) return null;
+    const project = rootOf(real, o);
+    const home = realFolder(o.home, o);
+    if (home === null || [o.home, home].some((h) => tooWide(project.root, h, o.platform)))
+      return null;
+    return project;
+  } catch {
+    return null;
+  }
+}
+function projectKey(root) {
+  return createHash("sha256").update(root).digest("hex").slice(0, 16);
+}
+
+// src/work/branch.ts
+var ON_BRANCH = /^ref: refs\/heads\/(?!\.invalid$)(.+)$/;
+function branchOf(checkout, o) {
+  try {
+    const dotGit = path4.join(checkout, ".git");
+    const target = lstatSync3(dotGit).isDirectory() ? dotGit : /^gitdir: (.+)$/.exec(smallLine(dotGit) ?? "")?.[1];
+    const gitDir = target ? realFolder(path4.resolve(checkout, target), o) : null;
+    const head = gitDir && smallLine(path4.join(gitDir, "HEAD"));
+    return ON_BRANCH.exec(head ?? "")?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// ../../packages/common/src/redact.ts
+var REDACTED = "[REDACTED]";
+var AWS_KEY = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
+var JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
+var GLUED_JWT = /(?<![\w-])(?=[\w-]+\.[\w-]{8,}\.[\w-]{8,})[\w-]*?eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g;
+var TOKEN_PATTERNS = [
+  // PEM private keys, including a block truncated before its END line.
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+  AWS_KEY,
+  /\bgh[pousr]_[A-Za-z0-9]{36,255}\b/g,
+  /\bgithub_pat_[A-Za-z0-9_]{22,255}\b/g,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
+  /\bsk-ant-[A-Za-z0-9_-]{20,}/g,
+  /\bsk-[A-Za-z0-9_-]{32,}/g,
+  // Discord bot tokens: base64 user id . timestamp . HMAC.
+  /\b[MNO][A-Za-z\d_-]{23,27}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,40}\b/g,
+  JWT,
+  // NATS nkey seeds (user, account, operator).
+  /\bS[UAO][A-Z2-7]{56}\b/g
+];
+var BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/-]{16,}=*/g;
+var unbounded = (pattern) => new RegExp(pattern.source.replaceAll("\\b", ""), pattern.flags);
+var GLUED_PATTERNS = [
+  ...TOKEN_PATTERNS.filter((p) => p !== AWS_KEY).map((p) => p === JWT ? GLUED_JWT : unbounded(p)),
+  unbounded(AWS_KEY)
+];
+var GLUED_BEARER = unbounded(BEARER);
+var ASSIGNMENT = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]{0,64}?(?:password|passwd|secret|token|api[_-]?key)[A-Za-z0-9_-]{0,64}["']?\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s,;'"&]+)/gi;
+var PLAIN_WORDS = /* @__PURE__ */ new Set([
+  "string",
+  "number",
+  "boolean",
+  "null",
+  "undefined",
+  "true",
+  "false",
+  "unknown",
+  "any",
+  "none",
+  "on",
+  "off",
+  "yes",
+  "no",
+  "enabled",
+  "disabled",
+  "required",
+  "optional",
+  "bearer",
+  "basic"
+]);
+var PLAIN_NUMBER = /^[+-]?\d[\d_.]{0,9}[kmb]?[)\]}]*$/i;
+var NUMERIC_SECRET_KEY = /pass(?:word|wd)|otp|mfa/i;
+function isNonSecretValue(value, key2 = "") {
+  const bare = value.replace(/^["']|["']$/g, "");
+  if (bare === "" || bare === REDACTED) return true;
+  if (/^\$\{?[A-Za-z_]/.test(bare) || bare.startsWith("<")) return true;
+  if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(bare)) return true;
+  if (bare.startsWith("arn:") || /^secretsmanager:/i.test(key2)) return true;
+  if (PLAIN_NUMBER.test(bare)) return !NUMERIC_SECRET_KEY.test(key2);
+  return PLAIN_WORDS.has(bare.toLowerCase());
+}
+function maskValue(value) {
+  const quote = value[0] === '"' || value[0] === "'" ? value[0] : "";
+  return `${quote}${REDACTED}${quote}`;
+}
+function mask(text, patterns, bearer) {
+  let out = text;
+  for (const pattern of patterns) out = out.replace(pattern, REDACTED);
+  out = out.replace(bearer, `$1${REDACTED}`);
+  return out.replace(
+    ASSIGNMENT,
+    (match, key2, value) => isNonSecretValue(value, key2) ? match : `${key2}${maskValue(value)}`
+  );
+}
+var redactSecrets = (text) => mask(text, TOKEN_PATTERNS, BEARER);
+var redactGlued = (text) => mask(redactSecrets(text), GLUED_PATTERNS, GLUED_BEARER);
+
+// src/work/records.ts
+var NOW_MAX = 200;
+var CAN_ANSWER_MAX = 300;
+var BRANCH_MAX = 255;
+var PROJECT_KEY = /^[0-9a-f]{16}$/;
+var MODE = /^[A-Za-z]{1,32}$/;
+var TERMINAL_CODE = (
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the escape that starts a terminal code
+  /(?:\u001b\[|\u009b)[0-?]*(?:[C-HJ-LXdfhlmnqru@~]|A(?![KS]IA|[Pp][Ii][_-]?[Kk])|B(?!earer)|P(?![Aa][Ss][Ss])|T(?![Oo][Kk][Ee][Nn])| q)/g
+);
+var UNSEEN = new RegExp("[\\p{Cf}\\p{Default_Ignorable_Code_Point}]|(?![\\s\\u0085])\\p{Cc}", "gu");
+var JOINED = /\0[!-~]/;
+function cleanLine(text, max) {
+  const marked = text.replace(TERMINAL_CODE, "\0").replace(UNSEEN, "\0");
+  const plain = marked.replaceAll("\0", "").replace(/[\s\u0085]+/g, " ").trim();
+  const joined = text.includes("\x1B") || JOINED.test(marked);
+  const redacted = joined ? redactGlued(plain) : redactSecrets(plain);
+  return [...redacted].slice(0, max).join("").trimEnd();
+}
+var matches = (re, v) => typeof v === "string" && re.test(v);
+var isCount = (v) => Number.isInteger(v) && v >= 0;
+var isPid = (v) => isCount(v) && v > 0;
+var isTime = (v) => typeof v === "string" && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v;
+var orNull = (is, v) => v === null || is(v);
+var isText = (v) => typeof v === "string";
+var cleanBranch = (branch) => branch && cleanLine(branch, BRANCH_MAX);
+var isOwner = (agent, project, conversation) => matches(PARTICIPANT_ID, agent) && matches(PROJECT_KEY, project) && matches(CLAUDE_SESSION_ID, conversation);
+function recordOf(value) {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value;
+  return v.version === 1 && isOwner(v.agent, v.project, v.conversation) ? v : null;
+}
+function parseFacts(value) {
+  const v = recordOf(value);
+  const ok = v !== null && isText(v.folder) && orNull(isText, v.branch) && isTime(v.startedAt) && orNull(isTime, v.lastPromptAt) && isCount(v.prompts) && isPid(v.claudePid) && (v.mode === null || matches(MODE, v.mode)) && orNull(isPid, v.modePid) && orNull(isTime, v.endedAt) && orNull(isCount, v.askedAt);
+  if (!ok) return null;
+  const f = v;
+  return {
+    version: 1,
+    agent: f.agent,
+    project: f.project,
+    conversation: f.conversation,
+    folder: f.folder,
+    branch: cleanBranch(f.branch),
+    startedAt: f.startedAt,
+    lastPromptAt: f.lastPromptAt,
+    prompts: f.prompts,
+    claudePid: f.claudePid,
+    mode: f.mode,
+    modePid: f.modePid,
+    endedAt: f.endedAt,
+    askedAt: f.askedAt
+  };
+}
+function parseNote(value) {
+  const v = recordOf(value);
+  const ok = v !== null && isText(v.now) && isText(v.canAnswer) && orNull(isText, v.branch) && isCount(v.prompts) && isTime(v.at);
+  if (!ok) return null;
+  const n = v;
+  return {
+    version: 1,
+    agent: n.agent,
+    project: n.project,
+    conversation: n.conversation,
+    now: cleanLine(n.now, NOW_MAX),
+    canAnswer: cleanLine(n.canAnswer, CAN_ANSWER_MAX),
+    branch: cleanBranch(n.branch),
+    prompts: n.prompts,
+    at: n.at
+  };
+}
+
+// src/work/facts.ts
+function nextFacts(old, event, at) {
+  const now = at.toISOString();
+  if (event.kind === "end") {
+    return old?.claudePid === event.claudePid ? { ...old, endedAt: now } : null;
+  }
+  const { agent, project, conversation, folder, claudePid } = event;
+  const branch = cleanBranch(event.branch);
+  const same = event.source === "compact" ? old : null;
+  const next = {
+    ...{ version: 1, agent, project, conversation, folder, branch, claudePid },
+    startedAt: old?.startedAt ?? now,
+    lastPromptAt: old?.lastPromptAt ?? null,
+    prompts: old?.prompts ?? 0,
+    mode: same?.mode ?? null,
+    modePid: same?.modePid ?? null,
+    endedAt: null,
+    askedAt: old?.askedAt ?? null
+  };
+  if (event.kind === "start") return next;
+  const mode = typeof event.mode === "string" && MODE.test(event.mode) ? event.mode : null;
+  return {
+    ...next,
+    lastPromptAt: now,
+    prompts: next.prompts + (event.fromSession ? 0 : 1),
+    mode,
+    modePid: mode === null ? null : claudePid
+  };
+}
+
+// src/work/remind.ts
+var FIRST_AT = 3;
+var REPEAT_AFTER = 10;
+var OLD_PROMPTS = 20;
+var OLD_MS = 2 * 36e5;
+function noteState(facts, note, nowMs) {
+  if (!note) return "missing";
+  if (facts.branch && note.branch && facts.branch !== note.branch) return "old";
+  const aged = facts.prompts - note.prompts >= OLD_PROMPTS && nowMs - Date.parse(note.at) >= OLD_MS;
+  return aged ? "old" : "fine";
+}
+function askForNote({ facts, note, windowSetUp, nowMs }) {
+  const { prompts, askedAt } = facts;
+  if (prompts < FIRST_AT) return null;
+  if (askedAt !== null && prompts - askedAt < REPEAT_AFTER) return null;
+  const state = noteState(facts, note, nowMs);
+  if (state === "fine" || !windowSetUp()) return null;
+  return `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; the note stays on this laptop, for your own mesh window.`;
+}
+
+// src/work/store.ts
+import { lstatSync as lstatSync4, readdirSync as readdirSync4, rmSync as rmSync4 } from "node:fs";
+import { join as join6 } from "node:path";
+
+// ../../packages/common/src/replace-file.ts
+import { renameSync as renameSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
+var BUSY = /* @__PURE__ */ new Set(["EPERM", "EACCES", "EBUSY"]);
+var RETRY_MS = 10;
+var GIVE_UP_MS = 2e3;
+function replaceFile(file, text, giveUpMs = GIVE_UP_MS) {
+  const staged = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync3(staged, text, { mode: 384 });
+    renameWhenFree(staged, file, giveUpMs);
+  } catch (error) {
+    rmSync3(staged, { force: true });
+    throw error;
+  }
+}
+function renameWhenFree(from, to, giveUpMs) {
+  const deadline = Date.now() + giveUpMs;
+  for (; ; ) {
+    try {
+      renameSync3(from, to);
+      return;
+    } catch (error) {
+      const busy = BUSY.has(error.code ?? "");
+      if (!busy || Date.now() >= deadline) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_MS);
+    }
+  }
+}
+
+// src/work/store.ts
+var DAY_MS = 24 * 36e5;
+var KEEP_MS = 30 * DAY_MS;
+var STAGED_MS = DAY_MS;
+var MAX_BYTES = 64 * 1024;
+var FACTS_GIVE_UP_MS = 200;
+var PRUNE_GIVE_UP_MS = 500;
+function workPlace(home, agentId) {
+  if (!agentId || homeDirName(home) !== HOME_DIR) return null;
+  return { dir: join6(home, HOME_DIR, "run", "work"), agentId };
+}
+function fileOf(kind, place, project, conversation) {
+  if (!isOwner(place.agentId, project, conversation)) return null;
+  return join6(place.dir, `${kind}-${place.agentId}-${project}-${conversation}.json`);
+}
+function read(kind, parse2, place, project, conversation) {
+  const file = fileOf(kind, place, project, conversation);
+  if (!file) return null;
+  try {
+    const r = parse2(JSON.parse(smallLine(file, MAX_BYTES) ?? ""));
+    if (r?.agent !== place.agentId) return null;
+    return r.project === project && r.conversation === conversation ? r : null;
+  } catch {
+    return null;
+  }
+}
+function write(kind, place, record, giveUpMs) {
+  if (record?.agent !== place.agentId) return false;
+  const file = fileOf(kind, place, record.project, record.conversation);
+  if (!file || !makeStateDir(place.dir)) return false;
+  replaceFile(file, JSON.stringify(record), giveUpMs);
+  return true;
+}
+var readFactsOf = (place, project, conversation) => read("facts", parseFacts, place, project, conversation);
+var readNote = (place, project, conversation) => read("note", parseNote, place, project, conversation);
+var writeFacts = (place, facts) => write("facts", place, parseFacts(facts), FACTS_GIVE_UP_MS);
+var NAME = /^(?<kind>facts|note)-(?<agent>.+)-(?<project>[0-9a-f]{16})-(?<conversation>[0-9a-f-]{36})\.json(?<staged>\.\d+\.tmp)?$/;
+function list(place) {
+  let names;
+  try {
+    names = readdirSync4(place.dir);
+  } catch {
+    return [];
+  }
+  return names.flatMap((name) => {
+    const { kind, agent, project = "", conversation = "", staged } = NAME.exec(name)?.groups ?? {};
+    if (agent !== place.agentId || !isOwner(agent, project, conversation)) return [];
+    const file = join6(place.dir, name);
+    return [{ file, kind, project, conversation, staged: staged !== void 0 }];
+  });
+}
+function isOld(place, f, nowMs) {
+  const changed = () => lstatSync4(f.file).mtimeMs;
+  if (f.staged) return nowMs - changed() > STAGED_MS;
+  const facts = readFactsOf(place, f.project, f.conversation);
+  const note = facts || f.kind === "facts" ? null : readNote(place, f.project, f.conversation);
+  const last = facts ? facts.lastPromptAt ?? facts.startedAt : note?.at;
+  return nowMs - (last ? Date.parse(last) : changed()) > KEEP_MS;
+}
+function pruneWork(place, nowMs) {
+  const files = list(place);
+  const first = Math.floor(Math.random() * files.length);
+  const end = performance.now() + PRUNE_GIVE_UP_MS;
+  const old = [...files.slice(first), ...files.slice(0, first)].filter((f) => {
+    try {
+      return performance.now() < end && isOld(place, f, nowMs);
+    } catch {
+      return false;
+    }
+  });
+  for (const { file } of old) {
+    try {
+      rmSync4(file, { force: true });
+    } catch {
+    }
+  }
+}
+
+// src/work/keep-facts.ts
+var KINDS = /* @__PURE__ */ new Map([
+  ["SessionStart", "start"],
+  ["UserPromptSubmit", "prompt"],
+  ["SessionEnd", "end"]
+]);
+function keep(input, env, home) {
+  const kind = KINDS.get(input?.hook_event_name);
+  const conversation = input?.session_id;
+  const folder = env.CLAUDE_PROJECT_DIR ?? input?.cwd;
+  const pid = /^[1-9]\d{0,9}$/.exec(env.CLAUDE_PID ?? "")?.[0];
+  if (!kind || !pid || env.COSMICWAVE_MESH_WINDOW) return null;
+  if (typeof folder !== "string" || typeof conversation !== "string") return null;
+  const place = workPlace(home, hookAgentId(env, home));
+  if (!place) return null;
+  const { platform } = process;
+  const o = { platform, home };
+  const at = projectAt(folder, o);
+  if (!at) return null;
+  const now = /* @__PURE__ */ new Date();
+  if (kind === "start") pruneWork(place, now.getTime());
+  const project = projectKey(at.root);
+  const fromSession = tagged(input?.prompt);
+  const facts = nextFacts(
+    readFactsOf(place, project, conversation),
+    {
+      ...{ kind, agent: place.agentId, project, conversation, folder },
+      branch: at.checkout && branchOf(at.checkout, o),
+      claudePid: Number(pid),
+      mode: input?.permission_mode,
+      fromSession,
+      source: input?.source
+    },
+    now
+  );
+  if (!facts) return null;
+  const line = kind === "prompt" && !fromSession ? askForNote({
+    facts,
+    note: readNote(place, project, conversation),
+    windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
+    nowMs: now.getTime()
+  }) : null;
+  const wrote = writeFacts(place, line ? { ...facts, askedAt: facts.prompts } : facts);
+  return wrote ? line : null;
+}
+function keepFacts(input, env, home) {
+  try {
+    return keep(input, env, home);
+  } catch {
+    return null;
+  }
+}
+
 // src/hook.ts
 var EVENTS = /* @__PURE__ */ new Set(["UserPromptSubmit", "SessionStart", "SessionEnd"]);
 var STDIN_WAIT_MS = 1e3;
@@ -591,7 +1142,7 @@ function sessionStart(source) {
     source: typeof source === "string" ? source : void 0,
     marked: !!env.COSMICWAVE_MESH_WINDOW,
     policy,
-    enrolled: existsSync2(join6(meshHome(home), "agent.json")) || !!env.CLAUDE_PLUGIN_OPTION_AGENT_ID,
+    enrolled: existsSync2(join7(meshHome(home), "agent.json")) || !!env.CLAUDE_PLUGIN_OPTION_AGENT_ID,
     hintOff: env.COSMICWAVE_MESH_WINDOW_HINT === "off",
     listening: !!dir && anyFresh(readJsonFiles(dir, isHeartbeatFile), Date.now()),
     setUp,
@@ -606,7 +1157,7 @@ var added = (line, own) => line && { line, session: own?.hubSessionId ?? null };
 function unreadLine(text, dirs) {
   const marked = !!process.env.COSMICWAVE_MESH_WINDOW;
   const own = marked ? null : ownSession(dirs, Date.now());
-  return added(unreadInput(text, marked, own !== null), own);
+  return added(unreadInput(text, marked, own?.used === true), own);
 }
 function promptLine(prompt, dirs) {
   const marked = !!process.env.COSMICWAVE_MESH_WINDOW;
@@ -623,13 +1174,10 @@ function recordConversation(event, dir, input) {
       deleteClaudeSession(dir, pid, input?.session_id);
       return;
     }
-    pruneClaudeSessions(dir, Date.now());
-    writeClaudeSession(
-      dir,
-      pid,
-      { session_id: input?.session_id, source: input?.source },
-      /* @__PURE__ */ new Date()
-    );
+    const prompt = event === "UserPromptSubmit";
+    if (!prompt) pruneSessionRecords(dir, Date.now());
+    const source = prompt ? "prompt" : input?.source;
+    writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, /* @__PURE__ */ new Date());
   } catch {
   }
 }
@@ -642,8 +1190,12 @@ function pullLine(states, dirs) {
   leaveEvent("hook", session, () => ({ kind: "hook", note: "pull_shown", unread }));
   return line;
 }
-function prompted(event, pull, line) {
-  const context = [pull, line?.line.text].filter(Boolean).join("\n");
+function askLine(text, dirs) {
+  return text ? added({ text, note: "work_note_asked" }, ownSession(dirs, Date.now())) : null;
+}
+function prompted(event, pull, all) {
+  const lines = all.filter((a) => a !== null);
+  const context = [pull, ...lines.map((a) => a.line.text)].filter(Boolean).join("\n");
   if (context) {
     process.stdout.write(
       JSON.stringify({
@@ -651,9 +1203,23 @@ function prompted(event, pull, line) {
       })
     );
   }
-  if (!line) return;
-  const { note, unread } = line.line;
-  leaveEvent("hook", line.session, () => ({ kind: "hook", note, unread }));
+  for (const { line, session } of lines) {
+    const { note, unread } = line;
+    leaveEvent("hook", session, () => ({ kind: "hook", note, unread }));
+  }
+}
+var print = (answer) => new Promise((done) => process.stdout.write(JSON.stringify(answer), () => done()));
+async function started(source, pull) {
+  const start = sessionStart(source);
+  const context = [pull, start.additionalContext].filter(Boolean).join("\n");
+  if (!context && !start.systemMessage) return;
+  await print({
+    ...start.systemMessage ? { systemMessage: start.systemMessage } : {},
+    hookSpecificOutput: {
+      hookEventName: "SessionStart",
+      ...context ? { additionalContext: context } : {}
+    }
+  });
 }
 async function main() {
   const text = await readStdin();
@@ -663,7 +1229,9 @@ async function main() {
   const event = unread ? "UserPromptSubmit" : input?.hook_event_name;
   if (typeof event !== "string" || !EVENTS.has(event)) return;
   const [dir] = dirs;
-  if (event !== "UserPromptSubmit" && dir) recordConversation(event, dir, input);
+  if (dir) recordConversation(event, dir, input);
+  const keep2 = () => keepFacts(input, process.env, homedir3());
+  const ask = event === "SessionStart" ? null : keep2();
   if (event === "SessionEnd") return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));
   const states = selectStates(
@@ -674,21 +1242,11 @@ async function main() {
   );
   const pull = pullLine(states, dirs);
   if (event !== "SessionStart") {
-    prompted(event, pull, unread ?? promptLine(input?.prompt, dirs));
+    prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
     return;
   }
-  const start = sessionStart(input?.source);
-  const context = [pull, start.additionalContext].filter(Boolean).join("\n");
-  if (!context && !start.systemMessage) return;
-  process.stdout.write(
-    JSON.stringify({
-      ...start.systemMessage ? { systemMessage: start.systemMessage } : {},
-      hookSpecificOutput: {
-        hookEventName: event,
-        ...context ? { additionalContext: context } : {}
-      }
-    })
-  );
+  await started(input?.source, pull);
+  keep2();
 }
 main().catch(() => leaveEvent("hook", null, () => ({ kind: "hook", note: "error" }))).finally(() => {
   process.exitCode = 0;

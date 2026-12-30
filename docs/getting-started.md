@@ -203,7 +203,8 @@ owner and Git rules from the `join` (or `connect`) result, since that session's 
 written before it joined; if it can't find them, it asks you to run it in a new session. Claude asks
 for:
 - your team's folder. We recommend the folder that holds the team's repos, so every repo is in
-  reach; one repo checkout works too.
+  reach; one repo checkout works too. Only a window started inside a checkout can tell you how many
+  of your private sessions work in a task's repo, and it counts only those in that checkout.
 - the exact test commands the window may run on its own branches, such as
   `pnpm install --frozen-lockfile` and `pnpm test`. Only these exact strings run without a prompt
   in manual mode; in auto mode other commands on its own branches go to auto mode's checks. Each
@@ -326,9 +327,11 @@ it couldn't. It doesn't if another mesh window you started meanwhile is live: it
   `kubectl`, `aws`, `ssh` and the like) and recursive searches (`grep -r`) outside a task worktree.
   In manual mode it also asks for PowerShell commands and anything else not on its list.
 - **Refused outright, in every mode:** commands that name secret files (`.env` files, keys,
-  `~/.ssh`, `~/.aws`, credentials, shell histories, browser profiles, `~/.cosmicwave/`), print a
-  stored credential (`gh auth token`), dump the whole environment or read a secret-named variable
-  (`$GITHUB_TOKEN`); edits outside its mesh worktrees, in `~/.cosmicwave/`, or in any `.git` folder.
+  `~/.ssh`, `~/.aws`, credentials, shell histories, browser profiles, `~/.cosmicwave/`), or
+  transcripts, typed prompts, file history, session records or plugins' data in Claude's folder;
+  that print a stored credential (`gh auth token`), dump the whole environment or read a
+  secret-named variable (`$GITHUB_TOKEN`); edits outside its mesh worktrees, in `~/.cosmicwave/`, or
+  in any `.git` folder.
   `.env.example` is blocked too: paste what the window needs from it yourself. So is a commit
   message that names a secret file: the window rewords it.
 - It never runs in bypass mode. The details and their limits are in
@@ -372,7 +375,7 @@ runs. It answers with `reply` in that thread.
   read them, and answer a question with reply in its thread.` It covers any pointer that didn't
   arrive. It is verified on Windows. On macOS and Linux, where 0.6.0 has no pointer, it is the
   only path, and it relies on the plugin's MCP server being a child of the Claude Code process,
-  which the probe checks. Both need the session to have made a mesh call, as asking does.
+  which the probe checks. Both need the session to hold a thread, as asking gives it.
 - The window passes pointers only to sessions under the same Claude configuration folder as itself
   (above). For any other, it tells you once that it can't see that session, and the prompt line
   is the only path.
@@ -385,8 +388,24 @@ runs. It answers with `reply` in that thread.
   thread, and you can answer there. The window shows these choices whether the answer is pushed to
   it or it reads it first with `inbox` or `thread`.
 - `claude --resume` gives the reopened session its threads back when Claude Code keeps the same
-  conversation id. That is best effort: it misses if the plugin's MCP server restarted inside a
-  long-running Claude Code, and the mesh window still has the answer.
+  conversation id. That is best effort: if the plugin's MCP server restarted inside a long-running
+  Claude Code, they come back within 30 seconds of your next prompt, unless the hub still counted
+  the old session as live then, or another session took them meanwhile. The mesh window still has
+  the answer.
+
+**Your sessions' work notes.** Every session but the mesh window writes down, in two lines, what
+it does now and what it can answer about, with the tool `work_note`. You do nothing for it. If it
+has none by its third prompt, or the note is old (you changed branch, or 20 prompts and 2 hours have
+passed), the prompt gets one line that asks for it, at most every 10 prompts, and only where your
+mesh window is set up.
+- Beside the note, the plugin's hook keeps a few facts about the session: its folder and branch, when
+  it started and was last prompted, how many prompts it had, its process id and permission mode.
+  Never what you typed.
+- Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
+  a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
+- They are for your own mesh window, which doesn't read them yet.
+- What redaction takes out of a note, and what it can't, is in
+  [security.md](security.md#sessions-and-per-session-delivery).
 
 **Steering from Discord.** Reply in your agent's thread in Discord: your reply is a decision or a
 command for your own agent, as if you had typed it, except that anything that prompts on your
@@ -497,6 +516,10 @@ cannot turn them on for you. Turn them on once per Claude account, in any of the
 Claude Code downloads a new version in the background after a session's first message. Running
 sessions keep the old version until you run `/reload-plugins` or restart Claude Code. Updates move
 only the plugin; the hub changes version only with `cmw upgrade`.
+
+**After an update, run `/cmw:window` again** and restart your mesh window: it writes the new rules. An
+update alone never changes the window's settings file. From the release after 0.9.0 on, they keep
+the window's Read tool away from your other sessions' transcripts and records.
 
 **Optional, for a team repo.** The same `extraKnownMarketplaces` entry can go into the repo's
 `.claude/settings.json`. It is a convenience, not a guarantee: it applies only to sessions started

@@ -403,15 +403,19 @@ to its session, and `session.check` then fails (see the upgrade notes in
   address; the pointer's text must still be exact, and it only leads the session to read a thread
   with its own identity.
 - **Local session records stay on the laptop** (same folder, mode 600, plain JSON):
-  - `sess-<prefix>-<agent>-<hub session>.json`: an inactive private session's record, written only
-    after its first mesh tool call. It holds the ids, the Claude Code process id and conversation
-    id, the project folder, its messaging address, whether the relay is on, and how many of its
-    threads have unread messages, with up to 5 sender ids. The mesh window resolves a pointer's
-    target from it, the prompt hook finds its reply note in it, and `task_get` counts the sessions
-    in a repo from it. Readers take only records under 2 minutes old that pass strict patterns,
-    and the window also requires the ids inside to match the file name.
-  - `cc-<pid>.json`: Claude Code's conversation id for one process, written by the `SessionStart`
-    hook and deleted by `SessionEnd` (only while it still names the conversation that ended).
+  - `sess-<prefix>-<agent>-<hub session>.json`: an inactive private session's record, written
+    from its first hello and rewritten every 30 s. It holds the ids, the Claude Code process id and
+    conversation id, the project folder, its messaging address, whether the relay is on, whether the
+    session has made a mesh call (`used`), and how many of its threads have unread messages, with
+    up to 5 sender ids. Until that first call the count is 0 and the plugin asks the hub nothing for
+    it. The mesh window resolves a pointer's target from it, the prompt hook finds its reply note in
+    it, and `task_get` counts the sessions of the window's project from it. Readers take only records
+    under 2 minutes old that pass strict patterns, and the window also requires the ids inside to
+    match the file name. The plugin deletes it when the session ends or activates; one a killed session left
+    is deleted at a session start once it is a day old.
+  - `cc-<pid>.json`: Claude Code's conversation id for one process, written by the hook at
+    `SessionStart` and at each prompt (the id, the time and what wrote it, never the prompt's text),
+    and deleted by `SessionEnd` (only while it still names the conversation that ended).
     Records older than a day are deleted at the next session start. The MCP server reads its own by
     its parent process id and ignores one written more than 60 s before it started, because
     Windows reuses process ids.
@@ -429,9 +433,40 @@ to its session, and `session.check` then fails (see the upgrade notes in
   team work never resumes into another session. It is scoped to the agent the NATS caller proved,
   like `previousSessionId`. Only the first id a session reports counts.
 - **`task_get`'s local sessions line is a count, not a census.** In the mesh window it counts the
-  human's private sessions in the task's repo that have used the mesh, and how many have unread
-  mesh replies. Sessions that never made a mesh call, and anything running without the plugin,
-  don't show. It prints no paths.
+  human's inactive private sessions in the task's repo, whether or not they have used the mesh, and
+  how many have unread mesh replies. It counts only sessions of the window's own project: the
+  checkout the window was started in and the worktrees inside it. A second clone, or a worktree kept
+  outside the checkout, is another project. Folders are compared exactly, as the disk spells them.
+  A window started in a folder that only holds repositories is in no project, and the line says
+  `unknown` rather than `none`. Anything running without the plugin doesn't show. It prints no
+  paths.
+- **Work notes and facts stay on the laptop** (`~/.cosmicwave/run/work/`, one file each per agent,
+  project and conversation, plain JSON, mode 600 in a 700 folder; Windows ignores modes, so there
+  the user profile's permissions protect them):
+  - `facts-…json`, written by the plugin's hook at session start, at each prompt and at session end,
+    in every session but the mesh window: the session's folder and branch, when it started, was last
+    prompted and ended, how many prompts it had, the Claude Code process id, its permission mode, and
+    when it was last asked for a note. Never a prompt's text.
+  - `note-…json`, written by the MCP server when such a session calls `work_note`: two lines the
+    session wrote about its own work (at most 200 and 300 characters), the branch, the prompt count
+    and the time. The mesh window can't write one.
+  - The hook reads a session's own two files to decide whether to ask for a new note, and
+    `work_note` reads its session's facts. A file that is malformed, or that disagrees with its name,
+    is ignored.
+  - The plugin never sends a line of either to the hub, a log, Discord or a teammate. The timeline
+    records only that `work_note` was called and that a note was asked for. The session's own
+    transcript holds the note too, as it holds every tool call.
+  - Both files are deleted 30 days after the conversation's last prompt, at the next start of one of
+    the agent's sessions other than the window. On a laptop where none starts again, they stay. A
+    start spends at most half a second looking for old files; with very many, later starts go on.
+  - The note and the branch pass through secret redaction, after characters that show nothing are
+    removed and before the cut. The folder is kept as it is. Redaction knows only its patterns
+    ([Secrets in messages](#secrets-in-messages)), so a secret in another form, or anything private
+    said in plain words, is written down. The tool and the skill tell the session to write only what
+    a teammate could be told.
+  - The mesh window is refused the folder by the rules that cover all of `~/.cosmicwave`, with the
+    same limits ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). Any other
+    program or session of the same user can read and change the files.
 - **Descriptions are team-visible.** A session's one-line description and its id appear in `peers`
   for the whole team. Descriptions go through secret redaction; do not put anything private in one.
 - **Old plugins are refused.** `session.hello` rejects plugins older than 0.3.0: before 0.2.0 they
@@ -517,11 +552,14 @@ Bash(gh pr create --base <integration branch> *)
   `ConsoleHost_history.txt`), `~/.cosmicwave/**`, `~/.agentmesh/**` (its old name; see
   [The laptop folder after the rename](#the-laptop-folder-after-the-rename)),
   `~/.claude/.credentials.json`, `~/.claude.json`,
-  and the Chrome, Edge and Firefox profiles on Windows, macOS and Linux. With `CLAUDE_CONFIG_DIR`
-  set, also that account's `.credentials.json` and `.claude.json`, as absolute `//` POSIX paths. A
-  deny rule blocks in every mode; a `Read` rule also covers Grep and Glob (best effort) and stops
-  Edit and Write on the path. `.env.example` and the like are blocked too: the human pastes what
-  the window needs from them.
+  and the Chrome, Edge and Firefox profiles on Windows, macOS and Linux. Under `~/.claude/`,
+  every session's transcripts, typed prompts, file history and session records, and the plugins'
+  data: `projects/**/*.jsonl`, `history.jsonl`, `file-history/**`, `sessions/**` and
+  `plugins/data/**` ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). With
+  `CLAUDE_CONFIG_DIR` set, also that account's `.credentials.json`, `.claude.json` and the same five
+  paths, as absolute `//` POSIX paths. A deny rule blocks in every mode; a `Read` rule also covers
+  Grep and Glob (best effort) and stops Edit and Write on the path. `.env.example` and the like are
+  blocked too: the human pastes what the window needs from them.
 - Claude Code runs some read-only commands (`ls`, `cd`, `pwd`, read-only `git`) without an allow
   rule. The guard lets them through only in its read forms.
 - Edits in a mesh worktree are expected to run without a prompt: Claude Code exempts "Claude's own
@@ -661,6 +699,8 @@ command off the guard's list.
     - a secret file named anywhere in the command, also across a line continuation (`*.env`
       matches neither a folder such as a `.env/` virtualenv nor `process.env` or
       `import.meta.env` in code);
+    - transcripts, typed prompts, file history, session records and the plugins' data
+      ([below](#other-sessions-files-and-the-mesh-window));
     - a stored credential printed: `gh auth token`, `gh auth status --show-token|-t`,
       `git credential fill|get` and `git credential-<helper> get`;
     - the whole environment: `printenv`, `env` with nothing to run (options and assignments only,
@@ -745,6 +785,72 @@ command off the guard's list.
     in manual mode with no error, and the guard asks as before.
   - A window set up before auto mode has no `mode` in its policy and starts in manual mode. Each
     session start says so, and how to switch.
+
+### Other sessions' files and the mesh window
+
+Threat note (2026-12-30). The mesh window answers teammates, and everything it reads can end up in
+an answer. Claude Code keeps every session of the account, of every project, in one folder, so a
+teammate's text that steers the window could have it open a private session's conversation.
+
+- **Threat: the window reads another session's transcript or records.** Refused, in every mode, under
+  `~/.claude/` and under the window's own `CLAUDE_CONFIG_DIR`:
+  - `projects/**/*.jsonl`: the transcripts, subagents' included;
+  - `history.jsonl`: the prompts typed;
+  - `file-history/` and `sessions/`: files as they were before edits, and session records;
+  - `plugins/data/`: the plugins' data. This plugin's records there name folders and messaging
+    addresses.
+- **Mitigation: the settings' `Read` rules** stop Claude Code's Read tool, and Edit and Write there;
+  Grep and Glob as a best effort. In a Bash command it can analyze, Claude Code may also apply them to
+  redirections and to file commands it recognises (`cat`, `head`, `tail`, `sed`, `tee`), but its
+  documentation names commands that still get through: a recursive `grep` that doesn't name the file,
+  and a script that opens it.
+- **Mitigation: the guard** covers Bash, PowerShell and Monitor commands (`secret.path`). It matches
+  the command's text, so it refuses the spellings it lists and no others:
+  - the Claude folder right before the path: `.claude` after any home (`~`, `$HOME`,
+    `%USERPROFILE%`, an absolute path), the last name of the window's `CLAUDE_CONFIG_DIR`, or that
+    variable itself (`$CLAUDE_CONFIG_DIR`, `${CLAUDE_CONFIG_DIR:-…}`, `$env:CLAUDE_CONFIG_DIR`,
+    `%CLAUDE_CONFIG_DIR%`);
+  - either slash, also doubled, any case, with or without quotes around the path;
+  - for transcripts, `.claude/projects` and after it `.jsonl`, with no `;`, `&`, `|` or line break
+    between them: a path of any length, one with wildcards (`projects/*/*.jsonl`), and
+    `find ~/.claude/projects -name '*.jsonl'`.
+- **Threat: a long command stalling this check.** It searches for one step after the other, each from
+  where the one before it ended, and caps no length. On 400 KB commands made to be slow (a repeated
+  folder, a near miss at the end, long runs of slashes, dots, quotes or separators) the whole secret
+  check took at most about 0.4 s, and twice the length about twice as long. Inputs not tried are not
+  proven.
+- **What stays open.** The guard checks commands, never Read, Grep or Glob. In auto mode it passes the
+  commands below, except where it says it asks; auto mode's classifier then judges them, and by
+  default it doesn't block reading a transcript. In every other mode the guard asks for them.
+  - **Other files in the Claude folder**, which neither the rules nor the guard name. In auto mode
+    Claude Code's own Read tool opens files outside the working folder without a prompt, these too.
+    Another project's memory files and saved tool output (which can hold a long message you typed)
+    are under `projects/` too; the window needs its own there, and a deny rule can't make an
+    exception. Claude Code also documents `paste-cache/`, `uploads/`, `plans/`, `tasks/`, `debug/`, `usage-data/`,
+    `feedback-bundles/` and `backups/`, among others. A transcript it set aside as
+    `<session>.jsonl.superseded-<time>` is refused by the guard, but the `Read` rule may not match it.
+  - **A command that names only a folder above the files**, as before this change. Passed in auto
+    mode, among others and with `<projects>` for `~/.claude/projects`: `rg word <projects>`,
+    `cat <projects>/x/*`, `find <projects> … -exec cat`, `cp -r`, `tar`, `ls`, `git grep --no-index` and
+    `Get-ChildItem -Recurse <projects> | Get-Content`. Asked for in every mode: `grep -r`, `rg` with
+    `--hidden`, `-u` or `--no-ignore`, `findstr /s` and a recursive `Select-String`.
+  - **A transcript named in another order or across a break:** `.jsonl` before the folder
+    (`rg -g '*.jsonl' word <projects>`, `Get-ChildItem -Filter *.jsonl <projects>`); a `;`, `&` or
+    `|` between them, even in quotes or in `2>&1`; a PowerShell line continued with a backtick.
+  - **A command that hides the path:** a wildcard or braces for a listed name (`~/.claude/*.jsonl`,
+    `~/.claude/{history.jsonl,x}`), a variable, a `cd` into the folder first (by its
+    absolute path that passes in every mode, and so does a plain `ls` there), an encoded or built-up
+    name, quotes or `..` in the middle of the path, a Windows short name, a link, a script.
+  - **A second Claude folder on the laptop.** The rules name `~/.claude` and the window's own folder.
+    Another account's folder is not refused, unless it has the same last name (the guard only).
+  - **A window set up earlier** gets the new `Read` rules only when `/cmw:window` is run again and the
+    window restarted. The guard's part comes with the plugin update.
+  - What the hub shows every session of the agent, such as the ids of the human's other sessions that
+    hold threads, is unchanged.
+- **Over-refusals:** a commit message or search pattern that names one of these paths; a command that
+  reads an allowed file under `projects/` and names any `.jsonl` after it; a project's own
+  `.claude/sessions/` or `.claude/history.jsonl`; and, when the last name of `CLAUDE_CONFIG_DIR` is a
+  common word, any folder of that name with one of these paths in it.
 
 ### Corrected claims
 
@@ -916,10 +1022,11 @@ passes that session a pointer through Claude Code's cross-session messaging
 - **The private side.** The prompt hook labels a `<cross-session-message>` turn a verified pointer
   only when its leading tag's `from` is the address in a fresh heartbeat of this agent's mesh
   window, and the whole body is exactly a pointer. It never trusts `from-name`. In a private
-  session that has used the mesh (it has a fresh record of its own), any other cross-session turn
+  session that has used the mesh (its own fresh record says so), any other cross-session turn
   is labelled "not from your mesh window, so it is not Cosmicwave", and so is an input the hook
   can't read (cut at its size limit or wait, or not JSON) that holds a `<cross-session-message`
-  tag; other sessions get no Cosmicwave label. The instructions say a pointer is read, never
+  tag. A session that never used the mesh gets only the verified pointer's label, and none for any
+  other message. The instructions say a pointer is read, never
   answered.
 - **Consults are a second local ingress, by hand in 0.6.0.** To learn something from a private
   session, the window asks its human, drafts one question, and the human pastes it there. The
@@ -1266,7 +1373,8 @@ A teammate's plugin reports:
   another MCP server's), deny or ask, and a reason code, plus the key's name for
   `send.unknown_key`;
 - **the hook:** which fixed line it added to a prompt (a reply note, a pull-only session's line, a
-  pointer or cross-session label), with an unread count, and its own failures;
+  pointer or cross-session label, or the line that asks a session for its work note, with
+  nothing of the note or of why it asked), with an unread count, and its own failures;
 - **gaps:** how many events were lost on the way ([below](#threats-and-mitigations), "No silent
   gaps").
 
@@ -1388,7 +1496,7 @@ messaging addresses, client IP addresses, keys, JWTs and invite codes.
     and kept only as a token, else it reads `unknown`.
   - Guard-sourced events (denials, asks and the relay's `claimed`) carry session null, because the
     guard doesn't know its hub session. So do the hook's lines in the mesh window or in a private
-    session that hasn't used the mesh yet, the hook's `error` events, and most `dropped` markers. A
+    session with no local record, the hook's `error` events, and most `dropped` markers. A
     session-scoped timeline (`--session`) doesn't show them, gaps included; an agent-scoped one
     does.
 - **New read: `observe.timeline`.** Viewers only, and the hub enforces it. It looks up the calling
@@ -1463,7 +1571,7 @@ the guard and hook bundles stay built-ins only).
 | `command.not_listed` | A Bash command that isn't one of the guard's forms (asks, outside auto mode). |
 | `command.needs_approval` | A test on a branch the window didn't write or outside a worktree; outside auto mode, every PowerShell and Monitor command; in auto mode, any unlisted command that runs in or names a worktree that isn't on the window's own branch (asks). |
 | `command.risky` | In auto mode, a command on the floor: a push other than the window's own-branch form, a merge, a rebase other than onto the integration branch, a branch delete, a hard reset, a forced git command, `git checkout --` or `.`, `git restore`, `git stash drop` or `clear`, a change through gh, an infra command, or a recursive search outside a mesh worktree (asks). |
-| `secret.path` | A Bash, PowerShell or Monitor command names a secret file from the shared list (denies, in every mode). |
+| `secret.path` | A Bash, PowerShell or Monitor command names a secret file from the shared list, or transcripts, typed prompts, file history, session records or the plugins' data in Claude's folder (denies, in every mode). |
 | `secret.credential` | A command prints a stored credential: `gh auth token`, `gh auth status --show-token`, `git credential fill` or `get`, `git credential-<helper> get` (denies, in every mode). |
 | `secret.env_dump` | A command dumps the whole environment (`printenv`, `env`, `export -p`, `set`, `Get-ChildItem env:`, `node -p process.env` and the like) or reads a secret-named variable (`$GITHUB_TOKEN`, `$env:API_KEY`, `%NPM_TOKEN%`) (denies, in every mode). |
 | `tool.unknown` | A tool the guard doesn't know. |

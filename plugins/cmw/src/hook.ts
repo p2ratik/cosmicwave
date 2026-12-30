@@ -15,23 +15,26 @@ import {
 import { type LocalSession, ownLocalSession, readLocalSessions } from './relay/local-session';
 import {
   deleteClaudeSession,
-  pruneClaudeSessions,
+  pruneSessionRecords,
   writeClaudeSession,
 } from './resume/claude-session';
 import { leaveEvent } from './telemetry/events-file';
 import { anyFresh, isHeartbeatFile, windowAddresses } from './window/heartbeat';
 import { sessionStartOutput } from './window/session-start';
 import { windowStartState } from './window/start-state';
+import { keepFacts } from './work/keep-facts';
 
 /**
  * The plugin's UserPromptSubmit / SessionStart / SessionEnd hook (dist/hook.js, ADR 0008):
  * when a pull-only session in this project has unread mesh work, it adds one line
- * of context saying so. A private session that used the mesh gets its reply note, or
- * on a cross-session turn a label saying whether it is a verified pointer from its
- * mesh window. Session start records the conversation id for the MCP server and session
- * end deletes it. It prints nothing otherwise, never fails the prompt and always exits
- * 0. Each note or label it adds leaves a timeline event (the note and a count, never the
- * prompt). Node built-ins only: it runs on every prompt.
+ * of context saying so. A private session gets its reply note, or on a cross-session turn a label
+ * saying whether it is a verified pointer from its mesh window (one that never used the mesh gets
+ * only the label of a verified pointer). Session start and each prompt record the conversation id
+ * for the MCP server and session end deletes it. Each run also keeps a few facts about any session
+ * but the mesh window in a file on the laptop (work/keep-facts.ts), never the prompt's text, and now
+ * and then a prompt there gets a line that asks for the session's work note. It prints nothing
+ * otherwise, never fails the prompt and always exits 0. Each line it adds leaves a timeline event
+ * (which line and a count, never the prompt). Node built-ins only: it runs on every prompt.
  */
 
 const EVENTS = new Set(['UserPromptSubmit', 'SessionStart', 'SessionEnd']);
@@ -92,7 +95,7 @@ function sessionStart(source: unknown): {
   });
 }
 
-/** This private session's own fresh record (matched by `CLAUDE_PID`), if it used the mesh. */
+/** This private session's own fresh record (matched by `CLAUDE_PID`), if it has one. */
 function ownSession(dirs: readonly string[], now: number): LocalSession | null {
   const sessions = dirs.flatMap((d) => readLocalSessions(d, now));
   return ownLocalSession(sessions, Number(process.env.CLAUDE_PID), now);
@@ -111,7 +114,7 @@ const added = (line: PromptLine | null, own: LocalSession | null): Added | null 
 function unreadLine(text: string, dirs: readonly string[]): Added | null {
   const marked = !!process.env.COSMICWAVE_MESH_WINDOW;
   const own = marked ? null : ownSession(dirs, Date.now());
-  return added(unreadInput(text, marked, own !== null), own);
+  return added(unreadInput(text, marked, own?.used === true), own);
 }
 
 /** UserPromptSubmit: a private session's reply note, or the label of a cross-session turn. */
@@ -124,7 +127,11 @@ function promptLine(prompt: unknown, dirs: readonly string[]): Added | null {
   return added(promptContext({ prompt, marked, own, windowAddresses: addresses }), own);
 }
 
-/** The conversation id by `CLAUDE_PID`, for this process's MCP server (resume); best effort. */
+/**
+ * The conversation id by `CLAUDE_PID`, for this process's MCP server; best effort. Written at each
+ * prompt too: a server that started late (a join, a restart) takes the start's record for a dead
+ * process's, and the hook can't tell when that server started.
+ */
 function recordConversation(event: string, dir: string, input: Input | null): void {
   const pid = process.env.CLAUDE_PID;
   try {
@@ -132,15 +139,12 @@ function recordConversation(event: string, dir: string, input: Input | null): vo
       deleteClaudeSession(dir, pid, input?.session_id);
       return;
     }
-    pruneClaudeSessions(dir, Date.now());
-    writeClaudeSession(
-      dir,
-      pid,
-      { session_id: input?.session_id, source: input?.source },
-      new Date(),
-    );
+    const prompt = event === 'UserPromptSubmit';
+    if (!prompt) pruneSessionRecords(dir, Date.now());
+    const source = prompt ? 'prompt' : input?.source;
+    writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, new Date());
   } catch {
-    // A full disk or a locked folder must not cost the session its start-up context.
+    // A full disk or a locked folder must not cost the session its context.
   }
 }
 
@@ -166,9 +170,15 @@ function pullLine(states: readonly PullState[], dirs: readonly string[]): string
   return line;
 }
 
-/** UserPromptSubmit's output, then the line's timeline event (its note and count only). */
-function prompted(event: string, pull: string | null, line: Added | null): void {
-  const context = [pull, line?.line.text].filter(Boolean).join('\n');
+/** The line that asks a session for its work note. */
+function askLine(text: string | null, dirs: readonly string[]): Added | null {
+  return text ? added({ text, note: 'work_note_asked' }, ownSession(dirs, Date.now())) : null;
+}
+
+/** UserPromptSubmit's output, then each line's timeline event (its note and count only). */
+function prompted(event: string, pull: string | null, all: readonly (Added | null)[]): void {
+  const lines = all.filter((a) => a !== null);
+  const context = [pull, ...lines.map((a) => a.line.text)].filter(Boolean).join('\n');
   if (context) {
     process.stdout.write(
       JSON.stringify({
@@ -176,9 +186,28 @@ function prompted(event: string, pull: string | null, line: Added | null): void 
       }),
     );
   }
-  if (!line) return;
-  const { note, unread } = line.line;
-  leaveEvent('hook', line.session, () => ({ kind: 'hook', note, unread }));
+  for (const { line, session } of lines) {
+    const { note, unread } = line;
+    leaveEvent('hook', session, () => ({ kind: 'hook', note, unread }));
+  }
+}
+
+/** Prints the hook's answer, and is done once it has left the process: a write to a pipe may wait. */
+const print = (answer: object) =>
+  new Promise<void>((done) => process.stdout.write(JSON.stringify(answer), () => done()));
+
+/** SessionStart's output: the pull-only line, the window's rules or the hint. */
+async function started(source: unknown, pull: string | null): Promise<void> {
+  const start = sessionStart(source);
+  const context = [pull, start.additionalContext].filter(Boolean).join('\n');
+  if (!context && !start.systemMessage) return;
+  await print({
+    ...(start.systemMessage ? { systemMessage: start.systemMessage } : {}),
+    hookSpecificOutput: {
+      hookEventName: 'SessionStart',
+      ...(context ? { additionalContext: context } : {}),
+    },
+  });
 }
 
 async function main(): Promise<void> {
@@ -189,7 +218,10 @@ async function main(): Promise<void> {
   const event = unread ? 'UserPromptSubmit' : input?.hook_event_name;
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
   const [dir] = dirs;
-  if (event !== 'UserPromptSubmit' && dir) recordConversation(event, dir, input);
+  if (dir) recordConversation(event, dir, input);
+  const keep = () => keepFacts(input, process.env, homedir());
+  // A prompt's output needs it. A start's does not, and a start tidies old files first.
+  const ask = event === 'SessionStart' ? null : keep();
   if (event === 'SessionEnd') return;
   const values = dirs.flatMap((d) => readJsonFiles(d, isStateFile));
   const states = selectStates(
@@ -200,21 +232,11 @@ async function main(): Promise<void> {
   );
   const pull = pullLine(states, dirs);
   if (event !== 'SessionStart') {
-    prompted(event, pull, unread ?? promptLine(input?.prompt, dirs));
+    prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
     return;
   }
-  const start = sessionStart(input?.source);
-  const context = [pull, start.additionalContext].filter(Boolean).join('\n');
-  if (!context && !start.systemMessage) return;
-  process.stdout.write(
-    JSON.stringify({
-      ...(start.systemMessage ? { systemMessage: start.systemMessage } : {}),
-      hookSpecificOutput: {
-        hookEventName: event,
-        ...(context ? { additionalContext: context } : {}),
-      },
-    }),
-  );
+  await started(input?.source, pull);
+  keep();
 }
 
 main()

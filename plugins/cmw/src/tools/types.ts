@@ -3,6 +3,7 @@ import type { HubClient } from '../hub';
 import type { FyiBuffer } from '../inbox/fyi';
 import type { Recorder } from '../telemetry/recorder';
 import type { MeshWindowContext } from '../window/context';
+import type { Place } from '../work/records';
 import type { ActivationState } from './activation';
 
 export interface ToolDeps {
@@ -26,6 +27,16 @@ export interface ToolDeps {
   closedAskerMinutes(): number;
   /** Timeline events: each tool call and activation step records its outcome here. */
   recorder: Recorder;
+  /** Where this session's work note goes; each is asked at the call, because it can change. */
+  work: {
+    place(): Place | null;
+    /** The `projectKey` of the session's folder, or null when that is no project. */
+    project(): string | null;
+    /** The branch checked out there now, or null when none can be read. */
+    branch(): string | null;
+    /** Claude Code's conversation id, or null while it is unknown. */
+    conversation(): string | null;
+  };
 }
 
 /** A refusal shown to Claude verbatim as an error (no code prefix). */

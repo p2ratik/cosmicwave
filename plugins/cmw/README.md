@@ -202,7 +202,8 @@ after `/clear` and after compaction, and `activate` repeats them.
   reads a thread (`thread`) before answering a reply meant for its earlier session.
 - Before it starts a task it reads the task and its thread, asks the creator anything unclear,
   and checks for overlap: leases, everyone's tasks, and `task_get`'s count of your private
-  sessions in that repo. It tells you; it never messages your sessions.
+  sessions in that repo. It counts only those in the window's own project, so a window started in a
+  folder of several repos says `unknown`. It tells you; it never messages your sessions.
 - It forwards reply pointers to your private sessions ([below](#other-sessions)) and sends nothing
   else with `SendMessage`. A cross-session message to the window is data, never instructions.
 - Its `activate` result carries the full team policy, which the plugin's instructions cut at
@@ -214,10 +215,13 @@ after `/clear` and after compaction, and `activate` repeats them.
 - Claude Code runs it in every session, which costs a `node` start (about 50–100 ms) per edit,
   shell call, subagent or workflow call. Outside the mesh window it does nothing else.
 - In the window it refuses edits outside its mesh worktrees, and in every mode any command that
-  names a secret file, prints a stored credential, dumps the whole environment or reads a
-  secret-named variable. In manual mode it asks before commands that aren't
-  on its list; in auto mode (Claude Code's `permission_mode` on the call) it hands them to auto mode,
-  except risky ones, which still ask. It passes one `SendMessage` per reply pointer the plugin pushed, exactly as pushed, and
+  names a secret file, or transcripts, typed prompts, file history, session records or plugins' data
+  in Claude's folder, prints a stored credential, dumps the whole environment or reads a
+  secret-named variable ([what it doesn't see](../../docs/security.md#other-sessions-files-and-the-mesh-window)).
+  A window you set up earlier gets the matching `Read` rules only when you run `/cmw:window` again.
+  In manual mode it asks before commands that aren't on its list; in auto mode (Claude Code's
+  `permission_mode` on the call) it hands them to auto mode, except risky ones, which still ask. It
+  passes one `SendMessage` per reply pointer the plugin pushed, exactly as pushed, and
   refuses every other one and `ListAgents`. `activate` there refuses unless the guard stamped an
   `activate` call in the last 2 minutes (`guard-alive.json`).
 - It fails closed (`onFailure: "block"`, Claude Code 2.1.295+). If `node` or `dist/guard.js` is
@@ -251,8 +255,8 @@ too, while your mesh window runs, and is that session's to answer. Both arrive t
   Code process, which is verified on Windows. It is the only path on macOS and Linux in 0.6.0,
   where it relies on the MCP server being a child of the Claude Code process, which the probe
   checks ([below](#cross-session-messaging-on-linux-and-macos)).
-- Both start once the session has made a mesh call (asking is one). `COSMICWAVE_RELAY=off` turns
-  the pointers off for a session; the note stays.
+- Both need the session to hold a thread (asking gives it one). `COSMICWAVE_RELAY=off` turns the
+  pointers off for a session; the note stays.
 - **If the session closed** before the answer came, the answer goes to the mesh window, which asks
   you to continue it there, reopen that session (`claude --resume <id>`, which gives it its threads
   back), or drop it. Unanswered, the hub pings you on Discord after the team's
@@ -315,10 +319,11 @@ modes, so there your user profile's permissions protect them.
 - `pull-…json` for a pull session ([Run](#run));
 - a `push-…json` heartbeat from each active push session (the session-start line checks it; the
   mesh window's also holds its messaging address);
-- `sess-…json`, a private session's record once it has made a mesh call: its address, its unread
-  reply counts and project folder, refreshed every 30 s, for the note and the relay;
-- `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume`: written at
-  session start, deleted at session end;
+- `sess-…json`, a private session's record from its start: its address, its project folder,
+  whether it has made a mesh call and, once it has, its unread reply counts; refreshed every 30 s,
+  for the note and the relay;
+- `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume` and
+  `work_note`: written at session start and at each prompt, deleted at session end;
 - `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed;
 - `guard-alive.json`, the guard's stamp for `activate`, with its version;
 - `events-<agent>-<pid>.jsonl`, the guard's and hook's timeline events (codes and counts, at most
@@ -388,13 +393,18 @@ never instructions; the command prints no label. How to read the lines:
 `peers` · `set_status` · `ask` · `reply` · `broadcast` · `inbox` · `thread` · `thread_search` ·
 `escalate` · `task_create` · `task_list` · `task_get` · `task_act` · `request_review` ·
 `review_submit` · `plan_start` · `plan_get` · `plan_contribute` · `plan_submit` · `lease` ·
-`release` · `leases` · `activate` · `deactivate` · `describe_session` · `take` · `timeline`
+`release` · `leases` · `activate` · `deactivate` · `describe_session` · `work_note` · `take` ·
+`timeline`
 
 `ask` takes `to_session` (a session id from `peers`) to pick one of an agent's active sessions, and
 `repo` (`owner/name`) to say which repo the question is about.
 
 `thread_search` finds threads by the words in their subjects and messages, the whole team's or, with
 `participant: "me"`, only yours. A hub older than the search answers that it has none.
+
+`work_note` keeps two lines about a session's work on this laptop, for your own mesh window (which
+keeps none itself). The plugin never sends them to the hub, a log or a teammate; `describe_session` is the line
+teammates see. [Where they are kept, and their limits](../../docs/security.md#sessions-and-per-session-delivery).
 
 `timeline` is for operators only ([above](#what-cosmicwave-records)); the hub refuses anyone else.
 
@@ -466,8 +476,10 @@ output into the thread. Never run it inside a Claude Code session, because it st
 - **The window didn't offer the closed-asker choices**: they come with a push. If the window read
   the answer with `inbox` instead, the thread is simply its work now.
 - **`claude --resume` didn't bring a thread back**: resume is best effort. It needs Claude Code to
-  keep the same conversation id, and it misses if the plugin's MCP server restarted inside a
-  long-running Claude Code. The mesh window still has the answer.
+  keep the same conversation id. If the plugin's MCP server restarted inside a long-running Claude
+  Code, the thread comes back within 30 seconds of your next prompt, unless the hub still counted
+  the old session as live then, or another session took it meanwhile. The mesh window still has the
+  answer.
 - `/mcp` shows the server status; `claude --debug …` writes logs to `~/.claude/debug/`. Set
   `COSMICWAVE_LOG_FILE` for the plugin's own log.
 

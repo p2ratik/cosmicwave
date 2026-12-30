@@ -5,18 +5,18 @@ import {
   type MoveResult,
   moveLegacyHome,
 } from '@cosmicwave/common';
-import { CLOSED_ASKER_DEFAULT_MINUTES, type RpcResult } from '@cosmicwave/protocol';
+import type { RpcResult } from '@cosmicwave/protocol';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { type PluginConfig, resolveConfig } from './config';
 import { buildInstructions } from './instructions';
 import { runJoinCli } from './join/cli';
 import { CONNECT_TOOL, callConnectTool, connectToolListing } from './join/connect-tool';
 import { callJoinTool, JOIN_TOOL, joinToolListing } from './join/tool';
+import { meshTools } from './mesh-tools';
 import { createMcpServer, type ToolHandler, VERSION } from './server';
-import { openSession, type Session, startSession } from './session';
+import { openSession, startSession } from './session';
 import { once, watchSignals } from './shutdown-signals';
 import { meshToolHandler } from './tools/registry';
-import type { ToolDeps } from './tools/types';
 
 const CHANNEL_READY_MS = 2000;
 
@@ -121,39 +121,6 @@ async function runUnenrolled(logger: Logger): Promise<void> {
 
   await server.connect(new StdioServerTransport());
   logger.info({ version: VERSION }, 'cosmicwave plugin waiting for join');
-}
-
-/**
- * The mesh tools; after each call the counts may have changed (read, answered), and a private
- * session that used the mesh starts keeping its local record.
- */
-function meshTools(session: Session, agentId: string): ToolHandler {
-  const tools = meshToolHandler(toolDeps(session, agentId));
-  return {
-    list: tools.list,
-    call: (name, args, signal) =>
-      tools.call(name, args, signal).finally(() => {
-        session.pull.markUsed();
-        void session.pull.refresh();
-      }),
-  };
-}
-
-function toolDeps(session: Session, agentId: string): ToolDeps {
-  return {
-    hub: session.hub,
-    agentId,
-    prefix: session.config.prefix,
-    activation: session.activation,
-    fyi: session.fyi,
-    notices: session.notices,
-    listening: session.listening.promise,
-    window: session.window,
-    teamPolicy: () => session.hello?.policy.instructions ?? null,
-    closedAskerMinutes: () =>
-      session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
-    recorder: session.recorder,
-  };
 }
 
 function logMove(logger: Logger, moved: MoveResult): void {

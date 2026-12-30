@@ -54,3 +54,15 @@ export const SECRET_HOME_PATHS = [
 
 /** A Claude account's own files, in its config folder (`CLAUDE_CONFIG_DIR` when set). */
 export const CLAUDE_ACCOUNT_FILES = ['.credentials.json', '.claude.json'] as const;
+
+/** In the Claude folder, for every session of the account, whatever its project: transcripts, the
+ * prompts typed, files before their edits, session records, and the plugins' own data (this one's
+ * records name folders and addresses). Not all that is kept there: memory files and saved tool
+ * output are under `projects/` too, and the window needs its own. */
+export const CLAUDE_PRIVATE_PATHS = [
+  'projects/**/*.jsonl',
+  'history.jsonl',
+  'file-history/**',
+  'sessions/**',
+  'plugins/data/**',
+] as const;

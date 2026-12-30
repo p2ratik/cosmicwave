@@ -46,7 +46,7 @@ export interface Session {
   uds: string | null;
   /** When this server started; an older conversation record belongs to a dead process. */
   startedAt: number;
-  /** Claude Code's conversation, from the SessionStart record; every hello reports it. */
+  /** Claude Code's conversation, from the hook's record (each start and prompt); every hello reports it. */
   claudeSessionId: string | null;
   /** Lines that end the next tool result: threads the hub gave back to this session. */
   notices: string[];
@@ -141,11 +141,16 @@ export function startSession(
   let inbox: ReturnType<typeof runSessionInbox> | null = null;
   const rehello = () => void session.sayHello();
   hub.onSessionLost = rehello;
-  /** Each hello sets the recorder's one on/off state (the shipper checks back while off). */
+  /**
+   * Each hello sets the recorder's one on/off state (the shipper checks back while off), and gives
+   * an inactive private session its local record.
+   */
   const landed = () => {
     if (session.hello?.observability.enabled) recorder.on();
     else recorder.pause();
     recorder.record(connectedEvent(session, server));
+    // The window finds a private session by its record: write it now, not a watcher's beat later.
+    if (session.activation.lastDescription === null) void session.pull.refresh();
   };
   session.onHello = (renewed) => {
     landed();

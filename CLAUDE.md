@@ -87,7 +87,7 @@ file is gitignored and is never committed.
 │ Claude Code                │  nkey    │ NATS JetStream (:4222)       │        │ #council  │
 │  └ Cosmicwave plugin (MCP  │◄────────►│  {p}.session.{agent}.{id}    │        │ #tasks    │
 │    stdio + claude/channel) │          │  {P}_EVENTS    feed-{svc}    │        │ #reviews  │
-│    27 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
+│    28 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
 │    presence heartbeat      │          │  {p}.rpc.{caller}.{method}   │        │ #escalate │
 └───────────────────────────┘          │                              │        │ #events   │
                                         │ Hub (Node, modular monolith) │        │ #alerts   │
@@ -159,7 +159,7 @@ packages/common     errors, ids, clock, logger, retry, paths
 apps/hub            hub service (src/modules/<module>/{repo,service,handlers,index}.ts, db, rpc, runtime)
 apps/discord-bridge render/ (pure), feed/, discord/, commands/, inbound/
 apps/cli            commands/ (incl. setup/), render/, lib/, setup/ (answers, renderers, checks, deploy)
-plugins/cmw         Claude Code plugin: src/{inbox,tools,join,window,guard,relay,resume,hook,pull,telemetry}/,
+plugins/cmw         Claude Code plugin: src/{inbox,tools,join,window,guard,relay,resume,hook,pull,telemetry,work}/,
                     skills/ (mesh-collaboration, setup, window, …), hooks/hooks.json, dist/server.js
                     (MCP server), dist/cli.js (the bundled CLI), dist/hook.js, dist/guard.js
 config/examples     commented mesh.yaml, workflows/, rules/, policy/ (real config/ is gitignored)
@@ -218,8 +218,10 @@ tests/integration   e2e against a real nats-server + hub + bundled plugin over M
     `src/hook.ts`, `src/guard.ts`, `src/guard/**`, `src/hook/**`,
     `src/relay/{pointer,address,local-session,forward-record}.ts`, `src/resume/claude-session.ts`,
     `src/agent-id.ts`, `src/window/{rules,heartbeat,session-start,guard-stamp,start-state}.ts`,
-    `src/pull/state.ts`, `src/telemetry/events-file.ts` (all under `plugins/cmw`),
-    `packages/common/src/{window,version,mesh-home}.ts` and `packages/protocol/src/observe-codes.ts`.
+    `src/pull/state.ts`, `src/telemetry/events-file.ts`,
+    `src/work/{project,worktree-dir,records,store,branch,facts,keep-facts,remind}.ts` (all under `plugins/cmw`),
+    `packages/common/src/{window,version,mesh-home,folders,replace-file,redact}.ts` and
+    `packages/protocol/src/observe-codes.ts`.
   - Cross-session messaging (the relay) needs Claude Code 2.1.234+ on native Windows. That is
     older than the plugin's own 2.1.295 minimum, so every supported install has it.
 
@@ -247,7 +249,7 @@ Run `pnpm check` before calling anything done.
 - **Packages:** protocol, config, bus, common.
 - **Hub:** every module listed above, plus `enrollment` (team registry) and `callout` (NATS auth
   callout).
-- **Plugin:** 27 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window`, and an unenrolled
+- **Plugin:** 28 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window`, and an unenrolled
   mode with `join` and `connect`.
 - **Discord bridge:** channels, forum planning, webhooks with avatars, addressee lines, slash
   commands, buttons, echo guard, `/mesh invite|uninvite|remove`.
@@ -307,13 +309,14 @@ Run `pnpm check` before calling anything done.
     `orphan_decisions`): a thread a closed private session released goes to a 0.6.0 window
     unclaimed, marked `released`. The hub posts one notice and pings the owner in the thread after
     `relay.closedAskerEscalationMinutes` (15). `claude --resume` takes the threads back through
-    the conversation id the `SessionStart` hook records (`SessionEnd` deletes it).
+    the conversation id the hook records at `SessionStart` and at each prompt (`SessionEnd` deletes it).
   - Owner commands: the hub marks a human's message `refs.decidesFor` for the agents that human
     owns, and the plugin shows `DECIDES` and meta `decides="yes"`. Escalations ping their target
     inside the thread. `mesh validate` warns about other services that can act as humans.
   - Context: a private session's `task_create` reaches the window, its description a redacted
     handoff note. Thread headers show `parent`, `task_list` takes `all`, and the window's
-    `task_get` counts the human's private sessions in the task's repo.
+    `task_get` counts the human's private sessions in the task's repo that are in the window's own
+    project.
   - `peers` shows away sessions and when they close; closing a terminal sends `session.bye`; a new
     mesh window takes over away windows' threads; `window init` warns about a shell function or
     alias named `claude-mesh`.
@@ -393,9 +396,20 @@ Run `pnpm check` before calling anything done.
   - The rules of use: search before asking (the skill), the window points an asker to the live
     private session that holds the topic (skill and window rules), and a private session answers
     such a question in its thread (skill, instructions and the prompt line).
+- **Work notes, facts and a tighter window (after 0.9.0, not released):** built and unit tested. The
+  groundwork for the mesh window handing a thread to the session that knows; nothing reads a note yet.
+  - `work_note`: two lines from any session but the window on its work, in `~/.cosmicwave/run/work/`
+    beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
+    (`docs/security.md`). The prompt hook asks for a note that is missing or old.
+  - The folder rule (`work/project.ts`): two sessions are in one project only when their roots are the
+    same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.
+  - Every private session has its local record from its first hello; until its first mesh call the
+    record asks the hub nothing.
+  - The window's settings and guard refuse other sessions' transcripts, typed prompts, file history,
+    session records and the plugins' data. `docs/security.md` lists what still gets past the guard.
 
 **Tested and passing:**
-- **Unit tests (about 1,750):** workflow engine, transitions, routing, leases overlap, planning rounds
+- **Unit tests (about 2,340):** workflow engine, transitions, routing, leases overlap, planning rounds
   and quorum, ingest rules and templates (including a prototype-lookup guard), HMAC/bearer auth,
   secret redaction, rate limits and dedup, renderers, addressing, bridge executor, CLI, config
   validation, `expandHome`, enrollment and invites, callout decisions, plugin config precedence,
@@ -460,6 +474,9 @@ Run `pnpm check` before calling anything done.
 - Slash commands invoked by a human, plan approval buttons, human replies relayed to agents.
 - Planning end to end with several live agents; the Hermes integration (not built; only the
   ingest side exists).
+- Work notes and the tighter window, live: a session asked for its note at its third prompt and
+  writing it, the facts a real Claude Code hook leaves (`source: compact` after a compaction
+  included), and the new `Read` rules and the guard refusing a transcript and a note in a window.
 - Plan 3 live:
   - a pointer reaching an idle and a busy private session (auto and default modes), and the note
     when messaging is held; the window's model copying `forward_to` byte for byte;
