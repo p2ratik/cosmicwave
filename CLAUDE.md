@@ -394,8 +394,8 @@ Run `pnpm check` before calling anything done.
   - `thread.search` and the plugin's `thread_search`: a full-text index over subjects and bodies
     (migration 013, kept in step by triggers), words only, capped, and never storing the query.
   - A teammate's question under a thread a live private session holds waits for that session while
-    a 0.6.0 mesh window can relay the pointer (`sessions/held-question.ts`). Only its answer marks
-    the question read, not a `working` or `info`.
+    a 0.6.0 mesh window can relay the pointer (`sessions/held-question.ts`). Only its reply marks
+    the question read.
   - The rules of use: search before asking (the skill), the window hands a question to the live
     private session that holds the topic or points the asker there (skill and window rules), and a private session answers
     such a question in its thread (skill, instructions and the prompt line).
@@ -470,8 +470,8 @@ Run `pnpm check` before calling anything done.
     - the bundled plugin against this hub without the hand-over method and fields, as in 0.9.0.
   - Handing over with the bundled plugin on Windows (the list, the one pointer, the follow-up, the
     pin, bypass mode, a window in another project, a closed session, a hub restart), and the released
-    0.9.0 plugin's window against this hub: CI skips both, and they have only run on a stand-in for
-    NATS, never on a real nats-server.
+    0.9.0 plugin's window against this hub: CI never runs either. Both ran by hand on Windows
+    against a real nats-server 2.15.1 (2026-12-30: 15 passed, 1 skipped).
 - **Live deployment:**
   - Hub image built on the VM; NATS requires TLS.
   - Laptop → TLS → hub RPC works (~100–300 ms).
