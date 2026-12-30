@@ -1236,9 +1236,9 @@ steers.
   first, then run this" meets only the session's own rules and permission mode; in bypass, nobody
   checks it.
 - **Tools of other servers** (GitHub, a database, a browser), web requests, and reading any file. In bypass
-  mode almost nothing asks before them, and a server can itself run commands. Known to pass although they
-  can start or steer something: `mcp__claude-code-remote__…`, which reaches the owner's cloud sessions,
-  and browser tools that run scripts in a page, such as `mcp__Claude_Browser__javascript_tool` and
+  mode almost nothing asks before them, and a server can itself run commands. Known to pass the
+  hold: `mcp__claude-code-remote__…`, whatever those tools can do with the owner's cloud sessions, and
+  browser tools that run scripts in a page, such as `mcp__Claude_Browser__javascript_tool` and
   `mcp__claude-in-chrome__javascript_tool`.
 - **What the reply says.** It goes to the team as it is, after secret redaction.
 - **A prompt that only looks like the owner's.** Claude Code doesn't tell the hook who submitted a

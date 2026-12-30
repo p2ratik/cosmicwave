@@ -103,7 +103,7 @@ describe('the skill: a question handed over', () => {
   // Until it replies the hold stays, and after 30 minutes the hub says that no answer came.
   it('has it close a question that is answered there already', () => {
     expect(own).toContain('close it with one short reply that names that answer');
-    expect(own).not.toContain('post nothing');
+    expect(own).toContain('Without that line nothing is open: post nothing.');
   });
 
   it('gives a private session no leave to take on work that a teammate asks for', () => {

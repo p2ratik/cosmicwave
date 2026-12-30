@@ -5,10 +5,10 @@ in the right thread", section 6). Narrowed the same day: a question is held only
 can relay its pointer. Built in the hub; the plugin changes only its texts. It amends
 [ADR 0009](0009-mesh-window.md): a private session no longer owns only its own conversations.
 Amended by [ADR 0020](0020-hand-over.md) (0.10.0): the window hands a new question to the session that
-holds the topic instead of telling the asker to ask again, when it can; and while any teammate's
-question is open in a private session, a held one included, that session is told only to answer, and the
-plugin's guard refuses it edits, commands and tools that start other things until it replies, its owner
-types a prompt or 10 minutes pass.
+holds the topic instead of telling the asker to ask again, when it can; and while a question the hub
+marks `answerOnly` is open in a private session, a held one included, that session is told only to
+answer, and the plugin's guard refuses it edits, commands and tools that start other things until it
+replies, its owner types a prompt or 10 minutes pass.
 
 ## Context
 

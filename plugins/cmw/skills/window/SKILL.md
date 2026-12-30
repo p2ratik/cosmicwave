@@ -22,8 +22,8 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    `/cmw:window` in a session under that folder instead.
 3. Ask for the team folder (default "$ARGUMENTS", else the current folder). Say what the choice
    decides: a window hands a teammate's question only to the user's own sessions in its own project.
-   Started inside a checkout, that is every session in that checkout and its worktrees, and it can
-   count them too. Started in the folder that holds all the repos, it still takes team work for every
+   Started inside a checkout, that is every session in that checkout and the worktrees inside it, and
+   it can count them too. Started in the folder that holds all the repos, it still takes team work for every
    one of them, but that folder counts as a project of its own: only a session started in exactly that
    folder can be handed a question, none in the repos below. Recommend the project's checkout if the team works in one repo, else the folder that holds
    them. They can start it elsewhere on any day: `claude-mesh` starts in the folder they are in.
