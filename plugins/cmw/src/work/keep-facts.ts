@@ -9,7 +9,7 @@ import { type FactsEvent, nextFacts } from './facts';
 import { readPin } from './pin';
 import { projectAt, projectKey } from './project';
 import { askForNote } from './remind';
-import { pruneWork, readFactsOf, readNote, workPlace, writeFacts } from './store';
+import { pruneOwn, pruneWork, readFactsOf, readNote, workPlace, writeFacts } from './store';
 
 /** The fields read from the hook's input; of `prompt`, only how it starts. */
 interface Input {
@@ -44,10 +44,13 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string
   if (!at) return null;
 
   const now = new Date();
-  // Before the old facts are read: a conversation resumed after they expired begins anew, and what
-  // is written now is not deleted.
-  if (kind === 'start') pruneWork(place, now.getTime());
   const project = projectKey(at.root);
+  // Before the old facts are read: a conversation resumed after they expired begins anew, and what
+  // is written now is not deleted. Its own files first, since the prune may run out of time.
+  if (kind === 'start') {
+    pruneOwn(place, project, conversation, now.getTime());
+    pruneWork(place, now.getTime());
+  }
   const fromSession = tagged(input?.prompt);
   const facts = nextFacts(
     readFactsOf(place, project, conversation),

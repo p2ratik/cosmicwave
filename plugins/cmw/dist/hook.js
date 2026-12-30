@@ -1057,11 +1057,8 @@ function isOld(place, f, nowMs) {
   const last = facts ? facts.lastPromptAt ?? facts.startedAt : note?.at;
   return nowMs - (last ? Date.parse(last) : changed()) > KEEP_MS;
 }
-function pruneWork(place, nowMs) {
-  const files = list(place);
-  const first = Math.floor(Math.random() * files.length);
-  const end = performance.now() + PRUNE_GIVE_UP_MS;
-  const old = [...files.slice(first), ...files.slice(0, first)].filter((f) => {
+function deleteOld(place, files, nowMs, end) {
+  const old = files.filter((f) => {
     try {
       return performance.now() < end && isOld(place, f, nowMs);
     } catch {
@@ -1074,6 +1071,19 @@ function pruneWork(place, nowMs) {
     } catch {
     }
   }
+}
+function pruneOwn(place, project, conversation, nowMs) {
+  const own = ["facts", "note"].flatMap((kind) => {
+    const file = fileOf(kind, place, project, conversation);
+    return file ? [{ file, kind, project, conversation, staged: false }] : [];
+  });
+  deleteOld(place, own, nowMs, Number.POSITIVE_INFINITY);
+}
+function pruneWork(place, nowMs) {
+  const files = list(place);
+  const first = Math.floor(Math.random() * files.length);
+  const end = performance.now() + PRUNE_GIVE_UP_MS;
+  deleteOld(place, [...files.slice(first), ...files.slice(0, first)], nowMs, end);
 }
 
 // src/work/keep-facts.ts
@@ -1096,8 +1106,11 @@ function keep(input, env, home) {
   const at = projectAt(folder, o);
   if (!at) return null;
   const now = /* @__PURE__ */ new Date();
-  if (kind === "start") pruneWork(place, now.getTime());
   const project = projectKey(at.root);
+  if (kind === "start") {
+    pruneOwn(place, project, conversation, now.getTime());
+    pruneWork(place, now.getTime());
+  }
   const fromSession = tagged(input?.prompt);
   const facts = nextFacts(
     readFactsOf(place, project, conversation),

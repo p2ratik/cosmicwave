@@ -458,7 +458,9 @@ to its session, and `session.check` then fails (see the upgrade notes in
     transcript holds the note too, as it holds every tool call.
   - Both files are deleted 30 days after the conversation's last prompt, at the next start of one of
     the agent's sessions other than the window. On a laptop where none starts again, they stay. A
-    start spends at most half a second looking for old files; with very many, later starts go on.
+    start spends at most half a second looking for old files; with very many, later starts go on. The
+    files of the conversation that starts are looked at first and always, so one resumed after they
+    expired begins anew.
   - The note and the branch pass through secret redaction, after characters that show nothing are
     removed and before the cut. The folder is kept as it is. Redaction knows only its patterns
     ([Secrets in messages](#secrets-in-messages)), so a secret in another form, or anything private

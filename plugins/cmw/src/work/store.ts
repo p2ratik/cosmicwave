@@ -123,15 +123,11 @@ function isOld(place: Place, f: Listed, nowMs: number): boolean {
   return nowMs - (last ? Date.parse(last) : changed()) > KEEP_MS;
 }
 
-/** Deletes this agent's old files, as many as it finds in its time. Best effort: never throws. */
-export function pruneWork(place: Place, nowMs: number): void {
+/** Deletes those of the files whose time is up, and stops judging at `end`. */
+function deleteOld(place: Place, files: Listed[], nowMs: number, end: number): void {
   // Judged before any goes, or a note would outlive the facts that say it is old. One that is cut off
   // from its facts by the time limit goes by its own time at a later start.
-  const files = list(place);
-  // From another file each time, so that a later start reaches what this one has no time for.
-  const first = Math.floor(Math.random() * files.length);
-  const end = performance.now() + PRUNE_GIVE_UP_MS;
-  const old = [...files.slice(first), ...files.slice(0, first)].filter((f) => {
+  const old = files.filter((f) => {
     try {
       return performance.now() < end && isOld(place, f, nowMs);
     } catch {
@@ -145,4 +141,23 @@ export function pruneWork(place: Place, nowMs: number): void {
       // Another program holds it: the next prune tries again.
     }
   }
+}
+
+/** Deletes one conversation's own two files if they are old, however long that takes: a start that
+ * went on with them would file its new facts under the old time. Best effort: never throws. */
+export function pruneOwn(place: Place, project: string, conversation: string, nowMs: number): void {
+  const own = (['facts', 'note'] as const).flatMap((kind) => {
+    const file = fileOf(kind, place, project, conversation);
+    return file ? [{ file, kind, project, conversation, staged: false }] : [];
+  });
+  deleteOld(place, own, nowMs, Number.POSITIVE_INFINITY);
+}
+
+/** Deletes this agent's old files, as many as it finds in its time. Best effort: never throws. */
+export function pruneWork(place: Place, nowMs: number): void {
+  const files = list(place);
+  // From another file each time, so that a later start reaches what this one has no time for.
+  const first = Math.floor(Math.random() * files.length);
+  const end = performance.now() + PRUNE_GIVE_UP_MS;
+  deleteOld(place, [...files.slice(first), ...files.slice(0, first)], nowMs, end);
 }
