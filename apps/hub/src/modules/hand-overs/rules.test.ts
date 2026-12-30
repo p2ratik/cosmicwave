@@ -7,7 +7,7 @@ import {
   theirs,
   windowSession,
 } from '../../testing/hand-overs';
-import { type EndFacts, endOf, type HandOverFacts, refusal } from './rules';
+import { type EndFacts, endOf, type HandOverFacts, refusal, repeated } from './rules';
 
 const ask = theirs(1, { messageKind: 'ask' });
 const from = { id: 'alice-agent', kind: 'agent', displayName: 'Alice' } as const;
@@ -137,6 +137,14 @@ describe('refusal()', () => {
       expect(sentence).toMatch(/^[A-Z][^.]*\.$/);
       expect(sentence).not.toMatch(/\bs-/);
     }
+  });
+});
+
+describe('repeated()', () => {
+  it("is the window's own newest row, never one the hub made", () => {
+    const byHub = { ...used, id: 2, passed_by: 'hub' as const };
+    expect(repeated({ ...may, rows: [byHub] })).toBeNull();
+    expect(repeated({ ...may, rows: [used, byHub] })).toBe(used);
   });
 });
 

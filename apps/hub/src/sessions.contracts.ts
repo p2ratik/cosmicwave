@@ -10,7 +10,7 @@ import type {
 } from '@cosmicwave/protocol';
 import type { CallContext } from './contracts';
 import type { RelayTarget } from './modules/sessions/relay';
-import type { Route } from './modules/sessions/routing';
+import type { Route, RouteSession } from './modules/sessions/routing';
 
 export interface SessionRecord {
   id: string;
@@ -105,6 +105,8 @@ export interface SessionsService {
   recordClaims(call: CallContext, method: RpcMethodName, params: unknown, result: unknown): void;
   view(sessionId: string): SessionView;
   activeSessions(agentId: string): SessionSummary[];
+  /** The agent's non-closed sessions as routing sees them, private ones included. */
+  openSessions(agentId: string): RouteSession[];
   hasLiveSession(agentId: string): boolean;
   /** Whether any session of the agent is active, live and push, so routing could deliver now. */
   hasReadySession(agentId: string): boolean;

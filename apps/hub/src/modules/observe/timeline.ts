@@ -96,6 +96,8 @@ function details(e: ObservedEvent): string {
       return `${e.thread} ${shortMsg(e.message)}  ${e.source === 'hub' ? 'hub' : 'plugin'} ${e.stage}${opt(e.reason)}`;
     case 'orphan':
       return `${e.thread} ${e.phase}`;
+    case 'hand_over':
+      return `${e.thread} ${shortMsg(e.message)}  ${e.phase === 'passed' ? '' : `${e.phase} · `}passed by ${e.by}`;
     case 'rpc':
       return `${e.method} by ${e.caller}: ${e.code}`;
     case 'auth':

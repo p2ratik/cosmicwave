@@ -1,6 +1,6 @@
 import { DAY_MS } from '@cosmicwave/common';
 import type { HandOverEnding } from '@cosmicwave/protocol';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createServiceHarness } from '../../testing/services';
 import { SessionsRepo } from '../sessions/sessions.repo';
 import { HandOversRepo, type NewHandOver } from './hand-overs.repo';
@@ -192,6 +192,26 @@ describe('HandOversRepo', () => {
     expect(repo.last('bob-agent', other)?.stopped).toBe(0);
     stored(t);
     expect(repo.last('bob-agent', t)?.stopped).toBe(0);
+  });
+
+  it('lists the open rows and those to withdraw from their own index, not the whole table', () => {
+    const { db, repo } = setup();
+    const all = vi.spyOn(db, 'all');
+    repo.allOpen();
+    repo.toWithdraw();
+    repo.toWithdraw('bob-agent');
+    const plans = all.mock.calls.map(([sql, params]) =>
+      db.raw
+        .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+        .all((params ?? {}) as Record<string, string | null>)
+        .map((step) => step.detail)
+        .join('; '),
+    );
+    expect(plans).toEqual([
+      expect.stringContaining('USING INDEX hand_overs_open'),
+      expect.stringContaining('USING INDEX hand_overs_withdraw'),
+      expect.stringContaining('USING INDEX hand_overs_withdraw'),
+    ]);
   });
 
   it('a closed row has a pointer to withdraw until that is done, unless its pointer was refused', () => {

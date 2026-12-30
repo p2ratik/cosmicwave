@@ -1,0 +1,10 @@
+import type { HubContext } from '../../context';
+import type { HandOvers, HubModule } from '../../contracts';
+import { handOverHandlers } from './handlers';
+import { type HandOversDeps, HandOversService } from './service';
+
+/** The mesh window hands a teammate's question to a private session of the same agent. */
+export function createHandOversModule(ctx: HubContext, deps: HandOversDeps): HubModule<HandOvers> {
+  const service = new HandOversService(ctx, deps);
+  return { service, handlers: handOverHandlers(service) };
+}

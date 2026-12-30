@@ -2,6 +2,7 @@ import type { HubContext } from '../context';
 import type {
   ControlService,
   EnrollmentService,
+  HandOvers,
   HubModule,
   IngestService,
   LeaseService,
@@ -15,6 +16,7 @@ import type {
 } from '../contracts';
 import { createControlModule } from '../modules/control';
 import { createEnrollmentModule } from '../modules/enrollment';
+import { createHandOversModule } from '../modules/hand-overs';
 import { createIngestModule, type IngestTransport } from '../modules/ingest';
 import { createLeaseModule } from '../modules/leases';
 import { createMessagingModule, type MessagingModule } from '../modules/messaging';
@@ -32,6 +34,7 @@ export interface HubServices {
   presence: PresenceService;
   messaging: MessagingService;
   sessions: SessionsService;
+  handOvers: HandOvers;
   leases: LeaseService;
   tasks: TaskService;
   planning: PlanningService;
@@ -102,6 +105,11 @@ export function buildModules(
   messaging.service.setReleasedReader((...read) => sessionsModule.service.readReleased(...read));
   presence.service.setSessionReader((agentId) => sessionsModule.service.activeSessions(agentId));
   presence.service.setReadyReader((agentId) => sessionsModule.service.reach(agentId));
+  const handOvers = createHandOversModule(ctx, {
+    messaging: messaging.service,
+    sessions,
+    control: control.service,
+  });
   const leases = createLeaseModule(ctx);
   const taskModule = createTaskModule(ctx, {
     messaging: messaging.service,
@@ -134,6 +142,7 @@ export function buildModules(
     presence,
     messaging,
     sessionsModule,
+    handOvers,
     leases,
     taskModule,
     planningModule,
@@ -147,6 +156,7 @@ export function buildModules(
       presence: presence.service,
       messaging: messaging.service,
       sessions,
+      handOvers: handOvers.service,
       leases: leases.service,
       tasks,
       planning,

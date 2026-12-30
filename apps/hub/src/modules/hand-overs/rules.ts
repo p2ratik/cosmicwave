@@ -82,6 +82,10 @@ export function unanswered(said: readonly Said[], rows: readonly HandOverRow[]):
   return said.filter((m) => asks(m) && m.seq > upTo);
 }
 
+/** What the window hands over now: the newest message that still waits; its row covers the rest. */
+export const toPass = (said: readonly Said[], rows: readonly HandOverRow[]): Said | undefined =>
+  unanswered(said, rows).filter(canPass).at(-1);
+
 export interface QuestionFacts {
   /** The agent whose window and sessions these are. */
   agentId: string;
@@ -127,17 +131,35 @@ export interface HandOverFacts extends QuestionFacts {
   rows: readonly HandOverRow[];
 }
 
+/** The agent's active mesh window: no other session may call. */
+export const isWindow = (caller: RouteSession | undefined): caller is RouteSession =>
+  caller?.active === true && caller.meshWindow;
+
+export const NOT_THE_WINDOW =
+  'Only the active mesh window can hand a thread over, so leave this thread to it or ask your human.';
+
+/**
+ * The row an earlier call of the window made for just this: the same session, and nothing newer to
+ * hand over. The window calls again when an answer got lost, and must not be told no for that.
+ */
+export function repeated(facts: HandOverFacts): HandOverRow | null {
+  const { sessions, callerId, targetId, said, rows } = facts;
+  if (!isWindow(sessions.find((s) => s.id === callerId))) return null;
+  const last = rows.findLast((r) => r.passed_by === 'window');
+  if (!last || last.session_id !== targetId) return null;
+  const newest = toPass(said, rows);
+  return last.ended_at === null || !newest || newest.seq <= last.message_seq ? last : null;
+}
+
 /**
  * Why the window may not hand this over, as the sentence its model reads; null when it may. What the
  * caller can do least about comes first, so that nobody clears one hurdle only to meet a fixed one.
- * A repeat of a call that already made a row is the caller's to recognise before it asks this.
+ * A repeat of a call that already made a row is recognised by `repeated`, before this is asked.
  */
 export function refusal(facts: HandOverFacts): string | null {
   const { sessions, holder, said, rows } = facts;
   const caller = sessions.find((s) => s.id === facts.callerId);
-  if (!caller?.active || !caller.meshWindow) {
-    return 'Only the active mesh window can hand a thread over, so leave this thread to it or ask your human.';
-  }
+  if (!isWindow(caller)) return NOT_THE_WINDOW;
   if (facts.level === 'off') {
     return 'Handing over is turned off for this team, so answer yourself or ask your human.';
   }
@@ -152,7 +174,7 @@ export function refusal(facts: HandOverFacts): string | null {
   if (holder !== null && holder !== caller.id) {
     return 'Another open session of your human holds this thread, so leave the answer to that session.';
   }
-  const newest = unanswered(said, rows).filter(canPass).at(-1);
+  const newest = toPass(said, rows);
   if (!newest) {
     return 'The hub finds no message here that can still be handed over, so answer anything that is still open yourself or ask your human.';
   }

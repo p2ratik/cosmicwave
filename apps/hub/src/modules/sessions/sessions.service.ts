@@ -17,14 +17,14 @@ import type {
 } from '../../contracts';
 import { internalId, taskKey, threadKey } from '../../core/ids';
 import { backLive, expireSessions, markAwayRecorded, releaseAndClose } from './liveness';
-import { toRecord, toSummary, toView } from './mappers';
+import { toRecord, toRouteSession, toSummary, toView } from './mappers';
 import { openSession } from './open';
 import { OrphanDecisions } from './orphans';
 import { claimThread } from './ownership';
 import { recordClaims } from './record-claims';
 import { type RelayTarget, relayFor } from './relay';
 import { releasedForRead, releasedMarker, routeInput } from './route-input';
-import { chainOwner, type Route, routeDelivery } from './routing';
+import { chainOwner, type Route, type RouteSession, routeDelivery } from './routing';
 import { type SessionRow, SessionsRepo } from './sessions.repo';
 import { type Adopted, adoptAwayWindows, logAdopted } from './takeover';
 
@@ -227,6 +227,10 @@ export class SessionsServiceImpl implements SessionsService {
       .listLive(agentId)
       .filter((s) => s.active === 1)
       .map((s) => toSummary(s, this.#ownedTasks(s.id), grace));
+  }
+
+  openSessions(agentId: string): RouteSession[] {
+    return this.repo.listLive(agentId).map(toRouteSession);
   }
 
   hasLiveSession(agentId: string): boolean {

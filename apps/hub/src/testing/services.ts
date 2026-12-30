@@ -2,11 +2,13 @@ import type { LoadedConfig } from '@cosmicwave/config';
 import type { MessageRefs, ReplyStatus, SessionDelivery } from '@cosmicwave/protocol';
 import type {
   ControlService,
+  HandOvers,
   MessagingService,
   PresenceService,
   SessionsService,
 } from '../contracts';
 import { createControlModule } from '../modules/control';
+import { createHandOversModule } from '../modules/hand-overs';
 import { createMessagingModule } from '../modules/messaging';
 import { hubRecorder } from '../modules/observe/hub-event';
 import { createPresenceModule } from '../modules/presence';
@@ -80,6 +82,7 @@ export function createServiceHarness(
 
 export interface DispatchHarness extends ServiceHarness {
   sessions: SessionsService;
+  handOvers: HandOvers;
   orphans: OrphanDecisions;
   transport: FakeTransport;
   dispatcher: SessionDispatcher;
@@ -111,6 +114,11 @@ export function createDispatchHarness(): DispatchHarness {
     transport,
   }).service;
   sessionsService = sessions;
+  const handOvers = createHandOversModule(h.ctx, {
+    messaging: h.messaging,
+    sessions,
+    control: h.control,
+  }).service;
   h.presence.setReadyReader((id) => sessions.reach(id));
   h.messaging.setOwnerReader(ownerReader(sessions));
   h.messaging.setReleasedReader((...read) => sessions.readReleased(...read));
@@ -122,7 +130,7 @@ export function createDispatchHarness(): DispatchHarness {
     record: hubRecorder(h.ctx),
   });
   const { orphans } = sessions as SessionsServiceImpl;
-  return { ...h, sessions, orphans, transport, dispatcher };
+  return { ...h, sessions, handOvers, orphans, transport, dispatcher };
 }
 
 /** The dispatch harness with helpers for alice-agent writing to bob-agent's sessions. */

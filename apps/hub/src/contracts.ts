@@ -20,7 +20,8 @@ import type {
   Trust,
 } from '@cosmicwave/protocol';
 
-/** Messaging, sessions and the outbox have their own files, to keep this one small. */
+/** Hand-overs, messaging, sessions and the outbox have their own files, to keep this one small. */
+export type { HandOvers } from './hand-overs.contracts';
 export type {
   CreateThreadInput,
   MessagingService,

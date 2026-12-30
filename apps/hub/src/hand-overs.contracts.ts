@@ -1,0 +1,25 @@
+/** The hand-overs module's contract (re-exported from `contracts.ts`). */
+import type { ReplyStatus, SessionDelivery } from '@cosmicwave/protocol';
+
+/** Threads an agent's mesh window handed to one of the agent's private sessions. */
+export interface HandOvers {
+  /** The session the thread is handed to now, or null. */
+  open(agentId: string, threadId: number): { sessionId: string } | null;
+  /** Whether the thread was ever handed over, however that ended. */
+  ever(agentId: string, threadId: number): boolean;
+  /** The session was shown the thread up to the message at `seq`. */
+  read(agentId: string, sessionId: string, threadId: number, seq: number): void;
+  /** The session posted in the thread. */
+  posted(
+    agentId: string,
+    sessionId: string,
+    threadId: number,
+    post: { messageId: string; status: ReplyStatus | null },
+  ): void;
+  /** A session of the agent took the thread with `take`. */
+  taken(agentId: string, threadId: number): void;
+  /** Whether the session may answer in the thread and do nothing else for it. */
+  answerOnly(agentId: string, sessionId: string, threadId: number): boolean;
+  /** Before a flush delivers. Returns the threads that must wait this time. */
+  prepare(agentId: string, waiting: readonly SessionDelivery[]): Promise<ReadonlySet<string>>;
+}
