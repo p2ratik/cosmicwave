@@ -215,6 +215,19 @@ function expired(dir: string, name: string): boolean {
   return record !== null && Date.now() > record.expiresAt;
 }
 
+/** Whether the guard passed a hand-over's pointer of this message, at whichever address: it is out. */
+export function handedOverBefore(dir: string, messageId: string): boolean {
+  try {
+    return readdirSync(dir).some((name) => {
+      if (!name.endsWith(CLAIMED)) return false;
+      const [, kind, , id] = RECORD.exec(name.slice(0, -CLAIMED.length)) ?? [];
+      return kind === HAND_OVER && id === messageId;
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** Whether this pointer was pushed already: its record was claimed, or is still unexpired. */
 export function forwardedBefore(dir: string, hex: string, name: string, now: number): boolean {
   if (existsSync(join(dir, `${name}${CLAIMED}`))) return true;

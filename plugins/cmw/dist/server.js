@@ -49829,6 +49829,17 @@ function expired(dir, name) {
   const record2 = readRecord(dir, name);
   return record2 !== null && Date.now() > record2.expiresAt;
 }
+function handedOverBefore(dir, messageId) {
+  try {
+    return readdirSync2(dir).some((name) => {
+      if (!name.endsWith(CLAIMED)) return false;
+      const [, kind, , id] = RECORD.exec(name.slice(0, -CLAIMED.length)) ?? [];
+      return kind === HAND_OVER && id === messageId;
+    });
+  } catch {
+    return false;
+  }
+}
 function forwardedBefore(dir, hex3, name, now) {
   if (existsSync5(join9(dir, `${name}${CLAIMED}`))) return true;
   return readForwards(dir, hex3, now).some((c) => c.name === name);
@@ -54003,6 +54014,7 @@ async function tellNoRecord(relay, deps) {
 // src/relay/window-relay.ts
 var NO_RECORD = "no record for that session";
 var NOT_ALLOWED = "not allowed on this laptop";
+var ALREADY = { forwarded: true, reason: "already forwarded" };
 var no = (reason) => ({ forwarded: false, reason });
 function sessionAddress(forSession, deps) {
   if (forSession === deps.ownSession) return { reason: "that session is this window" };
@@ -54025,6 +54037,7 @@ async function forwardRelay(relay, deps) {
   if (!guardVersion || !isAtLeast(guardVersion, guard)) {
     return no(`the guard is older than ${guard} or not running`);
   }
+  if (relay.handOver && handedOverBefore(window.dataDir, relay.messageId)) return ALREADY;
   const answer = await forwardToSession(relay, deps);
   if (!relay.handOver || answer.forwarded) return answer;
   const { threadId: thread, messageId: message, forSession: session } = relay;
@@ -54047,7 +54060,7 @@ async function forwardToSession(relay, deps) {
   const name = forwardFile(hex3, relay.messageId, !!handOver);
   if (!text3 || !name) return no("the pointer fields are invalid");
   if (forwardedBefore(window.dataDir, hex3, name, now)) {
-    return { forwarded: true, reason: "already forwarded" };
+    return ALREADY;
   }
   try {
     const life = Math.min((handOver?.returnMinutes ?? Infinity) * 6e4, FORWARD_TTL_MS);

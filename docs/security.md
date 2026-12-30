@@ -1086,6 +1086,10 @@ passes that session a pointer through Claude Code's cross-session messaging
     yes or no, and never sets the key. A stricter project or managed setting is not seen: the
     pointer is then dropped, and the question comes back to the window after
     `handOver.returnMinutes`.
+- **A hand-over's pointer that already went is not refused later.** The hub sends open pointers again
+  after a restart. For one the guard has passed, the answer is then `already forwarded`, without these
+  checks: a refusal would give the question back to the window while the session answers it. One not
+  sent yet is checked again.
 - **A refused hand-over tells the hub nothing about the session.** Whichever of these checks fails,
   and also when the record or the push fails, the answer is `not allowed on this laptop`, and the
   window gets no note. Only what concerns the window itself has its own answer: not the mesh window,

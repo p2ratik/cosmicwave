@@ -192,6 +192,42 @@ describe.skipIf(!win32)('a hand-over on this laptop', () => {
     expect(l.pushed).toHaveLength(1);
   });
 
+  // A hub that starts again sends every open pointer once more, and a refusal gives the question back.
+  it.each<[string, () => unknown]>([
+    ['the pin is off', () => l.pin('off')],
+    ['the session changed its mode', () => l.writeFacts({ mode: 'plan' })],
+    ['the session has no facts', () => l.dropFacts()],
+    ["the session's record is gone", () => l.dropRecord()],
+    [
+      "the session's record is stale",
+      () => l.writeRecord({ updatedAt: new Date(Date.now() - 180_000).toISOString() }),
+    ],
+  ])('one the guard passed is not refused later, when %s', async (_what, arrange) => {
+    await forwardRelay(RELAY, l.deps());
+    expect(claimForward(l.dataDir, NAME)).toBe(true);
+    arrange();
+    const again = { forwarded: true, reason: 'already forwarded' };
+    expect(await forwardRelay(RELAY, l.deps())).toEqual(again);
+    expect(l.pushed).toHaveLength(1);
+  });
+
+  it('one still unsent is refused by the checks when it is sent again', async () => {
+    await forwardRelay(RELAY, l.deps());
+    l.pin('off');
+    expect(await forwardRelay(RELAY, l.deps())).toEqual(NOT_ALLOWED);
+    expect(l.pushed).toHaveLength(1);
+  });
+
+  it('that the guard passed another message, or a reply pointer of this one, changes nothing', async () => {
+    const other = { ...RELAY, messageId: ID.replace(/9M$/, '9N') };
+    await forwardRelay(other, l.deps());
+    expect(claimForward(l.dataDir, NAME.replace(/9M\.json$/, '9N.json'))).toBe(true);
+    await forwardRelay(ORDINARY, l.deps());
+    expect(claimForward(l.dataDir, `fwd-${HEX}-${ID}.json`)).toBe(true);
+    l.pin('off');
+    expect(await forwardRelay(RELAY, l.deps())).toEqual(NOT_ALLOWED);
+  });
+
   it('withdrawn, the same message can be handed over anew', async () => {
     await forwardRelay(RELAY, l.deps());
     expect(withdrawForwards(l.dataDir, [ID])).toBe(true);

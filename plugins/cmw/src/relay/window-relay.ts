@@ -10,6 +10,7 @@ import {
   FORWARD_TTL_MS,
   forwardedBefore,
   forwardFile,
+  handedOverBefore,
   removeForward,
   writeForward,
 } from './forward-record';
@@ -44,6 +45,8 @@ export interface WindowRelayDeps {
 const NO_RECORD = 'no record for that session';
 /** All the hub hears when a hand-over fails here: which check it was would tell of the session. */
 const NOT_ALLOWED = 'not allowed on this laptop';
+
+const ALREADY: RelayAnswer = { forwarded: true, reason: 'already forwarded' };
 
 const no = (reason: string): RelayAnswer => ({ forwarded: false, reason });
 
@@ -83,6 +86,9 @@ export async function forwardRelay(
   if (!guardVersion || !isAtLeast(guardVersion, guard)) {
     return no(`the guard is older than ${guard} or not running`);
   }
+  // One that is out can't be taken back. The hub sends every open pointer again after a restart, and
+  // a refusal now would give the question back while the session answers it.
+  if (relay.handOver && handedOverBefore(window.dataDir, relay.messageId)) return ALREADY;
   const answer = await forwardToSession(relay, deps);
   if (!relay.handOver || answer.forwarded) return answer;
   const { threadId: thread, messageId: message, forSession: session } = relay;
@@ -107,7 +113,7 @@ async function forwardToSession(relay: SessionRelay, deps: WindowRelayDeps): Pro
   if (!text || !name) return no('the pointer fields are invalid');
   // A resend (a hub restart, a slow ack) pushes nothing new; the ack stops the hub sending it.
   if (forwardedBefore(window.dataDir, hex, name, now)) {
-    return { forwarded: true, reason: 'already forwarded' };
+    return ALREADY;
   }
   try {
     const life = Math.min((handOver?.returnMinutes ?? Infinity) * 60_000, FORWARD_TTL_MS);
