@@ -125,7 +125,7 @@ export class HandOversService implements HandOvers {
     const { messaging, sessions } = this.#deps;
     const word = messaging.said(threadId, agentId).find((m) => m.id === messageId);
     if (!word) return;
-    const { ends, late, stops } = effectOf(rows, sessionId, word);
+    const { ends, late, stops } = effectOf(rows, sessions.verify(agentId, sessionId), word);
     if (stops) this.#repo.stop(agentId, threadId);
     if (late) this.#repo.answerLate(late.id, word.seq);
     if (ends === 'answered') {

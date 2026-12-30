@@ -9,7 +9,7 @@ export interface WordEffect {
   ends: 'answered' | 'declined' | 'window' | null;
   /** The row that had ended without its session's answer: this is that answer, come late. */
   late: HandOverRow | null;
-  /** Another session spoke: nothing more follows to the one the thread was handed to. */
+  /** Another session of the agent spoke: nothing more follows to the one it was handed to. */
   stops: boolean;
 }
 
@@ -37,19 +37,24 @@ function lateRow(rows: readonly HandOverRow[], sessionId: string): HandOverRow |
 }
 
 /**
- * `word` is what `sessionId` just posted, `rows` the thread's rows, oldest first; an open one is
- * the last. A session answers only what it had read, so its late word on one question leaves the
- * next one open, whether that went to itself or to another session.
+ * `word` is what `writer` just posted, `rows` the thread's rows, oldest first; an open one is the
+ * last. A session answers only what it had read, so its late word on one question leaves the next
+ * one open. Only an active session takes an open question back from the one it went to: a private
+ * one never had it, and ending the row would count it as answered with nobody told.
  */
-export function effectOf(rows: readonly HandOverRow[], sessionId: string, word: Said): WordEffect {
+export function effectOf(
+  rows: readonly HandOverRow[],
+  writer: { id: string; active: boolean },
+  word: Said,
+): WordEffect {
   const last = rows.at(-1);
   if (!last || !isAnswer(word)) return { ends: null, late: null, stops: false };
   const open = last.ended_at === null;
-  const own = last.session_id === sessionId;
+  const own = last.session_id === writer.id;
   if (open && own && hasRead(last)) {
     const ends = word.status === 'declined' ? 'declined' : 'answered';
     return { ends, late: null, stops: false };
   }
-  const late = lateRow(rows, sessionId);
-  return { ends: open && !own && !late ? 'window' : null, late, stops: !own };
+  const ends = open && !own && writer.active ? 'window' : null;
+  return { ends, late: lateRow(rows, writer.id), stops: !own };
 }

@@ -1,4 +1,5 @@
-import type { ReplyStatus, RpcMethodName } from '@cosmicwave/protocol';
+import type { HubEvent, ReplyStatus, RpcMethodName } from '@cosmicwave/protocol';
+import { vi } from 'vitest';
 import type { CallContext } from '../contracts';
 import {
   type HandOverRow,
@@ -19,6 +20,7 @@ import { createBobDispatchHarness } from './services';
 export function createHandOverDispatch() {
   const h = createBobDispatchHarness();
   const { db } = h.ctx;
+  const recorded = vi.spyOn(h.ctx.events, 'record');
   const repo = new HandOversRepo(db);
   const messaging = h.messaging as MessagingServiceImpl;
   const w = h.meshWindow('0.10.0');
@@ -107,6 +109,11 @@ export function createHandOverDispatch() {
     return { t, q, row: handOver(t) };
   };
 
+  /** The hand-overs that ended, as the timeline got them. */
+  const endings = () =>
+    recorded.mock.calls
+      .map(([, event]) => event as HubEvent)
+      .flatMap((e) => (e.kind === 'hand_over' && e.phase !== 'passed' ? [e] : []));
   /** What waits for bob-agent. */
   const waiting = () =>
     db
@@ -143,6 +150,7 @@ export function createHandOverDispatch() {
     place,
     row,
     handed,
+    endings,
     waiting,
     pushedTo,
     cursor,
