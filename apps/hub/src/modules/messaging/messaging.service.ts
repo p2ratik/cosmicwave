@@ -14,6 +14,7 @@ import type {
   PostInput,
   PostResult,
   PresenceService,
+  Said,
   SessionsService,
   ThreadOwner,
   ThreadRecord,
@@ -24,6 +25,7 @@ import { toMeshMessage, toThreadSummary } from './mappers';
 import { type MessageRow, MessagesRepo } from './messages.repo';
 import { type PostContext, postMessage } from './post';
 import { ReadsRepo } from './reads.repo';
+import { saidIn } from './said';
 import { ThreadsRepo } from './threads.repo';
 
 export interface MessagingDeps {
@@ -146,6 +148,10 @@ export class MessagingServiceImpl implements MessagingService {
   opening(threadId: number): MeshMessage | null {
     const row = this.messages.first(threadId);
     return row ? this.toMessage(row) : null;
+  }
+
+  said(threadId: number, agentId: string): Said[] {
+    return saidIn(this.ctx, threadId, agentId, (id) => this.refOf(id).kind);
   }
 
   summary(threadId: number): ThreadSummary {

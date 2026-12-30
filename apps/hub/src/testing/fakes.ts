@@ -17,6 +17,7 @@ import type {
   PostInput,
   PostResult,
   PresenceService,
+  Said,
   ThreadRecord,
 } from '../contracts';
 import { optionalKey, threadKey } from '../core/ids';
@@ -101,6 +102,10 @@ export class FakeMessaging implements MessagingService {
   opening(threadId: number): MeshMessage | null {
     const key = threadKey(threadId);
     return this.posts.find((p) => p.message.threadId === key)?.message ?? null;
+  }
+
+  said(): Said[] {
+    return [];
   }
 
   summary(threadId: number): ThreadSummary {

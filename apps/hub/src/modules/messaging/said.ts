@@ -1,0 +1,38 @@
+import type { ParticipantKind } from '@cosmicwave/protocol';
+import type { HubContext } from '../../context';
+import type { Said } from '../../contracts';
+import { decidesFor } from './decides';
+
+const NEWEST = 200;
+
+type SaidRow = Pick<Said, 'seq' | 'id' | 'at' | 'from' | 'messageKind' | 'status'> &
+  Record<'toMe' | 'action' | 'external', number>;
+
+/** Leaves the bodies in the database: nobody who asks this needs them. */
+export function saidIn(
+  { db, index }: HubContext,
+  threadId: number,
+  agentId: string,
+  kindOf: (participantId: string) => ParticipantKind,
+): Said[] {
+  return db
+    .all<SaidRow>(
+      `SELECT m.seq, m.id, m.created_at AS "at", m.sender_id AS "from", m.kind AS messageKind,
+         CASE WHEN m.kind = 'reply' THEN m.status END AS status,
+         m.trust = 'external' AS external,
+         EXISTS (SELECT 1 FROM json_each(m.recipients) r WHERE r.value = $agentId) AS toMe,
+         NOT EXISTS (SELECT 1 FROM json_each(m.status_for) s WHERE s.value = $agentId) AS "action"
+       FROM messages m WHERE m.thread_id = $threadId ORDER BY m.seq DESC LIMIT ${NEWEST}`,
+      { threadId, agentId },
+    )
+    .reverse()
+    .map((row) => ({
+      ...row,
+      kind: kindOf(row.from),
+      mine: row.from === agentId,
+      toMe: row.toMe === 1,
+      action: row.action === 1,
+      external: row.external === 1,
+      owner: decidesFor(index, row.from, [agentId]).length > 0,
+    }));
+}
