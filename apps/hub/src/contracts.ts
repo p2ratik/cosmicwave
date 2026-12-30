@@ -89,6 +89,12 @@ export interface HubModule<S> {
 
 // ---------------------------------------------------------------- control
 
+export interface KeptLevel {
+  level: HandOverLevel;
+  /** The id of the message that told the agents of this level; null when none did. */
+  notice: string | null;
+}
+
 export interface ControlService {
   isPaused(): boolean;
   pausedReason(): string | null;
@@ -96,8 +102,8 @@ export interface ControlService {
   /** Returns how many held deliveries were released. */
   resume(by: string): number;
   /** The hand-over level the hub last ran with; null when none was kept. */
-  handOverLevel(): HandOverLevel | null;
-  setHandOverLevel(level: HandOverLevel): void;
+  handOverLevel(): KeptLevel | null;
+  setHandOverLevel(kept: KeptLevel): void;
   setRef(system: string, entityType: string, entityId: string, ref: string): void;
   getRef(system: string, entityType: string, entityId: string): string | null;
   findRef(system: string, ref: string): { entityType: string; entityId: string } | null;

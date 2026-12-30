@@ -188,6 +188,10 @@ export class MessagingServiceImpl implements MessagingService {
     }
   }
 
+  retire(messageId: string): void {
+    this.reads.advanceAll(messageId);
+  }
+
   /**
    * The plugin reports these ids, so only messages addressed to the agent move its cursors.
    * A cursor never passes an unread action: the dispatcher would count it as read and never

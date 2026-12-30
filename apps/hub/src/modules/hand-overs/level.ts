@@ -26,31 +26,45 @@ export function levelNotice(
   );
 }
 
-/** The level is kept in the notice's transaction, so a crash neither loses the notice nor repeats it. */
+/**
+ * The level is kept in the notice's transaction, so a crash neither loses the notice nor repeats it.
+ * An agent that was away gets only the notice that still holds, not one for every earlier rise.
+ */
 export function tellLevel(ctx: HubContext, { control, messaging, presence }: LevelDeps): void {
   const now = ctx.loaded.config.handOver.level;
-  const before = control.handOverLevel();
+  const last = control.handOverLevel();
+  const before = last?.level ?? null;
   if (before === now) return;
   // New: no agent has ever connected. Not "has no sessions": closed ones are deleted after a while.
   const fresh = presence.peers('agent').every((agent) => agent.lastSeen === null);
   const body = levelNotice(before, now, fresh);
   ctx.db.transaction(() => {
-    control.setHandOverLevel(now);
-    if (body === null) return;
-    const thread = messaging.createThread({
-      kind: 'conversation',
-      subject: `Hand-over level: ${now}`,
-      createdBy: messaging.hubId,
-      participants: ctx.index.agents().map((agent) => agent.id),
-    });
-    messaging.post({
-      threadId: thread.id,
-      senderId: messaging.hubId,
-      kind: 'system',
-      system: true,
-      deliveryClass: 'action',
-      body,
-    });
+    if (last?.notice) messaging.retire(last.notice);
+    const notice = body === null ? null : announce(ctx, messaging, now, body);
+    control.setHandOverLevel({ level: now, notice });
   });
   if (body !== null) ctx.logger.info({ before, now }, 'the hand-over level rose');
+}
+
+/** Posts it to every agent in a new thread; returns the message's id. */
+function announce(
+  { index }: HubContext,
+  messaging: MessagingService,
+  now: HandOverLevel,
+  body: string,
+): string {
+  const thread = messaging.createThread({
+    kind: 'conversation',
+    subject: `Hand-over level: ${now}`,
+    createdBy: messaging.hubId,
+    participants: index.agents().map((agent) => agent.id),
+  });
+  return messaging.post({
+    threadId: thread.id,
+    senderId: messaging.hubId,
+    kind: 'system',
+    system: true,
+    deliveryClass: 'action',
+    body,
+  }).message.id;
 }

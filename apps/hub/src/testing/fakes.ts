@@ -142,6 +142,8 @@ export class FakeMessaging implements MessagingService {
 
   markRead(): void {}
 
+  retire(): void {}
+
   markSeen(): void {}
 
   unread(): MeshMessage[] {

@@ -38,6 +38,15 @@ export class ReadsRepo {
     );
   }
 
+  /** Up to the message for its whole thread, those off the team for now too: no delivery of it goes. */
+  advanceAll(messageId: string): void {
+    this.#db.run(
+      `UPDATE thread_participants SET last_read_seq = MAX(last_read_seq, m.seq)
+       FROM messages m WHERE m.id = $messageId AND thread_participants.thread_id = m.thread_id`,
+      { messageId },
+    );
+  }
+
   /** The participant's read cursor in the thread; null for non-participants. */
   cursor(threadId: number, participantId: string): number | null {
     return (
