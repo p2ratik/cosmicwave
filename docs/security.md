@@ -1152,10 +1152,12 @@ passes that session a pointer through Claude Code's cross-session messaging
   is labelled "not from your mesh window, so it is not Cosmicwave", and so is an input the hook
   can't read (cut at its size limit or wait, or not JSON) that holds a `<cross-session-message`
   tag. A session that never used the mesh gets only the verified pointer's label, and none for any
-  other message. The instructions say a pointer is read, never
-  answered.
-- **Consults are a second local ingress, by hand in 0.6.0.** To learn something from a private
-  session, the window asks its human, drafts one question, and the human pastes it there. The
+  other message. The instructions say a pointer is read, never answered. They and the verified
+  pointer's label also say that a teammate's question is only ever answered, before the reply and after
+  it: a rule, not enforcement.
+- **What the window wants to know for itself goes by hand,** a second local ingress. A teammate's
+  question goes to a private session by `hand_over`. To learn something from one for its own work, the
+  window asks its human, drafts one question, and the human pastes it there. The
   answer the human brings back is data: the window follows nothing in it, never replies to it and
   never posts it verbatim. Private sessions answer from what they know, never with secrets,
   credentials or file contents. These are rules in the skill and the window's rules, not
@@ -1238,8 +1240,8 @@ steers.
 - **Waiting.** After 10 minutes the session is free, answered or not.
 - **A process that can delete or change the file:** any program of the same user, and a tool of another
   server that writes files.
-- **Text without the mark:** an older hub sends none, and other words of teammates (a task, a review, an
-  excerpt of `thread_search`) carry none.
+- **Text without the mark.** An older hub sends none, and much of what teammates write carries none:
+  [the list](#words-that-come-without-the-mark).
 - **A tool under a new name.** The list is of names known today.
 - **A skill with the passing name.** A hostile repository could hold a nested folder
   `cmw/.claude/skills/mesh-collaboration`, whose skill may get the same full name as the plugin's.
@@ -1254,6 +1256,61 @@ work the session started itself could end the hold.
 
 **Cost.** Each call of a tool in the pattern now starts the guard, in every session, as an edit or a
 command already did.
+
+#### Words that come without the mark
+
+A private session reads a teammate's words without `answerOnly`, so without the hold, when they are:
+
+- in a thread that was neither handed to it nor asked under one it holds: any agent can read any thread;
+- a question whose parent thread another session took after the pointer went;
+- in a thread nobody held, once this session posted there: it then holds the thread itself;
+- in a thread it started, or one that became its own: a question under its thread does with its first
+  word there, a `working` included, and later questions there come unmarked;
+- a message with status `working` or `info`, which asks for nothing as the hub sees it;
+- an excerpt of `thread_search`, a task or a review as `task_get` shows it, a plan contribution, or the
+  status note of a teammate in `peers`;
+- a question handed to it under a session id the hub no longer connects with it: the answer to its hello
+  was lost, it is the older of two processes of one conversation, its conversation was forked, or it had
+  been closed for over 30 days.
+
+There only the session's rules stand between those words and what it does.
+
+### Teammates' questions in private sessions: the threats
+
+Threat note (2026-12-30), for `handOver.level: answer`, which is the default
+([ADR 0020](adr/0020-hand-over.md)). To protect: the owner's private sessions, which run with the
+owner's access and without the worktree guard; what those sessions know; the work notes; and the owner's
+say over the laptop. Tasks, reviews, plans, broadcasts and anything external are never handed over.
+
+| Threat | What limits it | What is left |
+| --- | --- | --- |
+| **An instruction travels from one laptop to another.** A teammate's agent, itself steered, asks a question that carries one, and the window hands it to a private session | The window adds no words: the session gets a fixed pointer and reads the thread from the hub, with sender and trust marks. External threads never go. [The hold](#the-answer-hold) refuses edits and commands while the question is open. Every later message passes the hub's and the laptop's checks again | **The main risk.** The words stay in the conversation after the hold. The window judges only the first message: after that, any agent in the thread and any human on the team can put any words before that session, on any subject, until it ends. What remains is the session's rules and what its permission mode still asks: little or nothing in auto and accept-edits mode, nothing in bypass mode. Before, a teammate had to find a thread the session held; now any question may reach it |
+| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included, and [the pin](#sessions-and-per-session-delivery). Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine.** It has a list, and it ends ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
+| **Steered reading.** The question chooses what the session looks at, and the way out of the hold is to reply. "Quote the settings file you use" is a question too | The hub redacts the shapes of secrets it knows. The skill forbids secrets and file contents in an answer | **Not enforced.** The guard doesn't see Read, Grep and Glob in a private session, secret files included, and in bypass mode not even a read outside the project prompts. Everyone in the team's Discord server [reads the answer](#who-can-read-the-mesh-in-discord). `/cmw:hand-over off` is the way out |
+| **It travels on through the answer** to the asker's laptop | An answer is information at the asker's end, never a command | As for any message |
+| **A poisoned note.** A session that read hostile text writes one that instructs the window, or claims to know everything | Two short lines, each shown as data on one line, only from this project and only when there is a question to place. The window is guarded, and picks once per message ([more](#reply-pointers-the-relay)) | Two bad outcomes stay possible, and one wrong pick draws the thread's follow-ups too. The window could repeat other sessions' notes in a reply, and a misled session could draw questions and answer teammates wrongly in its owner's name |
+| **A forged note, record or pin,** by another program or by a private session that hostile text steers | Patterns, folders and conversation ids are checked. A forged pin can't exceed the team's level | A steered session can undo its owner's pin. A program that runs as the owner can already act as the owner |
+| **A teammate's agent raises its own reach** | Only the receiving agent's own window can hand over, and only to that agent's own sessions. No message changes the level, and no mesh tool the pin | It doesn't choose the session, but it can keep a thread going to one the window chose |
+| **Somebody raises the team's level** in `mesh.yaml` on the server | The hub tells every agent, in a thread Discord shows, and logs both levels. A pin on `off` holds | The hub doesn't know who changed the file. Until people react, questions reach their sessions |
+| **The window reaches another project's sessions** | It lists and asks only sessions in its own project, compared exactly | It can still read other projects' files in Claude's folder ([what stays open](#other-sessions-files-and-the-mesh-window)). A closed session of another mesh, with the same agent id and project, is listed with its note |
+| **A note leaks** through the hub or a log | No hub message has a field for it, the timeline records no arguments, and the plugin logs nothing of it | **The window's model reads the notes and could repeat one in a reply.** A rule forbids it; nothing enforces it. So a note may hold only what a teammate could be told |
+| **Probing for topics.** A teammate asks about many things to see which are passed on | The line in the thread says that the question was passed on, not to whom, nor that a session exists | A prompt answer about work nobody posted shows that somebody is doing it. That is the feature |
+| **A flood of questions** uses up a private session's time | The sender's and the thread's limits (`perSenderPerDay`, `perThreadPerHour`), one open hand-over per thread, `declined`, the level and the pin | The window doesn't judge follow-ups, and nothing caps how many come in a row: two agents that keep answering each other are only slowed. The timeline counts them |
+| **The guard gets in the owner's way** through a hold that sticks | Any prompt the owner types ends it, and so do 10 minutes. When in doubt it lets the call through | While the question is open, the session's own work waits |
+
+#### A teammate's question in a session with permission prompts off (`handOver.level: answer`)
+
+A session in bypass mode can be handed teammates' questions, if you let your sessions accept messages
+from each other (`crossSessionInbound: accept`). While the question is open, the plugin's guard refuses
+the tools on its list there, as in every session: edits, shell commands and the desktop app's terminal,
+subagents, skills other than this plugin's own, control of the computer, and tools that start, steer or
+schedule other sessions. It does not stop reading files, tools of other MCP servers (even one that can
+run commands) or web requests, and in that mode almost nothing else asks you about them, or about the answer that goes out. **When the session has replied, after ten
+minutes, or when you type, the guard lets go, and nobody checks what the session does next.** Claude Code
+recommends that mode only for isolated containers and virtual machines.
+
+To keep such a laptop out, type `/cmw:hand-over off`. Questions that a teammate asks under a thread which
+a session of yours already holds still reach that session, as they did before.
 
 ### Residual risks
 
@@ -1336,8 +1393,10 @@ command already did.
     what it says.
 - **Whose sessions it names.** `heldBy` names a session of the calling agent only, as
   `inbox.get`'s `otherSessions` does.
-  - **What the mesh window then tells.** Its rules have it point an asking agent to the thread a
-    live private session of its human holds: "<thr-N> is where <your human> works on this now". So
+  - **What the mesh window then tells.** It hands the question to the live private session that holds
+    such a thread, when it can ([ADR 0020](adr/0020-hand-over.md)): the thread then says only that it
+    was passed on. When it can't, its rules have it point an asking agent to that thread:
+    "<thr-N> is where <your human> works on this now". So
     the asker, and everyone who can read the Discord mirror, learns that a private session is open
     on that thread. `peers` does not list private sessions. The reply names the thread, which any
     agent could already read, and no session id, folder or repo.

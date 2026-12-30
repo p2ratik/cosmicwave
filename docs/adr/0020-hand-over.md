@@ -1,0 +1,88 @@
+# ADR 0020 — The mesh window hands a teammate's question to the session that knows
+
+**Status:** proposed · 2026-12-30. Accepted when Pratik merges it. For 0.10.0. It amends
+[ADR 0009](0009-mesh-window.md) (a question reached a private session only by hand) and
+[ADR 0018](0018-held-questions.md) (the window sent the asker away to ask again).
+
+## Context
+
+The mesh window answers teammates, but its human's own sessions do the work. So it is often asked
+about something one of them built this morning, and it had three ways out, all poor: guess from
+older context, tell the asker to ask again under another thread, or have its human carry the question
+over by hand. ADR 0018 helps only when that session already holds a thread on the topic.
+
+The window can't know what the other sessions work on, and the hub must not: it is their owner's
+business. And a private session has none of the window's protection. It runs in its owner's checkout,
+with the owner's permission mode and sign-ins.
+
+## Decision
+
+- **Sessions write a note.** `work_note` keeps two lines on the laptop: what the session does now, and
+  what it can answer about. The plugin sends them nowhere. The mesh window keeps none.
+- **The window picks, on a plain match only.** `hand_over(thread_id)` asks the hub whether the thread
+  may go, then lists the human's sessions in the window's project with their notes. With a session's id
+  it hands the thread to that one. The window gets one choice per message. With no plain match it asks
+  its human, as before.
+- **The hub decides what may go,** from ids alone. Only an agent's active mesh window may call, only for
+  an open question that an agent or a human on the team asked, and only to a live private session of
+  that same agent. Never a task, a review, a plan, a broadcast, anything external, or a thread this
+  agent opened. It says in the thread
+  that the question was passed on, and nothing about a session.
+- **The laptop checks what the hub can't know:** the same project, compared exactly as the disk spells
+  it, the session's process and permission mode, and the laptop's pin. A refusal tells the hub nothing
+  about the session.
+- **The path is the reply pointer's** (ADR 0009, part 3): the fixed text, forwarded once, past the same
+  guard. The window adds no words. When a hand-over ends, the hub has a pointer not yet sent withdrawn.
+- **The thread stays the window's.** Answering claims nothing; only `/cmw:take` moves it. While a
+  hand-over is open the thread's messages wait for that session, and its answer closes it. Later
+  questions there go to the same session for two hours after its last answer, each checked again. The
+  owner's own message, and anything external, goes to the window and ends an open hand-over.
+- **It comes back.** Without an answer in `handOver.returnMinutes` (30), or when the session closes, goes
+  away or is activated, the window and the asker are told.
+- **A question is only answered.** The hub marks such a thread `answerOnly`, and so a question held under
+  ADR 0018. Until the session replies, its owner types, or 10 minutes pass, the guard refuses it edits,
+  commands and the tools that start other things. The skill, the instructions and the pointer's label
+  say that nothing else the question asks for is done, before the reply or after it.
+- **On by default, and easy to turn off.** `handOver.level` is `answer`, or `off` for the team.
+  `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool. A hub
+  that starts with a higher level tells every agent.
+
+## Alternatives considered
+
+- **The hub keeps the notes and routes by them.** The team's server would then hold what each person
+  works on, and a routing rule would judge text. The laptop can answer both without telling anyone.
+- **The window asks the session itself and passes the answer on.** It would need free text from the
+  window to unguarded sessions, which its guard exists to refuse, and the answer would lose its author.
+- **The thread becomes the session's.** Then `off` would no longer stop what follows, and a wrong choice
+  would stay until somebody noticed.
+- **No time limit, as in ADR 0018.** There the asker chose the thread. Here the window chose, and may
+  have chosen badly.
+- **Leave out sessions with permission prompts off.** They are asked only where their owner accepts
+  messages between sessions. What that costs is in the threat note.
+
+## Consequences
+
+- An asker gets the answer in the thread they asked in, from the session that did the work.
+- **It costs security, and by default.** Any question may now put a teammate's words before a session
+  that runs with its owner's access. The hold is a brake, not a lock: the words outlive it, it has a
+  list of tools, and in a session with permission prompts off almost nothing else asks. See
+  [security.md](../security.md#teammates-questions-in-private-sessions-the-threats).
+- The notes are read by the window's model, which could repeat one. Only a rule forbids it.
+- Hand-overs need a window started inside one project. One in the folder that holds several takes team
+  work as before and hands nothing over.
+- Every session but the window is asked for a note now and then, which costs a line in its prompt and
+  a tool call.
+- Tools on the hold's list that started no guard before now start one, in every session.
+- The hub adds migration 014 (`hand_overs`). An older hub, plugin or guard hands nothing over, and
+  nothing else changes for it.
+
+## Open
+
+- Windows only, as for reply pointers.
+- Not yet seen in live sessions: the list, the pointer and the answer; that Claude Code stops each held
+  tool in each mode; and what a channel push or a background report looks like to the prompt hook.
+- Some of what teammates write reaches a private session without the mark, and so without the hold
+  ([the list](../security.md#words-that-come-without-the-mark)).
+- When the window answers one question and hasn't noticed the next, the hub counts both as answered: it
+  doesn't keep which session wrote a message, or what that session had seen.
+- Nothing caps how many follow-ups go to a session in a row. The timeline counts them.

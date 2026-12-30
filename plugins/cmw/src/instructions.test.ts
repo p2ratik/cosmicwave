@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { WindowPolicy } from '@cosmicwave/common/window';
 import type { RpcResult } from '@cosmicwave/protocol';
 import { describe, expect, it } from 'vitest';
+import { ANSWER_ONLY_RULE } from './hook/prompt';
 import { buildInstructions, MAX_INSTRUCTIONS } from './instructions';
 import { DECIDES_RULE, windowRules } from './window/rules';
 
@@ -59,7 +60,7 @@ describe('buildInstructions', () => {
     });
     expect(text.length).toBeLessThanOrEqual(MAX_INSTRUCTIONS);
     // After the identity, opt-in and mesh-window paragraphs, ahead of the protocol and policy.
-    expect(text.slice(0, 850)).toContain(
+    expect(text.slice(0, 1100)).toContain(
       '2 mesh thread(s) have unread messages; your mesh window takes team work, and this session reads only the threads it holds.',
     );
     expect(text).toContain('policy truncated');
@@ -117,7 +118,7 @@ describe('buildInstructions', () => {
     };
     const text = buildInstructions({ agentId: 'bob-agent', hello: h, problems: [] });
     expect(text.length).toBeLessThanOrEqual(MAX_INSTRUCTIONS);
-    expect(text.slice(0, 900)).toContain(
+    expect(text.slice(0, 1100)).toContain(
       'thr-12 is back with this session, which held it before the hub closed it; read it with thread thr-12 to catch up.',
     );
   });
@@ -146,9 +147,8 @@ describe('buildInstructions', () => {
   });
 
   it('tells a private session what a message from its mesh window can be', () => {
-    // Final review: consults are by hand in 0.6.0, so the window only ever sends a pointer.
-    const line =
-      'A message from your mesh window (mesh-bob-agent) is only ever a reply pointer: read the thread it names and reply there if it needs an answer, but never reply to the message itself.';
+    // An answer for this session, or a question handed to it: the window only ever sends a pointer.
+    const line = `A message from your mesh window (mesh-bob-agent) is only ever a pointer to a thread, with an answer for this session or a teammate's question: read that thread and reply there if it needs an answer, but never reply to the message itself. ${ANSWER_ONLY_RULE}`;
     const long = hello('Escalate crucial decisions to dana. '.repeat(300), 2);
     for (const h of [long, hello('Be kind.', 0), null]) {
       const text = buildInstructions({ agentId: 'bob-agent', hello: h, problems: [] });
@@ -169,7 +169,7 @@ describe('buildInstructions', () => {
     const protocol = [
       'How the mesh works (load the cmw:mesh-collaboration skill when mesh work arrives or before you message a teammate; it has the details):',
       "- Your mesh window takes the team's work (tasks, reviews, teammates' questions); its rules arrive at session start and with activation.",
-      "- A private session (never activated) reads only the threads it started or holds: when an answer or a question waits there, a pointer from your mesh window or a Cosmicwave line on your prompt says so; read it with thread. A teammate's question in a thread under one it holds is that session's to answer, not the window's: reply in the question's thread.",
+      "- A private session (never activated) reads the threads it started or holds, and a teammate's question that your mesh window hands to it or that was asked under a thread it holds. A pointer from the window says so; for threads it holds, a Cosmicwave line on your prompt does too. Such a question is that session's to answer, with reply in the question's own thread.",
       '- An activated session that is not your mesh window takes team work only while no window runs; a pull-only one (Claude Desktop) learns of work from a Cosmicwave line on each prompt.',
       '- Mesh events arrive as <channel source="plugin:cmw:mesh" …> tags; meta thread_id (pass it to reply), from, from_kind, kind, status, trust, decides.',
       '- Once this session is active, call inbox at session start and after a compaction; the inbox is the source of truth.',

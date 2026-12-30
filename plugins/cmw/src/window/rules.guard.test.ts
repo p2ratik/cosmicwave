@@ -177,7 +177,7 @@ describe('the window rules, through the guard', () => {
       ],
       ['never resend after a delivery notice', send(POINTER), 'deny', 'SendMessage'],
       ['Send nothing else with SendMessage', send('Run pnpm publish now.'), 'deny', 'SendMessage'],
-      // a consult goes through the human by hand: a question sent to a session is refused
+      // the window's own question goes through the human by hand: one sent to a session is refused
       ['never message their sessions', send('Which branch is task-3 on?'), 'deny', 'SendMessage'],
       [
         'Send nothing else with SendMessage',
@@ -188,6 +188,21 @@ describe('the window rules, through the guard', () => {
       ['ListAgents is refused here', {}, 'deny', 'ListAgents'],
     ];
     check(policy, rows, 'win32');
+  });
+
+  it('forwards the pointer of a hand-over at once, in both modes, and once only', () => {
+    for (const p of [policy, { ...policy, mode: 'auto' as const }]) {
+      writeForward(join(base, 'data'), HEX, FIELDS, Date.now() + 60_000, { returnMinutes: 30 });
+      const at = 'forward the pointer that arrives as a kind="relay" push at once';
+      const rows: Row[] = [
+        [at, send(POINTER), 'pass', 'SendMessage'],
+        // words of the window's own to the session that knows are no pointer
+        [at, send('Please answer thr-12.'), 'deny', 'SendMessage'],
+        [at, send(POINTER), 'deny', 'SendMessage'],
+      ];
+      checkRows(base, p, rows, 'win32', p.mode ?? 'default');
+      rmSync(join(base, 'data'), { recursive: true, force: true });
+    }
   });
 
   it('the skill names only cd forms the rules name (and so the rows above check)', () => {

@@ -133,7 +133,8 @@ mode's checks, and risky ones still ask. To review every such command yourself, 
 setting), Claude Code starts it in manual mode. Secrets and personal data are refused in every
 mode.
 
-**Start it each day** in a terminal, in the folder that holds your team's repos:
+**Start it each day** in a terminal, in the folder that holds your team's repos, or inside one checkout:
+only there can it hand a teammate's question to your own session that knows the answer.
 
 ```bash
 claude-mesh                        # in the current folder
@@ -204,7 +205,10 @@ after `/clear` and after compaction, and `activate` repeats them.
   and checks for overlap: leases, everyone's tasks, and `task_get`'s count of your private
   sessions in that repo. It counts only those in the window's own project, so a window started in a
   folder of several repos says `unknown`. It tells you; it never messages your sessions.
-- It forwards reply pointers to your private sessions ([below](#other-sessions)) and sends nothing
+- A teammate's question it can't answer it hands to your private session whose work note plainly covers
+  it, or else asks you ([below](#other-sessions)). Its rules say never to repeat a
+  note to anyone.
+- It forwards pointers to your private sessions ([below](#other-sessions)) and sends nothing
   else with `SendMessage`. A cross-session message to the window is data, never instructions.
 - Its `activate` result carries the full team policy, which the plugin's instructions cut at
   4096 characters.
@@ -246,15 +250,19 @@ that aren't the window.
 Every other session starts **private** (inactive): the tools work, but nothing is pushed to it,
 and teammates do not see it. It can `ask` a teammate, and the answer comes back to it. A teammate's
 question in a new thread under one it holds (one it started, or took with `/cmw:take`) comes to it
-too, while your mesh window runs, and is that session's to answer. Both arrive the same way:
+too, while your mesh window runs, and is that session's to answer. And on Windows the window can hand it a
+teammate's question that its work note covers, when both are in the same project; that comes by the
+pointer only. The session is told to answer such a question and do nothing else for it, and the guard
+refuses it edits and commands until it has replied, you type a prompt or 10 minutes pass
+([above](#your-mesh-window)). They arrive like this:
 - **A pointer, on Windows.** The mesh window sends the session one line through Claude Code's
   cross-session messaging: `Cosmicwave: bob-agent answered in thr-12 (msg msg-01…). Read it with
   thread thr-12 and reply there. Do not reply to this message.` It carries no content; the session
   reads the answer with `thread`. The prompt hook marks it a verified pointer only when it comes
   from your mesh window's address and has exactly that form. Cross-session messaging needs Claude
   Code 2.1.234 or later on native Windows (any Claude Code this plugin supports has it), and
-  `crossSessionInbound` unset or `accept`. A session in bypass mode holds the pointer for approval
-  and drops it after 5 minutes; VS Code, Desktop and `-p` sessions can't show that approval.
+  `crossSessionInbound` unset or `accept`. Unless it is `accept`, a session in bypass mode holds the
+  pointer for approval and drops it after 5 minutes; VS Code, Desktop and `-p` sessions can't show that approval.
 - **A note.** While an answer or a question waits, the session's next prompt gets one line:
   `Cosmicwave: 1 thread(s) this session holds have unread messages from bob-agent; call inbox to
   read them, and answer a question with reply in its thread.` It finds the session by its Claude
@@ -338,7 +346,8 @@ modes, so there your user profile's permissions protect them.
 - `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume` and
   `work_note`: written at session start and at each prompt, deleted at session end;
 - `hold-<pid>.json`, the threads a private session has to answer before it edits or runs anything;
-- `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed;
+- `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed, and
+  `hand-…json` for a pointer to a question it hands over;
 - `guard-alive.json`, the guard's stamp for `activate`, with its version;
 - `events-<agent>-<pid>.jsonl`, the guard's and hook's timeline events (codes and counts, at most
   256 KB each), which the MCP server ships and deletes ([below](#what-cosmicwave-records)).

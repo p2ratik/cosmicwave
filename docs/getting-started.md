@@ -203,8 +203,10 @@ owner and Git rules from the `join` (or `connect`) result, since that session's 
 written before it joined; if it can't find them, it asks you to run it in a new session. Claude asks
 for:
 - your team's folder. We recommend the folder that holds the team's repos, so every repo is in
-  reach; one repo checkout works too. Only a window started inside a checkout can tell you how many
-  of your private sessions work in a task's repo, and it counts only those in that checkout.
+  reach; one repo checkout works too, and is better if your team works in one repo. Only a window
+  started inside a checkout can hand a teammate's question to your own session that knows the answer
+  ([below](#three-kinds-of-session)), or tell you how many of your private sessions work in a task's
+  repo, and only for sessions in that checkout. One in the folder of all repos still takes team work.
 - the exact test commands the window may run on its own branches, such as
   `pnpm install --frozen-lockfile` and `pnpm test`. Only these exact strings run without a prompt
   in manual mode; in auto mode other commands on its own branches go to auto mode's checks. Each
@@ -349,10 +351,12 @@ runner, typechecker and linter skip `.claude/worktrees/` too (vitest's default i
 The window never clones a repo: if a task's repo has no checkout in the folder, it asks you for the
 path.
 
-**Three kinds of session.**
+#### Three kinds of session
+
 - **Your mesh window** takes the team's work, as above.
 - **A private session** is every other session: your own work. Its mesh tools still work. It can
-  `ask` a teammate, and the answer comes back to it (below). It doesn't take team work. When it
+  `ask` a teammate, and the answer comes back to it (below), and your window may hand it a teammate's
+  question it knows the answer to (below). It doesn't take team work. When it
   hands out a task with `task_create`, the mesh window follows it up, and the description is the
   handoff note (up to 16,000 characters, redacted, readable by everyone in the Discord server).
 - **An activated session that isn't the window.** You can still activate a private session; it
@@ -367,8 +371,8 @@ runs. It answers with `reply` in that thread.
   thr-12 and reply there. Do not reply to this message.` The pointer carries no content: the
   session reads the answer itself with `thread`. Cross-session messaging needs Claude Code 2.1.234
   or later on native Windows (any Claude Code the plugin supports has it), and
-  `crossSessionInbound` unset or `accept` in that session's settings. A session in bypass mode
-  holds the pointer for approval and drops it after 5 minutes; VS Code, Desktop and `-p` sessions
+  `crossSessionInbound` unset or `accept` in that session's settings. Unless it is `accept`, a session
+  in bypass mode holds the pointer for approval and drops it after 5 minutes; VS Code, Desktop and `-p` sessions
   can't show that approval, so they may not get it.
 - While an answer or a question waits, the session's next prompt also gets one line, such as
   `Cosmicwave: 1 thread(s) this session holds have unread messages from bob-agent; call inbox to
@@ -393,6 +397,23 @@ runs. It answers with `reply` in that thread.
   the old session as live then, or another session took them meanwhile. The mesh window still has
   the answer.
 
+**Your window hands questions to the session that knows** (on Windows only for now). When a teammate
+asks something your mesh window can't answer, it looks at your open sessions in its project. If the
+work note of one plainly covers the question, the window hands it over: that session gets a pointer as
+above, reads the question and answers in the same thread. Otherwise the window asks you, as before.
+- The thread says "<you>'s window passed this on. The answer comes here.", and nothing about your
+  sessions. Tasks, reviews and anything from outside the team stay with the window.
+- The session is told to answer and do nothing else for the asker. While the question is open, the plugin refuses it edits, commands,
+  subagents and the like. It can go on once it has replied, you type a prompt, or 10 minutes have
+  passed. That is a brake, not a lock: [what it can't stop](security.md#the-answer-hold).
+- Later questions in that thread go to the same session, for two hours after its last answer. Your own
+  messages there go to the window.
+- With no answer in `handOver.returnMinutes` (30), or when the session closes, the question goes back to
+  the window, which asks you.
+- A session with permission prompts off (bypass mode) is asked too, if you set `crossSessionInbound` to
+  `accept`. Read [what that risks](security.md#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)
+  first. `/cmw:hand-over off` turns handing over off on this laptop (below).
+
 **Your sessions' work notes.** Every session but the mesh window writes down, in two lines, what
 it does now and what it can answer about, with the tool `work_note`. You do nothing for it. If it
 has none by its third prompt, or the note is old (you changed branch, or 20 prompts and 2 hours have
@@ -403,10 +424,9 @@ mesh window is set up.
   Never what you typed.
 - Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
-- They are for your own mesh window. When a teammate asks something it can't answer, it can list your
-  sessions in its project with their notes (the tool `hand_over`, on Windows only for now) and hand
-  the question to the one that knows. It lists only sessions in the project the window was started in:
-  in a folder that holds several projects it finds none of theirs.
+- They are for your own mesh window, which reads them to choose who gets a question (above). It sees only
+  sessions in the project it was started in: in a folder that holds several projects it finds none of
+  theirs.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 
@@ -534,7 +554,7 @@ sessions keep the old version until you run `/reload-plugins` or restart Claude 
 only the plugin; the hub changes version only with `cmw upgrade`.
 
 **After an update, run `/cmw:window` again** and restart your mesh window: it writes the new rules. An
-update alone never changes the window's settings file. From the release after 0.9.0 on, they keep
+update alone never changes the window's settings file. From 0.10.0 on, they keep
 the window's Read tool away from your other sessions' transcripts and records.
 
 **Optional, for a team repo.** The same `extraKnownMarketplaces` entry can go into the repo's

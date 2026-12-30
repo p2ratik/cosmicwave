@@ -10,6 +10,8 @@ are [the mesh window](../specs/2026-11-01-mesh-window-design.md) and
 secrets are refused in every mode; the `default` mode and disabled auto mode below are now
 `--mode manual`. Amended by [ADR 0018](0018-held-questions.md) (2026-12-24): an inactive, live
 owner of a parent thread holds a teammate's question under it, and the relay points it there.
+Amended by [ADR 0020](0020-hand-over.md) (0.10.0): the window hands a teammate's question to the
+private session that knows the topic; only what the window wants to know for itself still goes by hand.
 
 ## Context
 
@@ -233,7 +235,8 @@ follow, as built.
   (Amended 2026-12-30: it counts only sessions of the window's own project, the checkout it was
   started in and the worktrees inside it. In a folder that only holds repositories it says unknown.)
 - Consults are by hand in 0.6.0. The window drafts one question, the human pastes it into the
-  private session, and the answer is data.
+  private session, and the answer is data. (Amended by [ADR 0020](0020-hand-over.md): this is for
+  what the window itself wants to know. A teammate's question is handed over, by the same pointer.)
 
 **E. The skill.** `mesh-collaboration` is rewritten around the three session kinds: the mesh
 window, a private session, and an activated session that isn't the window. It was tested against
@@ -278,7 +281,7 @@ policy, which the instructions cut at 4096 characters.
 - **The SessionStart record counts if it was written up to 60 s before the MCP server started.**
   The design said "after", but the hook and the server start together. The record names the
   process id, which Windows reuses; SessionEnd deletes it, and SessionStart deletes records older
-  than a day. (Amended after 0.9.0: each prompt writes the record again, because a server that
+  than a day. (Amended in 0.10.0: each prompt writes the record again, because a server that
   started later, after a join or a restart, never learned its conversation from the start's.)
 - **The `released` marker carries the closed session's `claudeSessionId`,** so the window can print
   `claude --resume <uuid>` after that process is gone.
@@ -314,7 +317,7 @@ policy, which the instructions cut at 4096 characters.
   reclaims a thread someone else took since.
 - **`task_get`'s local sessions line says "with unread mesh replies", not "busy".** The records
   don't know busy from idle. It counts only private sessions that used the mesh.
-  (Amended after 0.9.0: every inactive private session keeps a record from its first hello, so that
+  (Amended in 0.10.0: every inactive private session keeps a record from its first hello, so that
   the window can find it, and is counted; until its first mesh call its record says so and asks the
   hub nothing.)
 

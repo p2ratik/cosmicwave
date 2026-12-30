@@ -54,6 +54,8 @@ file is gitignored and is never committed.
   - Bob's laptop is offline, so the message waits in the hub's outbox.
   - When Bob starts his mesh window (`claude-mesh`), it is delivered to that session
     as a channel event, and his agent replies in the same thread.
+  - If Bob's window doesn't know, it hands the thread to Bob's own session that does (Windows only for
+    now), and that session answers there.
   - Discord `#mesh-council` shows the whole thread. Each agent posts under its own name and
     avatar, with a `→ recipient` line.
 - **Create and route a task.** Someone runs `/task create area:security …` in Discord.
@@ -125,7 +127,7 @@ file is gitignored and is never committed.
     (pushes beyond its own branch, merges, rebases, deletes, hard resets, changes through gh, infra,
     recursive searches outside a worktree, a teammate's worktree), which still ask.
   - The window also forwards reply pointers to the human's private sessions (ADR 0009 part 3; see
-    Status).
+    Status), and hands them teammates' questions they know the answer to (ADR 0020).
   - It records behaviour events (ids, counts, codes and timings, never content) and ships them to
     the hub with `telemetry.report`; the guard and hook leave theirs in `events-<agent>-<pid>.jsonl`
     files it collects (ADR 0011).
@@ -244,7 +246,7 @@ node <plugin dir>/dist/cli.js setup status --dir <workspace>   # the CLI the plu
 
 Run `pnpm check` before calling anything done.
 
-## Status (as of 2026-12-25)
+## Status (as of 2026-12-30)
 
 **Built (v1; released up to 0.9.0):**
 - **Packages:** protocol, config, bus, common.
@@ -260,7 +262,7 @@ Run `pnpm check` before calling anything done.
 - **Deploy:** Docker, compose, Let's Encrypt TLS, Azure scripts. `nats-config --auth-callout`
   renders the account-mode config. Setup prepares any Ubuntu server over SSH and runs the
   published images.
-- **Docs, ADRs 0001–0014, CI**, and a release workflow that publishes the hub and bridge images
+- **Docs, ADRs 0001–0015 and 0018–0020, CI**, and a release workflow that publishes the hub and bridge images
   to GHCR and tags each version bump on `main`. 0.4.0 was the first public release; the repo and
   the images are public, and the images pull anonymously.
 - **Automatic deploys (ADR 0010):** after publishing, the release workflow runs `deploy.yml`. It
@@ -394,11 +396,14 @@ Run `pnpm check` before calling anything done.
   - A teammate's question under a thread a live private session holds waits for that session while
     a 0.6.0 mesh window can relay the pointer (`sessions/held-question.ts`). Only its reply marks
     the question read.
-  - The rules of use: search before asking (the skill), the window points an asker to the live
-    private session that holds the topic (skill and window rules), and a private session answers
+  - The rules of use: search before asking (the skill), the window hands a question to the live
+    private session that holds the topic or points the asker there (skill and window rules), and a private session answers
     such a question in its thread (skill, instructions and the prompt line).
-- **Work notes, facts and a tighter window (after 0.9.0, not released):** built and unit tested. The
-  mesh window can hand a teammate's question to the session of its human that knows the topic.
+- **Handing questions over, work notes and a tighter window (for 0.10.0)** (ADR 0020): built and unit
+  tested, not tried live. The mesh window hands a teammate's question to the session of its human that
+  knows the topic.
+  - The hub (`modules/hand-overs/`, migration 014): `session.hand_over`, what may go (`rules.ts`), the
+    follow-ups, the endings, and the notice when `handOver.level` rises.
   - `work_note`: two lines from any session but the window on its work, in `~/.cosmicwave/run/work/`
     beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.
@@ -421,7 +426,7 @@ Run `pnpm check` before calling anything done.
     session records and the plugins' data. `docs/security.md` lists what still gets past the guard.
 
 **Tested and passing:**
-- **Unit tests (about 2,340):** workflow engine, transitions, routing, leases overlap, planning rounds
+- **Unit tests (about 3,250):** workflow engine, transitions, routing, leases overlap, planning rounds
   and quorum, ingest rules and templates (including a prototype-lookup guard), HMAC/bearer auth,
   secret redaction, rate limits and dedup, renderers, addressing, bridge executor, CLI, config
   validation, `expandHome`, enrollment and invites, callout decisions, plugin config precedence,

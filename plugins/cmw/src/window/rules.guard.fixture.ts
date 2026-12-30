@@ -55,7 +55,7 @@ export function checkRows(
   const text = windowRules(p);
   const home = join(base, 'home');
   const forwards = forwardReader(join(base, 'data'));
-  const ctx = { marked: true, policy: p, home, platform, forwards };
+  const ctx = { marked: true, policy: p, home, platform, forwards, pin: () => null };
   const got = rows.map(([template, input, , tool = 'Bash']) => {
     const args = typeof input === 'string' ? { command: input } : input;
     const call = { tool_name: tool, tool_input: args, cwd: base, permission_mode: mode };

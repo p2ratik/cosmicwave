@@ -17,6 +17,7 @@ Join this laptop to a mesh with the `join` tool of the Cosmicwave plugin.
   plugin (Claude Code leaves them off for this marketplace). Only if they say yes, run
   `node "${CLAUDE_PLUGIN_ROOT}/dist/cli.js" autoupdate` and show what it printed. Never add
   permission allow rules for it.
+- If the result of `join` has a `Hand-over level:` line, tell the user what it says.
 - Then offer `/cmw:window`: team work goes to a mesh window, which the user sets up once with
   that command and then starts each day with `claude-mesh` in their team's folder.
   This session stays private unless they activate it.
