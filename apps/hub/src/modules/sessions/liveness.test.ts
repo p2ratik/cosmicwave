@@ -61,17 +61,6 @@ describe('session liveness', () => {
     expect(sessions.touch('alice-agent', s1)).toBe('unknown');
   });
 
-  it('after a restart, silence counts from the start: nobody could hear a session before', () => {
-    const { ctx, clock, liveness } = setup();
-    clock.advance(10 * 60_000);
-    const { sessions } = buildModules(ctx, null, { kick: null }).services;
-    clock.advance(74_000);
-    expect(sessions.expire(clock.now())).toEqual({ away: 0, closed: 0 });
-    expect(liveness()).toBe('live');
-    clock.advance(2_000);
-    expect(sessions.expire(clock.now())).toEqual({ away: 1, closed: 0 });
-  });
-
   it('unreachable marks away immediately', () => {
     const { sessions, s1, liveness } = setup();
     sessions.unreachable(s1);

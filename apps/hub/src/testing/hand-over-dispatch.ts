@@ -15,6 +15,9 @@ import { sendHandlers } from '../modules/messaging/send.handlers';
 import { threadHandlers } from '../modules/messaging/thread.handlers';
 import { createBobDispatchHarness, createDispatchHarness, type DispatchHarness } from './services';
 
+/** While a hub is younger than `presence.offlineAfterSeconds`, an away session ends no hand-over. */
+export const JUST_STARTED_MS = 75_000;
+
 /**
  * Bob's mesh window `w` and private session `p` over the real dispatcher, so a test sees which
  * session each message reached. Calls run their handler and `recordClaims` in one transaction, as
@@ -22,6 +25,7 @@ import { createBobDispatchHarness, createDispatchHarness, type DispatchHarness }
  */
 export function createHandOverDispatch() {
   const h = createBobDispatchHarness();
+  h.clock.advance(JUST_STARTED_MS);
   const { db } = h.ctx;
   const recorded = vi.spyOn(h.ctx.events, 'record');
   const repo = new HandOversRepo(db);
@@ -67,6 +71,9 @@ export function createHandOverDispatch() {
       threadId: `thr-${t}`,
       limit: 50,
     });
+  /** What the session's prompt line is made from. */
+  const peek = (session: string) =>
+    run(session, 'inbox.peek', threadHandlers(messaging)['inbox.peek'], {});
 
   /** The window hands the thread over. */
   const handOver = (t: number, sessionId = p): HandOverRow => {
@@ -166,6 +173,7 @@ export function createHandOverDispatch() {
     say,
     escalate,
     read,
+    peek,
     handOver,
     undo,
     insert,

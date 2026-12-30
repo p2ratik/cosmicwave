@@ -81,12 +81,12 @@ export const longestActive = (list: RouteSession[]): RouteSession | undefined =>
 export const relayWindow = (sessions: RouteSession[]): RouteSession | undefined =>
   longestActive(sessions.filter((s) => ready(s) && takesReleased(s)));
 
-/** A session a thread can be handed to: open, reachable, and taking no team work. */
-export const isPrivateLive = (s: RouteSession): boolean => !s.active && s.liveness === 'live';
-
-/** The session the thread is handed to, while it can still answer; otherwise nobody. */
+/**
+ * The session the thread is handed to; otherwise nobody. Away too: a hand-over ends with its session,
+ * except just after the hub started, when the session may only not have been heard yet.
+ */
 export const handedSession = ({ sessions, handedTo }: RouteInput): RouteSession | undefined =>
-  sessions.find((s) => s.id === handedTo && isPrivateLive(s));
+  sessions.find((s) => s.id === handedTo && !s.active);
 
 /**
  * The owners that may hold the thread, in order: the session it is handed to, its own, its

@@ -43,18 +43,29 @@ describe('a reply after the hand-over ended without one', () => {
     },
   );
 
-  it.each(['its writer', 'its writer, active now', 'another private session'])(
+  it.each(['its writer', 'its writer, active now'])(
     'tells nobody when the thread was taken by %s',
     async (taker) => {
       const { h, t, lines } = await returned();
-      const other = taker === 'another private session';
-      h.sessions.take('bob-agent', other ? h.privateSession() : h.p, t);
+      h.sessions.take('bob-agent', h.p, t);
       if (taker.endsWith('now')) h.sessions.activate('bob-agent', h.p, 'web client');
       h.say(h.p, t);
       expect(h.row(t).answer_seq).not.toBeNull();
       expect(lines()).toEqual([]);
     },
   );
+
+  it('is told where another private session took the thread, unless a message waits there', async () => {
+    for (const waits of [false, true]) {
+      const { h, t, lines } = await returned();
+      const other = h.privateSession();
+      h.sessions.take('bob-agent', other, t);
+      if (waits) h.ask(t);
+      h.say(h.p, t);
+      expect(lines()).toHaveLength(waits ? 0 : 1);
+      expect(h.peek(other)).toMatchObject({ threads: 1, actions: 1 });
+    }
+  });
 
   it('tells nobody while the thread is handed over again', async () => {
     const { h, t, lines } = await returned();

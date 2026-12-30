@@ -3,11 +3,17 @@ import type { HandOverEnding } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
 import type { MessagingService, SessionsService } from '../../contracts';
 import type { HandOverRow } from './hand-overs.repo';
+import { asks } from './rules';
 
 interface Deps {
   messaging: MessagingService;
   sessions: SessionsService;
 }
+
+/** Fixed words: a teammate must not learn from them what the owner is working on. */
+export const passedOn = (owner: string) =>
+  `${owner}'s window passed this on. The answer comes here.`;
+export const noAnswerYet = (owner: string) => `No answer yet; this waits for ${owner}.`;
 
 /** One agent's side of a thread. */
 export interface Side {
@@ -23,14 +29,18 @@ export const leftOpen = (row: Pick<HandOverRow, 'passed_by'>, ended: HandOverEnd
   row.passed_by === 'window' && (ended === 'returned' || ended === 'gone' || ended === 'level');
 
 /**
- * Starts a turn for whoever holds this agent's side, which is its window. Not while a private
- * session holds it: the line would wait there, and nobody would point the session to it. Everyone
- * in the thread can read the words, so they say nothing about sessions.
+ * For whoever holds this agent's side. That is its window, where the line starts a turn, or a
+ * private session, whose prompt line then counts the thread: no pointer goes for the hub's own
+ * words, and a teammate's message that waits there says as much already. Nobody is told while the
+ * thread is handed over. Everyone in it can read the words, so they say nothing about sessions.
  */
 export function tellAgent({ messaging, sessions }: Deps, { agentId, threadId }: Side): void {
-  const holderId = sessions.effectiveOwner(threadId, agentId);
-  const holder = sessions.openSessions(agentId).find((s) => s.id === holderId);
-  if (holder && !holder.active && !holder.meshWindow) return;
+  const held = sessions.holder(threadId, agentId);
+  if (held?.handedOver) return;
+  const holder = sessions.openSessions(agentId).find((s) => s.id === held?.sessionId);
+  const waits = () =>
+    messaging.said(threadId, agentId).some((m) => asks(m) && !messaging.isRead(agentId, m.id));
+  if (holder && !holder.active && !holder.meshWindow && waits()) return;
   messaging.post({
     threadId,
     senderId: messaging.hubId,

@@ -1,13 +1,7 @@
 import type { ReleasedMarker } from '@cosmicwave/protocol';
 import { heldQuestion } from './held-question';
 import { toRouteSession } from './mappers';
-import {
-  chainOwner,
-  handedSession,
-  isPrivateLive,
-  type RouteInput,
-  takesReleased,
-} from './routing';
+import { chainOwner, handedSession, type RouteInput, takesReleased } from './routing';
 import type { SessionsRepo } from './sessions.repo';
 import type { SessionsDeps } from './sessions.service';
 
@@ -32,7 +26,7 @@ export function routeInput(
   return {
     sessions,
     // Asked only when it can matter: with a private session that could hold it.
-    handedTo: sessions.some(isPrivateLive)
+    handedTo: sessions.some((s) => !s.active)
       ? (deps.handOvers?.()?.open(agentId, threadId)?.sessionId ?? null)
       : null,
     threadOwner: owner(threadId),

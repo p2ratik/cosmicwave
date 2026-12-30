@@ -1,5 +1,6 @@
 import { MINUTE_MS } from '@cosmicwave/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { JUST_STARTED_MS } from '../../testing/hand-over-dispatch';
 import { createHandOverHub, type HandOverHub } from '../../testing/hand-over-hub';
 import { leaveTeam } from '../../testing/harness';
 import { HandOversRepo, type PassedBy } from './hand-overs.repo';
@@ -31,6 +32,8 @@ async function handed(by: PassedBy = 'window') {
       dueAt: new Date(now.getTime() + 30 * MINUTE_MS).toISOString(),
     });
   };
+  h.clock.advance(JUST_STARTED_MS);
+  for (const id of [h.w, h.p]) h.sessions.touch('bob-agent', id);
   const t = h.thread();
   await pass(t);
   /** Time passes with both sessions there, then the hub ticks. */

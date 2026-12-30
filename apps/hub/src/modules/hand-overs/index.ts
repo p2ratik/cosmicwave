@@ -6,6 +6,8 @@ import { type HandOversDeps, HandOversService } from './service';
 /** The mesh window hands a teammate's question to a private session of the same agent. */
 export function createHandOversModule(ctx: HubContext, deps: HandOversDeps): HubModule<HandOvers> {
   const service = new HandOversService(ctx, deps);
+  // Nobody could answer while the hub was down.
+  service.refresh();
   return {
     service,
     handlers: handOverHandlers(service),

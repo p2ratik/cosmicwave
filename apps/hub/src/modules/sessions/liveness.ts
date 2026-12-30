@@ -50,22 +50,19 @@ export function backLive(ctx: HubContext, agentId: string, sessionId: string): v
 /**
  * Silent live sessions go away (they keep their work); away ones close after
  * `presence.ownershipGraceMinutes`, which releases what they owned. Sessions
- * closed for 30 days are deleted. Silence counts from `since`, when this hub started: it could hear
- * nobody before, and the first heartbeats come later than its first tick.
+ * closed for 30 days are deleted.
  */
 export function expireSessions(
   ctx: HubContext,
   repo: SessionsRepo,
   now: Date,
-  since: Date,
 ): { away: number; closed: number } {
   const { offlineAfterSeconds, ownershipGraceMinutes } = ctx.loaded.config.presence;
   const at = now.toISOString();
-  const heardFor = now.getTime() - since.getTime();
   const staleBefore = new Date(now.getTime() - offlineAfterSeconds * 1000).toISOString();
   const graceBefore = new Date(now.getTime() - ownershipGraceMinutes * 60_000).toISOString();
   const result = ctx.db.transaction(() => {
-    const stale = heardFor < offlineAfterSeconds * 1000 ? [] : repo.staleLive(staleBefore);
+    const stale = repo.staleLive(staleBefore);
     for (const row of stale) markAwayRecorded(ctx, repo, row.id, at);
     const expired = repo.awayBefore(graceBefore);
     for (const row of expired) releaseAndClose(ctx, repo, row.id, at);

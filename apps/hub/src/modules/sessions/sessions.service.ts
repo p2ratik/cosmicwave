@@ -48,11 +48,9 @@ export class SessionsServiceImpl implements SessionsService {
   readonly orphans: OrphanDecisions;
   readonly #ctx: HubContext;
   readonly #deps: SessionsDeps;
-  readonly #since: Date;
 
   constructor(ctx: HubContext, deps: SessionsDeps) {
     this.#ctx = ctx;
-    this.#since = ctx.clock.now();
     this.#deps = deps;
     this.repo = new SessionsRepo(ctx.db);
     this.orphans = new OrphanDecisions(ctx, this.repo, deps.messaging);
@@ -193,7 +191,7 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   expire(now: Date) {
-    return this.#changing(() => expireSessions(this.#ctx, this.repo, now, this.#since));
+    return this.#changing(() => expireSessions(this.#ctx, this.repo, now));
   }
 
   take(agentId: string, sessionId: string, threadId: number): { previous: string | null } {

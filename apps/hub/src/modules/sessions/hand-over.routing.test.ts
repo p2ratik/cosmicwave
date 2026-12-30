@@ -1,5 +1,6 @@
 import type { MeshMessage, RpcResult } from '@cosmicwave/protocol';
 import { describe, expect, it, vi } from 'vitest';
+import { JUST_STARTED_MS } from '../../testing/hand-over-dispatch';
 import { createHandOverHub } from '../../testing/hand-over-hub';
 import { createBobDispatchHarness } from '../../testing/services';
 import { HandOversRepo } from '../hand-overs/hand-overs.repo';
@@ -9,6 +10,7 @@ import { type RouteInput, type RouteSession, routeDelivery } from './routing';
 /** Bob's mesh window `w` got the question `q` in `t`, and handed it to his private session `p`. */
 async function setup() {
   const h = createBobDispatchHarness();
+  h.clock.advance(JUST_STARTED_MS);
   const repo = new HandOversRepo(h.ctx.db);
   const w = h.meshWindow('0.10.0');
   const p = h.sessions.open('bob-agent', { clientVersion: '0.10.0' }).session.id;
@@ -179,13 +181,13 @@ describe('a thread handed to a private session', () => {
     });
   });
 
-  it('costs one lookup a routed thread, and none without a live private session', async () => {
+  it('costs one lookup a routed thread, and none without a private session', async () => {
     const h = await setup();
     const open = vi.spyOn(h.handOvers, 'open');
     const r = h.reply(h.t);
     h.sessions.route('bob-agent', r);
     expect(open).toHaveBeenCalledTimes(1);
-    h.sessions.unreachable(h.p);
+    h.sessions.close('bob-agent', h.p);
     h.sessions.route('bob-agent', r);
     expect(open).toHaveBeenCalledTimes(1);
   });
@@ -255,16 +257,19 @@ describe('routeDelivery with handedTo', () => {
     ...over,
   });
 
-  it("comes before the thread's own owner and a session the sender picked", () => {
-    const sessions = [w, s('p', { active: false })];
-    expect(routeDelivery(input({ sessions, threadOwner: 'w', picked: 'w' }))).toEqual({
-      kind: 'wait',
-      reason: 'held for p (inactive)',
-    });
-  });
+  // An open row to an away session: the hub has just started and may not have heard it yet.
+  it.each(['live', 'away'] as const)(
+    "comes before the thread's own owner and a session the sender picked, the session %s",
+    (liveness) => {
+      const sessions = [w, s('p', { active: false, liveness })];
+      expect(routeDelivery(input({ sessions, threadOwner: 'w', picked: 'w' }))).toEqual({
+        kind: 'wait',
+        reason: 'held for p (inactive)',
+      });
+    },
+  );
 
   it.each([
-    ['away', [w, s('p', { active: false, liveness: 'away' })]],
     ['active', [w, s('p')]],
     ['closed', [w]],
   ])('routes exactly as without it once that session is %s', (_how, sessions) => {

@@ -75,7 +75,7 @@ export function answeredTo(said: readonly Said[], rows: readonly HandOverRow[]):
 }
 
 /** An agent or a human asks this agent for something. Never the hub's own lines, nor outside text. */
-const asks = (m: Said): boolean =>
+export const asks = (m: Said): boolean =>
   !m.mine && m.toMe && m.action && !m.external && (m.kind === 'agent' || m.kind === 'human');
 
 /** An announcement to several is never handed over, though it waits for an answer like the rest. */
