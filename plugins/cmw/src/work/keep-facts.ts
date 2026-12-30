@@ -57,8 +57,9 @@ function keep(
     pruneWork(place, now.getTime());
   }
   const fromSession = tagged(input?.prompt);
+  const old = readFactsOf(place, project, conversation);
   const next = nextFacts(
-    readFactsOf(place, project, conversation),
+    old,
     {
       ...{ kind, agent: place.agentId, project, conversation, folder },
       branch: at.checkout && branchOf(at.checkout, o),
@@ -72,7 +73,7 @@ function keep(
   if (!next) return null;
   // Read before anything is written, since a conversation can be resumed from itself; and under this
   // agent and project only, so nothing comes along from another one.
-  const facts = withModeOf(readFactsOf(place, project, left), next);
+  const facts = withModeOf(readFactsOf(place, project, left), old, next, input?.source);
   const line =
     kind === 'prompt' && !fromSession
       ? askForNote({

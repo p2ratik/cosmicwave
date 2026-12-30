@@ -986,10 +986,16 @@ function nextFacts(old, event, at) {
     modePid: mode === null ? null : claudePid
   };
 }
-function withModeOf(left, started2) {
+function takesMode(old, claudePid) {
+  if (!old) return false;
+  const last = modeOf(old);
+  return old.claudePid === claudePid || last !== null && last !== "plan";
+}
+function withModeOf(left, old, started2, source) {
   const { claudePid } = started2;
   const mode = left?.claudePid === claudePid ? modeOf(left) : null;
-  return mode === null ? started2 : { ...started2, mode, modePid: claudePid };
+  if (mode === null || source === "resume" && !takesMode(old, claudePid)) return started2;
+  return { ...started2, mode, modePid: claudePid };
 }
 
 // src/work/pin.ts
@@ -1162,8 +1168,9 @@ function keep(input, env, home, left) {
     pruneWork(place, now.getTime());
   }
   const fromSession = tagged(input?.prompt);
+  const old = readFactsOf(place, project, conversation);
   const next = nextFacts(
-    readFactsOf(place, project, conversation),
+    old,
     {
       ...{ kind, agent: place.agentId, project, conversation, folder },
       branch: at.checkout && branchOf(at.checkout, o),
@@ -1175,7 +1182,7 @@ function keep(input, env, home, left) {
     now
   );
   if (!next) return null;
-  const facts = withModeOf(readFactsOf(place, project, left), next);
+  const facts = withModeOf(readFactsOf(place, project, left), old, next, input?.source);
   const line = kind === "prompt" && !fromSession ? askForNote({
     facts,
     note: readNote(place, project, conversation),

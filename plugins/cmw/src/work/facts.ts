@@ -56,9 +56,24 @@ export function nextFacts(old: Facts | null, event: FactsEvent, at: Date): Facts
   };
 }
 
-/** The facts of a conversation that starts, with the mode its process last had in the one it left. */
-export function withModeOf(left: Facts | null, started: Facts): Facts {
+/** Whether a conversation resumed inside a running Claude Code goes on in that process's mode. One that
+ * ended in plan mode comes back in it, unless this process had it open before. */
+function takesMode(old: Facts | null, claudePid: number): boolean {
+  if (!old) return false;
+  const last = modeOf(old);
+  return old.claudePid === claudePid || (last !== null && last !== 'plan');
+}
+
+/** The facts of a conversation that starts, with the mode its process last had in the one it left. `old`
+ * are its own facts from before, which say whether it takes that mode. */
+export function withModeOf(
+  left: Facts | null,
+  old: Facts | null,
+  started: Facts,
+  source: unknown,
+): Facts {
   const { claudePid } = started;
   const mode = left?.claudePid === claudePid ? modeOf(left) : null;
-  return mode === null ? started : { ...started, mode, modePid: claudePid };
+  if (mode === null || (source === 'resume' && !takesMode(old, claudePid))) return started;
+  return { ...started, mode, modePid: claudePid };
 }

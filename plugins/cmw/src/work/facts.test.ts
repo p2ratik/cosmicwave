@@ -124,7 +124,7 @@ describe('withModeOf', () => {
 
   it('gives the mode of the conversation its process left, and nothing else of it', () => {
     const left = facts({ mode: 'plan', prompts: 9, folder: '/work/web', endedAt: ago(1) });
-    expect(withModeOf(left, started)).toEqual(facts({ mode: 'plan' }));
+    expect(withModeOf(left, null, started, 'clear')).toEqual(facts({ mode: 'plan' }));
   });
 
   it.each<[string, Facts | null]>([
@@ -133,6 +133,7 @@ describe('withModeOf', () => {
     ['its mode is not known', facts({ mode: null, modePid: null })],
     ['its mode was seen in another process', facts({ modePid: 5 })],
   ])('gives nothing when %s', (_what, left) => {
-    expect(withModeOf(left, started)).toEqual(started);
+    expect(withModeOf(left, facts(), started, 'clear')).toEqual(started);
+    expect(withModeOf(left, facts(), started, 'resume')).toEqual(started);
   });
 });

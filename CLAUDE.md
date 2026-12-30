@@ -408,9 +408,10 @@ Run `pnpm check` before calling anything done.
     beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.
   - The mode after `/clear` or `/resume` (`leftConversation` in `resume/claude-session.ts`,
-    `withModeOf` in `work/facts.ts`): the start's hook gives the new conversation the mode its process last
-    had. After a resume the process's own `sess-…json` must name the conversation it left, since a fresh
-    `claude --resume` looks the same. In doubt it is unknown until the first prompt.
+    `withModeOf` in `work/facts.ts`): the start's hook gives the new conversation the mode of its process's
+    last prompt, but not a resumed one that was last in plan mode or an unknown one, unless this process had
+    it open before. After a resume the process's own `sess-…json` must name the conversation it left, since
+    a fresh `claude --resume` looks the same. In doubt it is unknown until the first prompt.
   - The folder rule (`work/project.ts`): two sessions are in one project only when their roots are the
     same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.
   - The pin (`work/{pin,set-pin}.ts`): `/cmw:hand-over off|answer|follow`, typed alone in any session

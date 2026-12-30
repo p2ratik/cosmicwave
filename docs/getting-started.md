@@ -425,7 +425,9 @@ the asker to ask again under the thread that such a session holds, or, when none
 - A session you just started, `claude --resume` and `--continue` included, is asked only after its first
   prompt: until then the plugin doesn't know its permission mode. After `/clear` or `/resume` inside a running
   Claude Code it can be asked at once, by the mode you last prompted in there. After `/resume` that needs a
-  connection to the hub, and half a minute in the conversation before.
+  connection to the hub, and half a minute in the conversation before. A resumed conversation that was last in
+  plan mode, or whose last mode the plugin doesn't know, needs a prompt first, unless this Claude Code had it
+  open before.
 - A session with permission prompts off (bypass mode) is asked too, if you set `crossSessionInbound` to
   `accept`. Read [what that risks](security.md#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)
   first. `/cmw:hand-over off` turns handing over off on this laptop (below).

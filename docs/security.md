@@ -674,13 +674,14 @@ happens. With the marker set:
 - **The prompt and session-start hooks get 15 s and 30 s** (5 s before 0.10.0; `SessionEnd` still
   has 5, of which Claude Code gives a plugin's hook 1.5 by default: an end that is cut off leaves the
   session's facts without one). On a busy Windows laptop starting `node` alone took 2 to 3 s, and once
-  over 5. Past that Claude
-  Code prints "UserPromptSubmit hook … timed out" and goes on without the hook, so a prompt hook that is cut
-  off costs: the label of a verified pointer, and in the window the label that a cross-session message is
-  only data; the line about waiting messages; and the record of whose prompt it was, so the last one
+  over 5. Past that Claude Code prints "UserPromptSubmit hook … timed out" and goes on without the hook,
+  so a prompt hook that is cut off costs: the label of a verified pointer, and in the window
+  the label that a cross-session message is only data; the line about waiting messages; and the record of whose prompt it was, so the last one
   stands: a prompt the owner typed doesn't end the [answer hold](#the-answer-hold), and a pointer that
   comes after one starts none. A session-start hook that is cut off costs the window's rules,
-  which come again with `activate`.
+  which come again with `activate`. After an end by `/clear` or `/resume` it also leaves the last conversation's
+  record with its mark of whose turn it was, until the next prompt's hook. So a question is read without a
+  hold if the owner typed last and both that start's hook and the prompt hook of the pointer are cut off.
 
 **The Bash forms it passes.** Everything else asks in manual mode; in auto mode it goes to auto
 mode past the floor ([Auto mode in the window](#auto-mode-in-the-window)).
@@ -1144,8 +1145,9 @@ passes that session a pointer through Claude Code's cross-session messaging
     `hold` or `refuse` the question is handed over, the pointer is held or dropped, and the question
     comes back the same way.
 - **The mode after `/clear` or `/resume`.** Inside a running Claude Code the new conversation gets
-  the mode that process last had, from the conversation it left, so it can be asked before its first
-  prompt. That prompt then sets the mode as always.
+  the mode seen at that process's last prompt, from the conversation it left, so it can be asked before its
+  first prompt. That prompt then sets the mode as always. The exception is a resumed conversation that
+  was last seen in plan mode.
   - The start's own hook decides, from files on the laptop. The conversation it left is the one that
     `cc-<pid>.json` names before the start replaces it, and its facts must name this process as the one its
     mode was seen in. `/clear` comes only from a running process, so that is enough for it.
@@ -1153,6 +1155,11 @@ passes that session a pointer through Claude Code's cross-session messaging
     after a resume the process's MCP server must also have followed that conversation: its private
     session record (`sess-…json`), at most two minutes old, has to name this process and exactly the
     conversation it left.
+  - Claude Code [documents](https://code.claude.com/docs/en/sessions#permission-mode-on-resume) that a
+    conversation goes on in the current mode after `/resume`, except that one that ended in plan mode comes
+    back in plan mode, unless it was open before in the same run. So a resumed conversation takes the
+    process's mode only if its own facts name this process, or say that it was last in a known mode other
+    than plan. Without facts, or with an unknown mode, it needs a prompt.
   - Never the mode the resumed conversation had before, and nothing from another process, agent or
     project. A fresh start, `claude --resume` and `--continue` included, still needs a prompt. So does a
     conversation whose process had no prompt yet, one started by `/branch`, and whatever is in doubt: after
@@ -1161,10 +1168,19 @@ passes that session a pointer through Claude Code's cross-session messaging
   - **Residual: a process id used again.** When Claude Code was killed, and within two minutes a fresh
     `claude --resume` gets the same process id, it can pass for the old one until its first prompt. For
     `/clear` it takes more: a new process with an old id whose own start was not recorded, cleared before
-    its first prompt.
-  - **Residual: a mode changed by a key press since the last prompt is not seen,** as in any session. After
-    `/clear` or `/resume` that holds until the new conversation's first prompt, so a session switched
-    to plan or bypass mode in between can still be asked by the old mode's rule.
+    its first prompt. And a conversation that an earlier process with the same id left in plan mode counts as
+    open before in this one.
+  - **Residual: a start whose hook was cut off** after it wrote the conversation's record and before its
+    facts. A conversation this process visited earlier then keeps its old mode, and the next `/clear`
+    carries that on.
+  - **Residual: a conversation that entered plan mode after its last recorded prompt.** Its facts name the
+    mode before, so when it is resumed it counts as in the process's mode while it is in plan mode.
+  - **Residual: a mode changed since the last recorded prompt is not seen,** as in any session. A key press
+    changes it, and approving a plan does too. After `/clear` or `/resume` that holds until the new
+    conversation's first prompt, so a session switched to plan or bypass mode in between can still be asked
+    by the old mode's rule.
+  - **Assumed, not seen:** that the mode stays the same over `/clear`. Claude Code's pages on
+    hooks and sessions don't say.
 - **A hand-over's pointer that already went is not refused later.** The hub sends open pointers again
   after a restart. For one the guard has passed, the answer is then `already forwarded`, without these
   checks: a refusal would give the question back to the window while the session answers it. One not

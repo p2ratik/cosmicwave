@@ -14,9 +14,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
-async function run(hook_event_name: string, session_id: string, more: object) {
+async function run(hook_event_name: string, session_id: string, more: object, pid = '4242') {
   const cwd = join(base, 'web');
-  const env = { CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent', CLAUDE_PID: '4242' };
+  const env = { CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent', CLAUDE_PID: pid };
   const input = JSON.stringify({ hook_event_name, session_id, cwd, ...more });
   const { status } = await runHook(base, input, { ...env, CLAUDE_PROJECT_DIR: cwd });
   expect(status).toBe(0);
@@ -45,7 +45,10 @@ it.each<[string, string, (how: string) => Promise<unknown>]>([
       ...{ threads: 0, from: [], updatedAt: new Date().toISOString() },
     };
     const file = join(base, 'data', 'sess-mesh-bob-agent-s-aaaaaaaaaaaa.json');
-    if (typed === '/resume') writeFileSync(file, JSON.stringify(server));
+    if (typed === '/resume') {
+      writeFileSync(file, JSON.stringify(server));
+      await run('UserPromptSubmit', B, { prompt: 'hi', permission_mode: 'default' }, '77');
+    }
     await go(typed.slice(1));
     const record = JSON.parse(readFileSync(join(base, 'data', 'cc-4242.json'), 'utf8'));
     expect(record).toMatchObject({ session_id: B, owner: false });

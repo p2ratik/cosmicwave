@@ -34,12 +34,14 @@ with the owner's permission mode and sign-ins.
   it, the session's process and permission mode, and the laptop's pin. A refusal tells the hub nothing
   about the session.
 - **The mode comes from a prompt.** Claude Code names it only there, so a session is asked after its first
-  prompt. After `/clear` or `/resume` in a running Claude Code it is asked at once, by the mode that process
-  last had. The start's hook reads which conversation the process left. A fresh `claude --resume` looks the
-  same as `/resume`, so after a resume the process's own server must have followed that conversation; in
-  doubt the mode is unknown. The end of the left conversation is no proof: Claude Code may cut that hook
-  off after 1.5 s, about what `node` takes to start on a busy Windows laptop. The price: a mode changed by
-  a key press since is not seen until the next prompt.
+  prompt. After `/clear` or `/resume` in a running Claude Code it is asked at once, by the mode seen at
+  that process's last prompt. The exception is a resumed conversation that was last in plan mode, or whose
+  last mode is not known: Claude Code brings plan mode back with it. The start's hook reads which
+  conversation the process left. A fresh `claude --resume` looks the same as `/resume`, so after a resume
+  the process's own server must have followed that conversation; in doubt the mode is unknown. The end of
+  the left conversation is no proof: Claude Code may cut that hook off after 1.5 s, about what `node`
+  takes to start on a busy Windows laptop. The price: a mode changed since that prompt is not seen until
+  the next one.
 - **The path is the reply pointer's** (ADR 0009, part 3): the fixed text, forwarded once, past the same
   guard. The window adds no words. When a hand-over ends, the hub has a pointer not yet sent withdrawn.
 - **The thread stays the window's.** Answering claims nothing; only `/cmw:take` moves it. While a
