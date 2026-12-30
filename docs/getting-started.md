@@ -447,7 +447,7 @@ mesh window is set up.
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
 - They are for your own mesh window, which reads them to choose who gets a question (above). It sees only
   sessions in or below the folder it was started in ([which folder to choose](#your-mesh-window)). To
-  find them it reads the facts of all your sessions on this laptop, and only those sessions' notes.
+  find them it reads the facts of all your sessions on this laptop, and the notes only of the sessions it lists.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 

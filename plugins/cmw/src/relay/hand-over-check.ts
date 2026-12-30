@@ -10,8 +10,8 @@ import type { WindowRelayDeps } from './window-relay';
 
 /**
  * What only this laptop knows about a hand-over to the session of this fresh record: the pin, that
- * its folder counts for the window, and that the session is there in a mode that may be asked. All of it is read now, at each
- * pointer. Null when the pointer may go, else the check that failed.
+ * its folder counts for the window, and that the session is there in a mode that may be asked. All
+ * of it is read now, at each pointer. Null when the pointer may go, else the check that failed.
  */
 export function handOverRefusal(
   record: LocalSession,

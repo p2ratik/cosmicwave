@@ -1259,7 +1259,7 @@ the disk really has them, then compared part by part, exactly as the disk spells
 | The session's folder | Counts |
 | --- | --- |
 | In the checkout the window was started in, wherever in it the window or the session is | Yes |
-| A repository below the window's folder, a submodule or a clone inside its checkout included | Yes |
+| A repository below the window's folder, a submodule or a clone inside its checkout included | Yes, but `task_get` can't read a submodule's origin, so a session in one is missing from its count |
 | Beside the window's folder, or above it | No |
 | A link or junction | By where it leads: out of the window's folder no, into it yes |
 | A substituted drive (`subst`) or a short name (`LONGNA~1`) | As the folder it stands for |
