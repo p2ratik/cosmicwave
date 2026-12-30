@@ -48,10 +48,10 @@ describe('what other modules ask about a hand-over', () => {
   it("notes a read on that session's open row, and on no other session's", () => {
     const { handOvers, t, pass, readSeq } = setup();
     const { id, message_seq: seq } = pass();
-    handOvers.read('bob-agent', 's-window', t, seq);
-    handOvers.read('alice-agent', 's-private', t, seq);
+    handOvers.read('bob-agent', 's-window', t, seq, null);
+    handOvers.read('alice-agent', 's-private', t, seq, null);
     expect(readSeq(id)).toBe(0);
-    handOvers.read('bob-agent', 's-private', t, seq);
+    handOvers.read('bob-agent', 's-private', t, seq, null);
     expect(readSeq(id)).toBe(seq);
   });
 
@@ -62,7 +62,7 @@ describe('what other modules ask about a hand-over', () => {
     const late = pass();
     repo.close(late.id, 'gone', AT);
     const others = pass('s-other');
-    handOvers.read('bob-agent', 's-private', t, others.message_seq);
+    handOvers.read('bob-agent', 's-private', t, others.message_seq, null);
     expect([early, late, others].map((r) => readSeq(r.id))).toEqual([0, others.message_seq, 0]);
   });
 
@@ -70,7 +70,7 @@ describe('what other modules ask about a hand-over', () => {
     const { handOvers, h, repo, t, pass, readSeq } = setup();
     const answered = pass();
     repo.close(answered.id, 'answered', AT, answered.message_seq + 1);
-    handOvers.read('bob-agent', 's-private', t, answered.message_seq + 2);
+    handOvers.read('bob-agent', 's-private', t, answered.message_seq + 2, null);
     expect(readSeq(answered.id)).toBe(0);
     for (const ended of ['returned', null]) {
       const row = pass();
@@ -79,7 +79,7 @@ describe('what other modules ask about a hand-over', () => {
         id: row.id,
         seq: row.message_seq + 1,
       });
-      handOvers.read('bob-agent', 's-private', t, row.message_seq);
+      handOvers.read('bob-agent', 's-private', t, row.message_seq, null);
       expect(readSeq(row.id)).toBe(0);
     }
   });

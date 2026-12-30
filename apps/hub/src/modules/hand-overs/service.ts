@@ -102,9 +102,15 @@ export class HandOversService implements HandOvers {
   /**
    * Noted on the session's last row there, ended or not: it may read late, and still answer. Never
    * once a word of this agent is on the row: that would seem to answer what was read only after it.
-   * Nor when messages below the page were not shown to it (`leavesNoGap`).
+   * Nor when something below the page still waits (`leavesNoGap`).
    */
-  read(agentId: string, sessionId: string, threadId: number, seq: number, below?: Below): void {
+  read(
+    agentId: string,
+    sessionId: string,
+    threadId: number,
+    seq: number,
+    below: Below | null,
+  ): void {
     const rows = this.#repo.of(agentId, threadId);
     const row = rows.findLast((r) => r.session_id === sessionId);
     if (row?.answer_seq !== null) return;

@@ -3,7 +3,8 @@ import type { HubContext } from '../../context';
 import type { Said } from '../../contracts';
 import { decidesFor } from './decides';
 
-const NEWEST = 200;
+/** `saidIn` looks at no more than a thread's newest messages. */
+export const SAID_NEWEST = 200;
 
 type SaidRow = Pick<Said, 'seq' | 'id' | 'at' | 'from' | 'messageKind' | 'status'> &
   Record<'toMe' | 'action' | 'external', number>;
@@ -22,7 +23,7 @@ export function saidIn(
          m.trust = 'external' AS external,
          EXISTS (SELECT 1 FROM json_each(m.recipients) r WHERE r.value = $agentId) AS toMe,
          NOT EXISTS (SELECT 1 FROM json_each(m.status_for) s WHERE s.value = $agentId) AS "action"
-       FROM messages m WHERE m.thread_id = $threadId ORDER BY m.seq DESC LIMIT ${NEWEST}`,
+       FROM messages m WHERE m.thread_id = $threadId ORDER BY m.seq DESC LIMIT ${SAID_NEWEST}`,
       { threadId, agentId },
     )
     .reverse()

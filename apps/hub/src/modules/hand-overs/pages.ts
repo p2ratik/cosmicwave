@@ -1,21 +1,27 @@
 /** Whether a page of a thread that a private session read may count as read. Pure: no I/O. */
 import type { Below, Said } from '../../contracts';
+import { SAID_NEWEST } from '../messaging/said';
 import type { HandOverRow } from './hand-overs.repo';
-import { answeredTo } from './rules';
+import { answeredTo, unanswered } from './rules';
 
 /**
  * A read is one place in the thread, so noting a page's newest message says that everything under it
- * was shown too. That holds only if the newest message below the page either was shown to the
- * session before (`read_seq`), or neither waits to be delivered (this agent has read as far) nor
- * waits for an answer (this agent has answered as far). Reading alone is not enough: the session's
- * answer would then also answer an older question that only the window had seen.
+ * was dealt with too. So nothing below the page that the session was not shown before (`read_seq`)
+ * may still wait: not to be delivered (this agent has read as far), nor for this agent's answer,
+ * because the session's answer would then also answer a question that only the window had seen.
+ * What others said to each other there, or what was answered, is no gap.
  */
 export function leavesNoGap(
-  below: Below | undefined,
+  below: Below | null,
   row: Pick<HandOverRow, 'read_seq'>,
   said: readonly Said[],
   rows: readonly HandOverRow[],
 ): boolean {
-  if (!below || below.seq <= row.read_seq) return true;
-  return below.read && below.seq <= answeredTo(said, rows);
+  if (below === null || below.seq <= row.read_seq) return true;
+  if (!below.read) return false;
+  const answered = answeredTo(said, rows);
+  const oldest = said.length < SAID_NEWEST ? 0 : (said[0]?.seq ?? 0);
+  // An open question older than `said` could be hidden: then only what was answered is no gap.
+  if (answered < oldest) return below.seq <= answered;
+  return !unanswered(said, rows).some((m) => m.seq > row.read_seq && m.seq <= below.seq);
 }

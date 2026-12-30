@@ -15,10 +15,16 @@ export interface HandOvers {
   /** Whether the thread was ever handed over, however that ended. */
   ever(agentId: string, threadId: number): boolean;
   /**
-   * The session was shown a page of the thread that ends with the message at `seq`. `below` is left
-   * out only when the page begins with the thread's first message. Noted only when it leaves no gap.
+   * The session was shown a page of the thread that ends with the message at `seq`; `below` is
+   * null when the page begins with the thread's first message. Noted only when it leaves no gap.
    */
-  read(agentId: string, sessionId: string, threadId: number, seq: number, below?: Below): void;
+  read(
+    agentId: string,
+    sessionId: string,
+    threadId: number,
+    seq: number,
+    below: Below | null,
+  ): void;
   /** The session posted in the thread. */
   posted(
     agentId: string,

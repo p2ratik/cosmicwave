@@ -65,7 +65,7 @@ function notePage(
   if (session === null || !first || !last) return;
   const seq = messaging.messages.recent(threadId, 1, first.seq)[0]?.seq;
   const cursor = messaging.reads.cursor(threadId, actor.id) ?? 0;
-  const below = seq === undefined ? undefined : { seq, read: seq <= cursor };
+  const below = seq === undefined ? null : { seq, read: seq <= cursor };
   messaging.pageRead(actor.id, session, threadId, last.seq, below);
 }
 

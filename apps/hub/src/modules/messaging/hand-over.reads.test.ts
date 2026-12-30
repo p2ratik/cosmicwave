@@ -203,4 +203,90 @@ describe('how far the session is noted to have read', () => {
     expect(messages[0]?.id).toBe(missed.id);
     expect(noted()).toBeGreaterThan(missed.seq);
   });
+
+  // `system` only skips the limits.
+  const answered = (t: number) =>
+    h.messaging.post({
+      threadId: t,
+      senderId: 'bob-agent',
+      kind: 'reply',
+      body: 'done',
+      system: true,
+    });
+  const amongOthers = (t: number, count: number) => {
+    for (let i = 0; i < count; i++) h.ask(t, { to: ['carol-agent'], system: true });
+  };
+  /** The window read all of the thread, and handed its newest question over. */
+  const passNewest = async (t: number) => {
+    const q = h.ask(t, { system: true });
+    h.messaging.markRead('bob-agent', [q.id]);
+    await h.handOver(t, { sessionId: h.p });
+    return q;
+  };
+
+  it('what others said to each other below the page is no gap', async () => {
+    const t = h.thread();
+    h.ask(t);
+    answered(t);
+    amongOthers(t, 35);
+    const q = await passNewest(t);
+    const { messages } = await read(t, h.p, { limit: 30 });
+    expect(messages.map((m) => m.id)).toContain(q.id);
+    expect(noted()).toBeGreaterThan(q.seq);
+  });
+
+  it('an older question nobody answered, below what others said, is a gap until it is shown', async () => {
+    const t = h.thread();
+    h.ask(t);
+    answered(t);
+    h.ask(t);
+    amongOthers(t, 35);
+    const q = await passNewest(t);
+    await read(t, h.p, { limit: 30 });
+    expect(noted()).toBe(0);
+    await read(t, h.p, { limit: 200 });
+    expect(noted()).toBeGreaterThan(q.seq);
+  });
+
+  it('an open question the session was shown on an earlier page is no gap', async () => {
+    const t = h.thread();
+    h.ask(t);
+    const after = h.ask(t, { to: ['carol-agent'] });
+    amongOthers(t, 35);
+    const q = await passNewest(t);
+    await read(t, h.p, { beforeId: after.id });
+    expect(noted()).toBeLessThan(after.seq);
+    await read(t, h.p, { limit: 30 });
+    expect(noted()).toBeGreaterThan(q.seq);
+  });
+
+  it('in a thread longer than the hub looks back, an old open question is a gap', async () => {
+    const t = h.thread();
+    h.ask(t);
+    amongOthers(t, 210);
+    await passNewest(t);
+    await read(t, h.p, { limit: 200 });
+    expect(noted()).toBe(0);
+  });
+
+  it('in such a thread, an answer within the part looked at shows that nothing older is open', async () => {
+    const t = h.thread();
+    h.ask(t);
+    amongOthers(t, 100);
+    answered(t);
+    amongOthers(t, 110);
+    const q = await passNewest(t);
+    await read(t, h.p, { limit: 30 });
+    expect(noted()).toBeGreaterThan(q.seq);
+  });
+
+  it('in such a thread, an answer older than that part is not seen, so the page counts for nothing', async () => {
+    const t = h.thread();
+    h.ask(t);
+    answered(t);
+    amongOthers(t, 210);
+    await passNewest(t);
+    await read(t, h.p, { limit: 200 });
+    expect(noted()).toBe(0);
+  });
 });
