@@ -17,28 +17,44 @@ export const QUIET_MS = 2 * 3_600_000;
 const isAnswer = (m: Said): boolean =>
   m.mine && m.messageKind !== 'escalation' && m.status !== 'working' && m.status !== 'info';
 
-/** How far the message that closed a row answers; 0 when none did, or when it answers nothing. */
+/**
+ * How far the message in `answer_seq` answers: the one that closed the row, or the session's late
+ * reply after the row had ended without one. Never further than its writer is known to have seen.
+ */
 function reach(row: HandOverRow): number {
   if (row.answer_seq === null) return 0;
-  // A read noted after the answer must not stretch it over what came later.
-  if (row.ended === 'answered') return Math.min(row.read_seq, row.answer_seq);
-  // The window chose that session for this one message. What the hub passed on, no window has seen.
-  if (row.ended === 'declined') return row.passed_by === 'window' ? row.message_seq : 0;
-  return row.answer_seq;
+  switch (row.ended) {
+    case 'answered':
+      // A read noted after the answer must not stretch it over what came later.
+      return Math.min(row.read_seq, row.answer_seq);
+    case 'declined':
+    case 'window':
+      // The window had seen the message it handed over. No window has seen what the hub passed on,
+      // nor, in either case, what waited for the private session meanwhile.
+      return row.passed_by === 'window' ? row.message_seq : 0;
+    default:
+      // Late: at most the question it was given, and only when it had read that.
+      return Math.min(row.message_seq, row.read_seq);
+  }
 }
 
+/** Whether `answer_seq` closed the row; after any other ending it is a late reply. */
+const closedByWord = (row: HandOverRow): boolean =>
+  row.ended === 'answered' || row.ended === 'declined' || row.ended === 'window';
+
 /**
- * Whether the agent wrote `m` while the row was open. By place, not by the row's own time: a row is
- * made for a message nobody has answered, so a word written just before the row did not answer it.
+ * Whether the agent wrote `m` while the row was open. It opened, for this, with its message and not
+ * at its own time: a row is made for a message nobody has answered, so a word written just before
+ * the row did not answer it.
  */
 const during = (row: HandOverRow, m: Said): boolean =>
   m.seq > row.message_seq &&
-  (row.answer_seq !== null
+  (closedByWord(row) && row.answer_seq !== null
     ? m.seq < row.answer_seq
     : row.ended_at === null || Date.parse(m.at) < Date.parse(row.ended_at));
 
 /**
- * The place in the thread up to which this agent has answered; 0 for nowhere. A message that closed
+ * The place in the thread up to which this agent has answered; 0 for nowhere. A message recorded on
  * a row reaches as far as `reach` says. One written while a row was open, and that did not close it,
  * is an afterthought and answers nothing. Any other answer reaches its own place.
  *
@@ -46,9 +62,9 @@ const during = (row: HandOverRow, m: Said): boolean =>
  * answers one question and has not noticed the next, both count as answered.
  */
 export function answeredTo(said: readonly Said[], rows: readonly HandOverRow[]): number {
-  const closing = new Set(rows.map((r) => r.answer_seq));
+  const recorded = new Set(rows.map((r) => r.answer_seq));
   const free = said.filter(
-    (m) => isAnswer(m) && !closing.has(m.seq) && !rows.some((r) => during(r, m)),
+    (m) => isAnswer(m) && !recorded.has(m.seq) && !rows.some((r) => during(r, m)),
   );
   return Math.max(0, ...rows.map(reach), ...free.map((m) => m.seq));
 }
@@ -56,6 +72,9 @@ export function answeredTo(said: readonly Said[], rows: readonly HandOverRow[]):
 /** An agent or a human asks this agent for something. Never the hub's own lines, nor outside text. */
 const asks = (m: Said): boolean =>
   !m.mine && m.toMe && m.action && !m.external && (m.kind === 'agent' || m.kind === 'human');
+
+/** An announcement to several is never handed over, though it waits for an answer like the rest. */
+const canPass = (m: Said): boolean => asks(m) && m.messageKind !== 'broadcast';
 
 /** What still waits for this agent's answer, oldest first; its owner's own word is among it. */
 export function unanswered(said: readonly Said[], rows: readonly HandOverRow[]): Said[] {
@@ -117,7 +136,7 @@ export function refusal(facts: HandOverFacts): string | null {
   const { sessions, holder, said, rows } = facts;
   const caller = sessions.find((s) => s.id === facts.callerId);
   if (!caller?.active || !caller.meshWindow) {
-    return 'Only the active mesh window can hand a thread over, so answer here or ask your human.';
+    return 'Only the active mesh window can hand a thread over, so leave this thread to it or ask your human.';
   }
   if (facts.level === 'off') {
     return 'Handing over is turned off for this team, so answer yourself or ask your human.';
@@ -133,12 +152,12 @@ export function refusal(facts: HandOverFacts): string | null {
   if (holder !== null && holder !== caller.id) {
     return 'Another open session of your human holds this thread, so leave the answer to that session.';
   }
-  const newest = unanswered(said, rows).at(-1);
+  const newest = unanswered(said, rows).filter(canPass).at(-1);
   if (!newest) {
-    return 'No message here still waits for your answer, so there is nothing to hand over.';
+    return 'The hub finds no message here that can still be handed over, so answer anything that is still open yourself or ask your human.';
   }
   if (rows.some((r) => r.passed_by === 'window' && r.message_seq === newest.seq)) {
-    return 'You already handed over this message once, so now answer it yourself or ask your human.';
+    return 'You already chose a session for this message once, so now answer it yourself or ask your human.';
   }
   if (!isAtLeast(caller.clientVersion, HAND_OVER_MIN_VERSION)) {
     return "This window's plugin is too old to hand over, so ask your human to update it and restart the window.";
@@ -202,7 +221,7 @@ export function followUp(facts: FollowUpFacts): Said | null {
   );
   if (!carrier) return null;
 
-  const open = facts.batch.filter((m) => asks(m) && m.seq > reach(last));
+  const open = facts.batch.filter((m) => canPass(m) && m.seq > reach(last));
   const [oldest] = open;
   if (!oldest) return null;
   // At exactly QUIET_MS it still follows.

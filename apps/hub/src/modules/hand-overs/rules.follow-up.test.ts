@@ -41,6 +41,10 @@ describe('followUp()', () => {
     expect(next({ batch: [theirs(3), theirs(4), info] })).toBe(4);
   });
 
+  it('a broadcast among them is not what the row is for', () => {
+    expect(next({ batch: [theirs(3), theirs(4, { messageKind: 'broadcast' })] })).toBe(3);
+  });
+
   it('a message that came while the answer was written follows', () => {
     const slow = { ...last, answer_seq: 4, ended_at: minute(4) };
     expect(next({ last: slow, batch: [theirs(3)] })).toBe(3);
@@ -133,6 +137,7 @@ describe('followUp()', () => {
 
   it.each([
     ['a progress report', theirs(3, { action: false, status: 'working' })],
+    ['a broadcast', theirs(3, { messageKind: 'broadcast' })],
     ["the hub's own line", theirs(3, { from: 'mesh-hub', kind: 'service' })],
     ['a message to somebody else', theirs(3, { toMe: false })],
     ["this agent's own message", ours(3)],
