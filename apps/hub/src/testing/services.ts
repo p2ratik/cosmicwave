@@ -97,6 +97,7 @@ export function createDispatchHarness(): DispatchHarness {
   // Built once the services it routes with exist; the outbox only calls it on flush.
   let dispatcher: SessionDispatcher | null = null;
   let sessionsService: SessionsService | undefined;
+  let handOverService: HandOvers | undefined;
   const h = createServiceHarness(undefined, {
     mayTakeUnowned: takeUnownedReader(() => sessionsService),
     delivery: {
@@ -111,6 +112,7 @@ export function createDispatchHarness(): DispatchHarness {
     presence: h.presence,
     locate: () => null,
     threadOf: () => null,
+    handedTo: (agentId, threadId) => handOverService?.open(agentId, threadId)?.sessionId ?? null,
     transport,
   }).service;
   sessionsService = sessions;
@@ -119,6 +121,7 @@ export function createDispatchHarness(): DispatchHarness {
     sessions,
     control: h.control,
   }).service;
+  handOverService = handOvers;
   h.presence.setReadyReader((id) => sessions.reach(id));
   h.messaging.setOwnerReader(ownerReader(sessions));
   h.messaging.setReleasedReader((...read) => sessions.readReleased(...read));

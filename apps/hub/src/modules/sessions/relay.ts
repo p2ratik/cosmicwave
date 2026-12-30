@@ -49,7 +49,10 @@ export function relayTarget({
   };
 }
 
-/** `relayTarget` over the thread as routing sees it now (the same task ref as `route`). */
+/**
+ * `relayTarget` over the thread as routing sees it now (the same task ref as `route`). None for a
+ * thread that is handed over: a hand-over has its own pointer, and a second would repeat it.
+ */
 export function relayFor(
   repo: SessionsRepo,
   deps: SessionsDeps,
@@ -58,6 +61,7 @@ export function relayFor(
 ): RelayTarget | null {
   const taskId = message.refs.taskId ? parseId('task', message.refs.taskId) : null;
   const input = routeInput(repo, deps, agentId, internalId('thread', message.threadId), taskId);
+  if (input.handedTo) return null;
   return relayTarget({
     message,
     holder: chainOwner(input)?.session.id ?? null,

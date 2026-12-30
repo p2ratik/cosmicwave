@@ -1,7 +1,13 @@
 import type { ReleasedMarker } from '@cosmicwave/protocol';
 import { heldQuestion } from './held-question';
 import { toRouteSession } from './mappers';
-import { chainOwner, type RouteInput, takesReleased } from './routing';
+import {
+  chainOwner,
+  handedSession,
+  isPrivateLive,
+  type RouteInput,
+  takesReleased,
+} from './routing';
 import type { SessionsRepo } from './sessions.repo';
 import type { SessionsDeps } from './sessions.service';
 
@@ -22,8 +28,11 @@ export function routeInput(
   const parentOwner = owner(thread.parentId);
   // Read only when it can matter: with a parent owner to hold the question.
   const opening = parentOwner === null ? null : deps.messaging.opening(threadId);
+  const sessions = repo.listLive(agentId).map(toRouteSession);
   return {
-    sessions: repo.listLive(agentId).map(toRouteSession),
+    sessions,
+    // Asked only when it can matter: with a private session that could hold it.
+    handedTo: sessions.some(isPrivateLive) ? (deps.handedTo?.(agentId, threadId) ?? null) : null,
     threadOwner: owner(threadId),
     parentOwner,
     taskOwner: task && task.threadId !== threadId ? owner(task.threadId) : null,
@@ -32,6 +41,21 @@ export function routeInput(
     released: null,
     heldQuestion: opening !== null && heldQuestion(thread, opening),
   };
+}
+
+/** The session that holds the thread for the agent now, and whether by a hand-over. */
+export function threadHolder(
+  repo: SessionsRepo,
+  deps: SessionsDeps,
+  agentId: string,
+  threadId: number,
+): { sessionId: string; handedOver: boolean } | null {
+  const input = routeInput(repo, deps, agentId, threadId, deps.messaging.thread(threadId).taskId);
+  const owner = chainOwner(input);
+  // The session it is handed to comes first in the chain, so if there is one, it is the owner here.
+  return owner
+    ? { sessionId: owner.session.id, handedOver: handedSession(input) !== undefined }
+    : null;
 }
 
 /** Only an unowned thread whose latest releaser closed private had an asker that's gone. */

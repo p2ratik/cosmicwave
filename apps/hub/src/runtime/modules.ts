@@ -53,7 +53,8 @@ export interface BuiltModules {
  * Builds every module in dependency order. Enrollment comes first because it
  * sets `ctx.index`. Cycles (control needs counts from later modules; presence
  * needs task load and sessions; messaging checks session picks; sessions locate
- * tasks and plans) are closed with callbacks that only run after construction.
+ * tasks and plans, and ask what is handed over) are closed with callbacks that
+ * only run after construction.
  */
 export function buildModules(
   ctx: HubContext,
@@ -70,6 +71,7 @@ export function buildModules(
   let tasks: TaskService | null = null;
   let planning: PlanningService | null = null;
   let presenceService: PresenceService | null = null;
+  let handOverService: HandOvers | null = null;
 
   const enrollment = createEnrollmentModule(ctx, {
     kick: nats.kick,
@@ -98,6 +100,7 @@ export function buildModules(
     presence: presence.service,
     locate: (taskId) => tasks?.locate(taskId) ?? null,
     threadOf: (planId) => planning?.threadOf(planId) ?? null,
+    handedTo: (agentId, threadId) => handOverService?.open(agentId, threadId)?.sessionId ?? null,
     transport: nats.sessionTransport ?? null,
   });
   sessions = sessionsModule.service;
@@ -110,6 +113,7 @@ export function buildModules(
     sessions,
     control: control.service,
   });
+  handOverService = handOvers.service;
   const leases = createLeaseModule(ctx);
   const taskModule = createTaskModule(ctx, {
     messaging: messaging.service,

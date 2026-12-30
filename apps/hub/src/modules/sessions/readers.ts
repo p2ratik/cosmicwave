@@ -25,17 +25,25 @@ export function takeUnownedReader(
 
 /**
  * The thread owner as messaging sees it: the effective owner session, whether it is active and
- * away, and whether it holds only a teammate's question (inactive, and not the thread's own owner).
+ * away, whether the thread is handed to it, and whether it holds only a question (inactive, and not
+ * the thread's own owner).
  */
 export function ownerReader(
   sessions: SessionsService,
 ): (threadId: number, agentId: string) => ThreadOwner | null {
   return (threadId, agentId) => {
-    const sessionId = sessions.effectiveOwner(threadId, agentId);
-    if (sessionId === null) return null;
+    const holder = sessions.holder(threadId, agentId);
+    if (holder === null) return null;
+    const { sessionId, handedOver } = holder;
     // Owners are never closed: closing a session releases what it owns.
     const { active, liveness } = sessions.verify(agentId, sessionId);
     const question = !active && sessions.ownerOf(threadId, agentId) !== sessionId;
-    return { sessionId, active, liveness: liveness === 'away' ? 'away' : 'live', question };
+    return {
+      sessionId,
+      active,
+      liveness: liveness === 'away' ? 'away' : 'live',
+      question,
+      handedOver,
+    };
   };
 }

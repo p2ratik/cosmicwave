@@ -23,8 +23,8 @@ import { OrphanDecisions } from './orphans';
 import { claimThread } from './ownership';
 import { recordClaims } from './record-claims';
 import { type RelayTarget, relayFor } from './relay';
-import { releasedForRead, releasedMarker, routeInput } from './route-input';
-import { chainOwner, type Route, type RouteSession, routeDelivery } from './routing';
+import { releasedForRead, releasedMarker, routeInput, threadHolder } from './route-input';
+import { type Route, type RouteSession, routeDelivery } from './routing';
 import { type SessionRow, SessionsRepo } from './sessions.repo';
 import { type Adopted, adoptAwayWindows, logAdopted } from './takeover';
 
@@ -33,6 +33,8 @@ export interface SessionsDeps {
   /** Late-bound: the task and planning modules are built after this one. */
   locate(taskId: number): { threadId: number; repo: string | null } | null;
   threadOf(planId: number): number | null;
+  /** The session the agent's thread is handed to now; without it nothing is handed over. */
+  handedTo?(agentId: string, threadId: number): string | null;
 }
 
 /**
@@ -159,9 +161,11 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   effectiveOwner(threadId: number, agentId: string): string | null {
-    const { taskId } = this.#deps.messaging.thread(threadId);
-    const input = routeInput(this.repo, this.#deps, agentId, threadId, taskId);
-    return chainOwner(input)?.session.id ?? null;
+    return this.holder(threadId, agentId)?.sessionId ?? null;
+  }
+
+  holder(threadId: number, agentId: string) {
+    return threadHolder(this.repo, this.#deps, agentId, threadId);
   }
 
   /**
