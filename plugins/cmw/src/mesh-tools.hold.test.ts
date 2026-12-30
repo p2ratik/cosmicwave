@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { heldThread } from './guard/hold';
+import { heldThread, openHold } from './guard/hold';
 import { ANSWER_ONLY_RULE } from './hook/prompt';
 import { message } from './inbox/session-inbox.fixture';
 import { meshTools } from './mesh-tools';
@@ -43,13 +43,17 @@ const thread = {
 const sent = { threadId: 'thr-41', messageId: 'msg-1', deliveredTo: ['bob-agent'], held: false };
 
 /** A session's tools, against a hub that marks thr-41 as one it may only answer. */
-async function tools(marker: string) {
+async function tools(marker: string, version?: string) {
   vi.stubEnv('COSMICWAVE_MESH_WINDOW', marker);
   const { answers } = fakeHub(['s-aaaaaaaaaaaa']);
   answers['thread.get'] = { thread, messages: [message('m1', 'thr-41')], answerOnly: true };
   answers['message.send'] = sent;
   const session = await openSession(config, logger);
-  return meshTools(session, config.agentId, { push: async () => undefined, logger });
+  return meshTools(session, config.agentId, {
+    push: async () => undefined,
+    logger,
+    claudeVersion: () => version,
+  });
 }
 
 it("holds this session's Claude Code process in the plugin's data folder, until it replies", async () => {
@@ -64,6 +68,23 @@ it('writes no hold in a session that says it is the mesh window, verified or not
   const { call } = await tools('a'.repeat(32));
   expect((await call('thread', { thread_id: 'thr-41' })).isError).toBeUndefined();
   expect(existsSync(join(data, `hold-${process.ppid}.json`))).toBe(false);
+});
+
+// From 2.1.332 on Claude Code runs a hook before each command a skill runs as it loads.
+it.each([
+  ['2.1.332', true],
+  ['2.2.0', true],
+  ['3.0.0', true],
+  ['2.1.331', false],
+  ['2.1.332-beta.1', false],
+  ['dev', false],
+  ['', false],
+  [undefined, false],
+])('with Claude Code %s, the hold says that skills are checked: %s', async (version, checked) => {
+  const { call } = await tools('', version);
+  await call('thread', { thread_id: 'thr-41' });
+  const hold = openHold(data, process.ppid, Date.now());
+  expect(hold).toEqual({ thread: 'thr-41', checksSkills: checked });
 });
 
 describe("this laptop's hand-over pin", () => {

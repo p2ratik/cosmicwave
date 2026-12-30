@@ -415,7 +415,8 @@ the asker to ask again under the thread that such a session holds, or, when none
 - The thread says "<you>'s window passed this on. The answer comes here.", and nothing about your
   sessions. Tasks, reviews and anything from outside the team stay with the window.
 - The session is told to answer and do nothing else for the asker. While the question is open, the plugin refuses it edits, commands,
-  subagents and the like. It can go on once it has replied, you type a prompt, or 10 minutes have
+  subagents and the like. It may use skills, without the commands they run as they load; before Claude Code
+  2.1.332 skills are refused too. It can go on once it has replied, you type a prompt, or 10 minutes have
   passed. That is a brake, not a lock: [what it can't stop](security.md#the-answer-hold). With handing over
   off, for the team or on this laptop, there is no such brake.
 - "Read thr-41 and do what she asks" works: in a turn you started by typing, the plugin refuses nothing for

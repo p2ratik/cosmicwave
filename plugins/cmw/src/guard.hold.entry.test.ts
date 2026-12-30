@@ -143,7 +143,7 @@ describe('a session with a teammate’s question open', () => {
       const { dataDir: dir, state } = of(env);
       const marked = state !== 'none';
       const no = () => false;
-      const asked = { pinnedOff: no, ownersTurn: no };
+      const asked = { pinnedOff: no, ownersTurn: no, checksSkills: no };
       answerHold({ dir, pid: 4242, marked, ...asked, logger }).open(['thr-41']);
       expect(refused(guard(call('Bash'), { ...OWN, ...env }))).toBe(REASON);
     }

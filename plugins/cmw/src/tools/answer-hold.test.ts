@@ -59,7 +59,7 @@ function session(answers: Record<string, unknown>, marked = false) {
   const { deps } = fakeHub(answers);
   const warn = (...said: unknown[]) => warned.push(said);
   const logger = { warn } as unknown as Logger;
-  const asked = { pinnedOff: () => off, ownersTurn: () => typed };
+  const asked = { pinnedOff: () => off, ownersTurn: () => typed, checksSkills: () => false };
   deps.hold = answerHold({ dir, pid: PID, marked, ...asked, logger });
   return (tool: string, args: object = {}) => callTool(tool, args, deps);
 }

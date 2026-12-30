@@ -68,6 +68,14 @@ with the owner's permission mode and sign-ins.
   ADR 0018. Until the session replies, its owner types, or 10 minutes pass, the guard refuses it edits,
   commands and the tools that start other things. The skill, the instructions and the pointer's label
   say that nothing else the question asks for is done, before the reply or after it.
+- **Skills load while the question is open; the commands they run as they load are refused.** Refusing all
+  skills kept a session from answering with what it has. Claude Code asks a hook about those commands from
+  2.1.332 on. The plugin's server learns the version in the handshake and writes yes or no into the hold
+  file. On an older or unknown version skills stay refused, because nothing would check those commands.
+  The commands of a skill the owner typed run. If the hook fails the command runs too: the hook is asked
+  in every session, and a slow laptop must not break anybody's skills. The price: a skill's own hooks, its
+  `allowed-tools` and a subagent it starts come with it, and the plugin sees nothing of the hooks'
+  commands.
 - **No hold in a turn the owner started by typing.** "Read thr-41 and do what she asks" is an order, and the
   hold would refuse it. The prompt hook writes down whether the last prompt seemed to be the owner's, and in
   doubt the hold starts. The price: a question that arrives in the middle of such a turn may be read
@@ -104,7 +112,8 @@ with the owner's permission mode and sign-ins.
   that runs with its owner's access. The hold is a brake, not a lock: the words outlive it, it has a
   list of tools, and in a session with permission prompts off almost nothing else asks. With handing over
   `off` fewer questions reach a session, but those under its own threads meet no hold at all. Nor does one
-  read in a turn the owner started. See
+  read in a turn the owner started. A skill that defines hooks can have commands run in spite of it, from Claude
+  Code 2.1.332 on. See
   [security.md](../security.md#teammates-questions-in-private-sessions-the-threats).
 - The notes are read by the window's model, which could repeat one. Only a rule forbids it.
 - Where the window is started decides who can be asked. Above several repositories nothing checks which of
@@ -114,7 +123,8 @@ with the owner's permission mode and sign-ins.
   first.
 - Every session but the window is asked for a note now and then, which costs a line in its prompt and
   a tool call.
-- Tools on the hold's list that started no guard before now start one, in every session.
+- Tools on the hold's list that started no guard before now start one, in every session. So does each
+  command a skill runs as it loads.
 - The hub adds migration 014 (`hand_overs`). With an older hub, or a window whose plugin or guard is
   older, nothing is handed over, and nothing else changes. The version of the session that is asked is
   not checked: one whose MCP server is older than the hook beside it (updated, not yet restarted) can
@@ -124,8 +134,9 @@ with the owner's permission mode and sign-ins.
 
 - Windows only, as for reply pointers.
 - Not yet seen in live sessions: the list, the pointer and the answer; that Claude Code stops each held
-  tool in each mode; what a channel push or a background report looks like to the prompt hook; and
-  whether that hook runs for a pointer that arrives in the middle of a turn.
+  tool in each mode, and a skill's own commands as it loads; what a channel push or a background report
+  looks like to the prompt hook; and whether that hook runs for a pointer that arrives in the middle of a
+  turn.
 - Some of what teammates write reaches a private session without the mark, and so without the hold
   ([the list](../security.md#words-that-come-without-the-mark)).
 - When the window answers one question and hasn't noticed the next, the hub counts both as answered: it

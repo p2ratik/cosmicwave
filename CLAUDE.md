@@ -212,7 +212,9 @@ tests/integration   e2e against a real nats-server + hub + bundled plugin over M
 - **Plugin hooks:** `hooks/hooks.json` runs `dist/hook.js` on `UserPromptSubmit`, `SessionStart`
   and `SessionEnd`, and `dist/guard.js` on `PreToolUse` (edits, Bash, PowerShell, Monitor,
   `EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents`, `activate`, and the pattern of
-  `src/guard/side-doors.ts`, which `hooks.json` repeats and a test compares). The guard's
+  `src/guard/side-doors.ts`, which `hooks.json` repeats and a test compares) and on
+  `PreSkillShellCommand` (Claude Code 2.1.332+; older ones ignore that entry and load the rest), with
+  `onFailure: "continue"`: a guard that fails must not break skills in every session. The guard's
   `onFailure: "block"` needs Claude Code 2.1.295+. It applies in every session, so a `hooks.json`
   that names a `dist/*.js` the commit doesn't ship blocks every edit and shell call for whoever
   installs it. Ship `hooks.json` and the bundles together. The hook and guard bundles stay
@@ -431,6 +433,10 @@ Run `pnpm check` before calling anything done.
     `cc-<pid>.json` (`owner`), the MCP server reads it (`ownersTurn`), and in doubt it holds. None while
     handing over is `off`: the hub then marks nothing, and with the pin on `off` the plugin
     and the guard ignore the mark and the hold (a broken pin file doesn't count as `off` here).
+    From Claude Code 2.1.332 on skills load during a hold and the commands they run as they load are
+    refused (not those of a skill the owner typed); on an older or unknown version skills are refused. The
+    MCP server writes which it is into the hold file (`checksSkills`), from the handshake. A skill's own
+    hooks run unseen.
     A brake, not a lock, and it fails open; `docs/security.md` lists what it can't stop.
   - Every private session has its local record from its first hello; until its first mesh call the
     record asks the hub nothing.
@@ -520,8 +526,8 @@ Run `pnpm check` before calling anything done.
 - `/clear` and `/resume` in a live session: the mode that comes along, and whether the MCP server, whose
   record a resume needs, keeps running.
 - The answer hold in a live private session: each listed tool refused, in each mode, and each way it ends;
-  none in a turn the owner typed, and whether Claude Code runs the prompt hook for a pointer that arrives
-  in the middle of one.
+  a skill's own commands refused as it loads (2.1.332+); none in a turn the owner typed, and whether
+  Claude Code runs the prompt hook for a pointer that arrives in the middle of one.
 - Plan 3 live:
   - a pointer reaching an idle and a busy private session (auto and default modes), and the note
     when messaging is held; the window's model copying `forward_to` byte for byte;

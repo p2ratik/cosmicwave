@@ -96,7 +96,11 @@ async function open() {
   const hub = fakeHub(['s-aaaaaaaaaaaa']);
   const session = await openSession(config, logger);
   session.recorder.on();
-  return { ...hub, session, tools: meshTools(session, config.agentId, { push, logger }) };
+  return {
+    ...hub,
+    session,
+    tools: meshTools(session, config.agentId, { push, logger, claudeVersion: () => undefined }),
+  };
 }
 
 const noteOf = (conversation: string) => {

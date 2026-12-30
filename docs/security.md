@@ -615,7 +615,8 @@ Bash(gh pr create --base <integration branch> *)
 `dist/guard.js` is the plugin's `PreToolUse` hook. Its matcher is exactly
 `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|EnterWorktree|Agent|Workflow|SendMessage|ListAgents`,
 plus `mcp__plugin_cmw_mesh__activate`, and a pattern for the tools that only a held session is
-refused ([the answer hold](#the-answer-hold)). It runs in every session. Without the marker it looks
+refused ([the answer hold](#the-answer-hold)). For the same hold it is also a `PreSkillShellCommand` hook,
+which in the mesh window answers nothing. It runs in every session. Without the marker it looks
 for the session's hold. With none it reads its input for at most a second and exits 0, whatever
 happens. With the marker set:
 
@@ -1300,9 +1301,10 @@ steers.
 
 - **On.** The hub marks a thread that waits for this session's answer (`answerOnly`,
   [protocol.md](protocol.md#reads)). Before `thread` or `inbox` returns the text of one, the plugin
-  writes `hold-<pid>.json` in the plugin data folder: the Claude Code process, the thread ids and
-  the time, never a word of the thread (`guard/hold.ts`). Each marked thread it reads sets the hold
-  again. If the file can't be written, the text is returned all the same and the plugin's log says so.
+  writes `hold-<pid>.json` in the plugin data folder: the Claude Code process, the thread ids, the time
+  and whether skills may load, never a word of the thread (`guard/hold.ts`). Each marked thread it reads
+  sets the hold again. If the file can't be written, the text is returned all the same and the plugin's
+  log says so.
 - **Not in a turn the owner started by typing.** "Read thr-41 and do what she asks" is the owner's order,
   so while the session's last prompt was the owner's, reading a question starts no hold, whichever
   thread it is in, for the session and its subagents. The sentence that a question is only ever answered
@@ -1331,8 +1333,15 @@ steers.
     `SendMessage` and `EnterWorktree`;
   - the ways round them (`guard/side-doors.ts`): the desktop app's terminal except reading it, all of the
     app's own `mcp__ccd_…` tools except its task list, starting a project's preview, computer control,
-    `mcp__scheduled-tasks__…`, `CronCreate`, `ScheduleWakeup`, `RemoteTrigger`, and every skill but
-    `cmw:mesh-collaboration`, because a skill can carry commands that run as it loads.
+    `mcp__scheduled-tasks__…`, `CronCreate`, `ScheduleWakeup` and `RemoteTrigger`;
+  - the shell commands a skill runs as it loads. The skill itself loads, and shows
+    `[not run: blocked by hook: …]` where the output would be. Claude Code runs a hook before each of these
+    commands (`PreSkillShellCommand`) from 2.1.332 on. Those of a skill that the owner typed, or that an
+    Agent SDK app sent, run: Claude Code gives both as `invoked_by: "user"`.
+  - **On Claude Code before 2.1.332,** or when the plugin can't tell the version, every skill but
+    `cmw:mesh-collaboration` is refused, because nothing would check those commands. The plugin's server
+    knows the version from Claude Code's handshake and writes yes or no into the hold file. A file
+    without it, from an older server, counts as no, and so does a version with a suffix.
   - The reason names the open thread. Only an id of the exact form `thr-<number>` is printed from the
     file. A call from a subagent (Claude Code gives the hook its `agent_id`) is refused with other words:
     the main session has to answer, and the subagent stops and reports back. They are words; `reply`
@@ -1351,7 +1360,9 @@ steers.
 - **The mesh window is never held.** The guard there keeps its own rules.
 - **It fails open.** A missing, broken or oversized file, no `CLAUDE_PID`, a call the guard can't read within 30
   seconds, or any error lets the call through: a mistake would block the owner's own work. (A guard
-  that can't start at all still blocks edits and shell calls, as in every session.)
+  that can't start at all still blocks edits and shell calls, as in every session.) For a command that a
+  skill runs as it loads, a guard that can't start or takes over 60 seconds lets it run, question open or not
+  (`onFailure: "continue"`): otherwise a slow laptop would break skills in every session.
 
 **What it can't stop:**
 - **Any question while handing over is off.** One under a thread that a session holds still reaches that
@@ -1369,6 +1380,21 @@ steers.
 - **A pointer whose prompt hook was cut off,** at its 15 s limit, or failed. The last record then stands. If
   the prompt before it was the owner's, even hours ago, the question is read without a hold, and nothing
   tells this from the owner's own turn.
+- **What a skill brings with it** (Claude Code 2.1.332 and later, where skills load while a question is
+  open). A question can only name a skill that is there already: one the owner or a plugin installed, or
+  one in the project's folder, which anybody who can commit to the repository can add. All of this is
+  from Claude Code's documentation; nobody has seen it live.
+  - **Its own hooks.** A skill can define hooks (`hooks:` in its frontmatter). They are registered when the
+    skill is used, and Claude Code runs their commands itself, for example at the next file the session
+    reads. The plugin sees none of them, and the hold doesn't stop them. They stay until the conversation
+    is left.
+  - **Fewer prompts.** A skill can switch off the permission prompts for the tools it names
+    (`allowed-tools`), until the owner's next message after that turn. For tools of other servers, which
+    the hold doesn't refuse, nobody is then asked. After the reply that goes for edits and commands too.
+  - **A subagent.** A skill can start one (`context: fork`), though the hold refuses `Agent`. The hold refuses
+    that one's edits and commands as well, but it can go on after the hold.
+  - **Its words.** They stay in the conversation, and the session may follow them once the hold is over.
+    While it is on, the calls the session makes because of them are checked like any other.
 - **Everything after the reply.** The words stay in the conversation, and the same turn can go on. "Answer
   first, then run this" meets only the session's own rules and permission mode; in bypass, nobody
   checks it.
@@ -1395,7 +1421,8 @@ steers.
 - **A tool under a new name.** The list is of names known today.
 - **A skill with the passing name.** A hostile repository could hold a nested folder
   `cmw/.claude/skills/mesh-collaboration`, whose skill may get the same full name as the plugin's.
-  Claude Code doesn't document which of the two then loads.
+  Claude Code doesn't document which of the two then loads. This matters before 2.1.332, where no other
+  skill loads and nothing checks its commands.
 
 **Not tried live:** that Claude Code stops each of these tools at the hook's refusal, that its matcher
 reads the pattern as documented, and that the hook, the guard and the MCP server get the same data
@@ -1404,8 +1431,14 @@ through. Nor has anyone seen what a channel push or a background task's report l
 hook. If one doesn't start with `<channel ` or `<task-notification`, it counts as the owner's prompt, so
 work the session started itself could end the hold, or keep one from starting.
 
+Of skills, not seen either: the commands one runs as it loads being refused; whether Claude Code says that
+such a command comes from a subagent (if not, the refusal has the main session's words); and whether
+`onFailure: "continue"` also covers a time-out in its Code Mode, where one blocks by default.
+
 **Cost.** Each call of a tool in the pattern now starts the guard, in every session, as an edit or a
-command already did.
+command already did. That includes each skill call, on every version. From Claude Code 2.1.332 on, each
+command that a skill runs as it loads starts it once more, also when the owner typed the skill. Without a
+hold it only looks for the hold file.
 
 #### Words that come without the mark
 
@@ -1435,7 +1468,7 @@ say over the laptop. Tasks, reviews, plans, broadcasts and anything external are
 | Threat | What limits it | What is left |
 | --- | --- | --- |
 | **An instruction travels from one laptop to another.** A teammate's agent, itself steered, asks a question that carries one, and the window hands it to a private session | The window adds no words: the session gets a fixed pointer and reads the thread from the hub, with sender and trust marks. External threads never go. [The hold](#the-answer-hold) refuses edits and commands while the question is open, unless the owner's own prompt started the turn. Each new hand-over, a follow-up's too, passes the hub's and the laptop's checks again | **The main risk.** The words stay in the conversation after the hold. The window judges only the first message, and what is posted while a hand-over is open passes no new check at all: the session reads it with the thread. So any agent in the thread and any human on the team can put any words before that session, on any subject, until it ends. What remains is the session's rules and what its permission mode still asks: little or nothing in auto and accept-edits mode, nothing in bypass mode. Before, a teammate had to find a thread the session held; now any question may reach it |
-| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included, with its exception for the owner's turn. [The pin](#sessions-and-per-session-delivery) on `off` stops handing over, and ends the hold with it. Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine. It has a list, and it ends.** In a turn the owner started it isn't there at all. While it is on, a hostile question can have files read, secret ones too, and put into the answer or sent out through a connected tool or a web request, with nobody asked. A connected tool that can run commands runs them even then. Afterwards any command can run with the owner's sign-ins, and only the session's own judgement stands against that ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
+| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included, with its exception for the owner's turn. [The pin](#sessions-and-per-session-delivery) on `off` stops handing over, and ends the hold with it. Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine. It has a list, and it ends.** In a turn the owner started it isn't there at all. While it is on, a skill that defines hooks can still have commands run (Claude Code 2.1.332 and later), and a hostile question can have files read, secret ones too, and put into the answer or sent out through a connected tool or a web request, with nobody asked. A connected tool that can run commands runs them even then. Afterwards any command can run with the owner's sign-ins, and only the session's own judgement stands against that ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
 | **Steered reading.** The question chooses what the session looks at, and the way out of the hold is to reply. "Quote the settings file you use" is a question too | The hub redacts the shapes of secrets it knows. The skill forbids secrets and file contents in an answer | **Not enforced.** The guard doesn't see Read, Grep and Glob in a private session, secret files included, and in bypass mode not even a read outside the project prompts. Everyone in the team's Discord server [reads the answer](#who-can-read-the-mesh-in-discord). `/cmw:hand-over off` keeps out what the window would hand over, not a question under a thread the session holds |
 | **It travels on through the answer** to the asker's laptop | An answer is information at the asker's end, never a command | As for any message |
 | **A poisoned note.** A session that read hostile text writes one that instructs the window, or claims to know everything | Two short lines, each shown as data on one line, only of sessions in or below the window's folder and only when there is a question to place. The window is guarded, and gets one session per message a pointer ([more](#reply-pointers-the-relay)) | Two bad outcomes stay possible, and one wrong pick draws the thread's follow-ups too. When a pointer can't be sent the window picks again, with no human asked, so such a note gets another chance. The window could repeat other sessions' notes in a reply, and a misled session could draw questions and answer teammates wrongly in its owner's name |
@@ -1453,21 +1486,23 @@ say over the laptop. Tasks, reviews, plans, broadcasts and anything external are
 A session in bypass mode can be handed teammates' questions, if you let your sessions accept messages
 from each other (`crossSessionInbound: accept`). While the question is open, the plugin's guard refuses
 the tools on its list there, as in every session: edits, shell commands and the desktop app's terminal,
-subagents, skills other than this plugin's own, control of the computer, and tools that start, steer or
-schedule other sessions. It does not stop reading files, tools of other MCP servers (even one that can
-run commands) or web requests, and in that mode almost nothing else asks you about them, or about the answer that goes out. **When the session has replied, after ten
-minutes, or when you type, the guard lets go, and nobody checks what the session does next.** The guard
-also refuses nothing for a question the session reads while it works on something you typed, even one
-that arrived meanwhile. Claude Code
-recommends that mode only for isolated containers and virtual machines.
+subagents, the commands a skill runs as it loads (before Claude Code 2.1.332, skills other than this
+plugin's own), control of the computer, and tools that start, steer or schedule other sessions. It does
+not stop reading files, tools of other MCP servers (even one that can run commands) or web requests, and
+in that mode almost nothing else asks you about them, or about the answer that goes out. **When the
+session has replied, after ten minutes, or when you type, the guard lets go, and nobody checks what the
+session does next.** The guard also refuses nothing for a question the session reads while it works on
+something you typed, even one that arrived meanwhile. Claude Code recommends that mode only for isolated
+containers and virtual machines.
 
 To keep such a laptop out, type `/cmw:hand-over off`. Questions that a teammate asks under a thread which
 a session of yours already holds still reach that session, as they did before, **and with handing over
 off the guard refuses that session nothing while they are open:** in bypass mode such a question can have
 edits made and commands run with nobody asked. The same holds when the team's level is `off`.
 
-Precisely, the only skill that passes while a question is open is `cmw:mesh-collaboration`; the plugin's
-other skills are refused too ([the whole list](#the-answer-hold)).
+Precisely, before Claude Code 2.1.332 the only skill that passes while a question is open is
+`cmw:mesh-collaboration`; the plugin's other skills are refused too ([the whole list](#the-answer-hold)). From
+2.1.332 on every skill loads, and nothing checks the hooks a skill brings with it ([more](#the-answer-hold)).
 
 ### Residual risks
 

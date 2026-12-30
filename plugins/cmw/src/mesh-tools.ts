@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
 import type { Logger } from '@cosmicwave/common';
 import { meshHome } from '@cosmicwave/common/mesh-home';
+import { isAtLeast } from '@cosmicwave/common/version';
 import { CLOSED_ASKER_DEFAULT_MINUTES } from '@cosmicwave/protocol';
 import { relayDeps } from './relay/relay-deps';
 import type { WindowRelayDeps } from './relay/window-relay';
@@ -16,10 +17,15 @@ import { pinnedOff } from './work/pin';
 import { projectAt, projectKey, projectOf } from './work/project';
 import { workPlace } from './work/store';
 
-/** How `hand_over` reaches this session's Claude, and where it logs. */
+/** The first Claude Code that runs PreSkillShellCommand hooks. */
+const CHECKS_SKILLS_SINCE = '2.1.332';
+
+/** How `hand_over` reaches this session's Claude, which Claude Code that is, and where it logs. */
 interface Out {
   push: WindowRelayDeps['push'];
   logger: Logger;
+  /** As Claude Code named it in the handshake. */
+  claudeVersion: () => string | undefined;
 }
 
 /**
@@ -40,7 +46,11 @@ export function meshTools(session: Session, agentId: string, out: Out): ToolHand
   };
 }
 
-function toolDeps(session: Session, agentId: string, { push, logger }: Out): ToolDeps {
+function toolDeps(
+  session: Session,
+  agentId: string,
+  { push, logger, claudeVersion }: Out,
+): ToolDeps {
   return {
     hub: session.hub,
     agentId,
@@ -59,6 +69,7 @@ function toolDeps(session: Session, agentId: string, { push, logger }: Out): Too
       marked: session.window.state !== 'none',
       pinnedOff: () => pinnedOff(meshHome(homedir())),
       ownersTurn: () => ownersTurn(session.window.dataDir, process.ppid, session.startedAt),
+      checksSkills: () => isAtLeast(claudeVersion() ?? '', CHECKS_SKILLS_SINCE),
       logger,
     }),
     recorder: session.recorder,

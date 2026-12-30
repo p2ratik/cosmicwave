@@ -41,7 +41,7 @@ const permission = (permissionDecision: 'ask' | 'deny', permissionDecisionReason
   });
 
 /** A held session's refusal, printed with exit 0: the form documented to block in every permission
- * mode, bypassPermissions included. */
+ * mode, bypassPermissions included. PreSkillShellCommand is documented to take it as it is. */
 export const refusalOutput = (reason: string): string => permission('deny', reason);
 
 /** How Claude Code reads a PreToolUse hook: exit 2 blocks with stderr as the reason; an `ask`

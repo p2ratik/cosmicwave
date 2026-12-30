@@ -66,7 +66,8 @@ async function runConfigured(config: PluginConfig, logger: Logger): Promise<void
   });
   const server = createMcpServer(instructions, () => handler);
   const push = (event: ChannelEvent) => pushEvent(server, event);
-  const handler = meshTools(session, config.agentId, { push, logger });
+  const claudeVersion = () => server.getClientVersion()?.version;
+  const handler = meshTools(session, config.agentId, { push, logger, claudeVersion });
   // Claude Code subscribes to channel notifications just after the handshake and silently
   // drops earlier ones, so queued messages would be acked into the void at startup.
   server.oninitialized = () => {
@@ -115,7 +116,8 @@ async function runUnenrolled(logger: Logger): Promise<void> {
     for (const warning of resolved.warnings ?? []) logger.warn(warning);
     const session = await openSession(resolved.config, logger);
     const push = (event: ChannelEvent) => pushEvent(server, event);
-    handler = meshTools(session, agentId, { push, logger });
+    const claudeVersion = () => server.getClientVersion()?.version;
+    handler = meshTools(session, agentId, { push, logger, claudeVersion });
     cleanup = startSession(server, session, logger, 0);
     await server.sendToolListChanged().catch(() => undefined);
     logger.info({ agent: agentId, version: VERSION }, 'joined the mesh');

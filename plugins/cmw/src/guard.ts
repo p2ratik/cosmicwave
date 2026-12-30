@@ -4,7 +4,7 @@ import { VERSION } from '@cosmicwave/common/version';
 import { MESH_WINDOW_ENV, readMarker } from '@cosmicwave/common/window';
 import { decide } from './guard/decide';
 import { guardEvent } from './guard/event';
-import { heldThread, holdRefusal } from './guard/hold';
+import { holdRefusal, openHold } from './guard/hold';
 import { HELD_STDIN_MS, hookOutput, readAll, refusalOutput, UNMARKED_STDIN_MS } from './guard/io';
 import { forwardReader } from './guard/send';
 import { pullStateDirs } from './pull/state';
@@ -13,10 +13,10 @@ import { writeGuardStamp } from './window/guard-stamp';
 import { pinnedOff, readPin } from './work/pin';
 
 /**
- * The worktree guard, the plugin's PreToolUse hook (dist/guard.js). It runs in every session. In the
- * mesh window it denies (exit 2) or asks, and writes the liveness stamp on the activate call. Anywhere
- * else it only refuses what a session with a teammate's question open may not do (guard/hold.ts);
- * without one it reads stdin for at most a second. There it exits 0, whatever happens, because
+ * The worktree guard, the plugin's PreToolUse and PreSkillShellCommand hook (dist/guard.js). It runs in
+ * every session. In the mesh window it denies (exit 2) or asks, and writes the liveness stamp on the
+ * activate call. Anywhere else it only refuses what a session with a teammate's question open may not
+ * do (guard/hold.ts); without one it reads stdin for at most a second. There it exits 0, whatever happens, because
  * `onFailure: "block"` would turn a failure into a blocked edit. Node built-ins only: it runs before
  * every edit, shell call and subagent. Each deny and ask, and each pointer it lets through in the mesh
  * window, leaves a timeline event (codes and ids only) after the decision is out; writing it never
@@ -26,7 +26,8 @@ import { pinnedOff, readPin } from './work/pin';
 const FAILED = 'mesh window: the guard failed on this call, so it is refused';
 
 const marked = !!process.env[MESH_WINDOW_ENV];
-/** hooks.json passes `side-door` for the tools only a held session is refused (guard/side-doors.ts).
+/** hooks.json passes `side-door` for what only a held session is refused: the tools of
+ * guard/side-doors.ts, and the commands a skill runs as it loads.
  * The window is never held, and no failure may take them away there, not even one to read the call. */
 const decides = marked && process.argv[2] !== 'side-door';
 
@@ -46,11 +47,11 @@ async function elsewhere(): Promise<0> {
   const home = homedir();
   const [dir = '.'] = pullStateDirs(process.env, home);
   const off = () => pinnedOff(meshHome(home));
-  const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now(), off);
-  const text = await readAll(process.stdin, thread ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
+  const hold = marked ? null : openHold(dir, process.env.CLAUDE_PID, Date.now(), off);
+  const text = await readAll(process.stdin, hold ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
-  const call = thread && parse(text);
-  const reason = thread && holdRefusal(call, thread);
+  const call = hold && parse(text);
+  const reason = hold && holdRefusal(call, hold.thread, hold.checksSkills);
   if (reason) {
     process.stdout.write(refusalOutput(reason));
     leaveEvent('guard', null, () =>

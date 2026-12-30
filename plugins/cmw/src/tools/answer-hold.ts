@@ -23,6 +23,8 @@ export function answerHold(o: {
   marked: boolean;
   pinnedOff: () => boolean;
   ownersTurn: () => boolean;
+  /** Whether this Claude Code asks the guard about the commands a skill runs as it loads. */
+  checksSkills: () => boolean;
   logger: Logger;
 }): AnswerHold {
   const attempt = (threads: readonly string[], change: () => void) => {
@@ -42,7 +44,7 @@ export function answerHold(o: {
     open: (threads) => {
       if (threads.length === 0 || o.pinnedOff()) return false;
       if (!o.marked && !o.ownersTurn())
-        attempt(threads, () => holdThread(o.dir, o.pid, threads, new Date()));
+        attempt(threads, () => holdThread(o.dir, o.pid, threads, new Date(), o.checksSkills()));
       return true;
     },
     answering: async (thread, status, send) => {

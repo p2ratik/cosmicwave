@@ -52266,27 +52266,28 @@ function readHold(file2) {
     const threads = value.threads.filter(
       (t) => typeof t === "string" && THREAD_ID.test(t)
     );
-    return threads.length > 0 ? { threads, at: value.at } : null;
+    const checksSkills = value.checksSkills === true;
+    return threads.length > 0 ? { threads, at: value.at, checksSkills } : null;
   } catch {
     return null;
   }
 }
-var write2 = (file2, { threads, at }) => replaceFile(file2, JSON.stringify({ version: 1, threads, at }));
-function holdThread(dir, pid, thread, now) {
+var write2 = (file2, hold) => replaceFile(file2, JSON.stringify({ version: 1, ...hold }));
+function holdThread(dir, pid, thread, now, checksSkills = false) {
   const file2 = holdFile(dir, pid);
   const added = [thread].flat().filter((t) => THREAD_ID.test(t));
   if (!file2 || added.length === 0) return;
   if (!makeStateDir(dir)) throw new Error("the folder for the hold is not there");
   const old = readHold(file2);
   const open2 = old && isFresh(old.at, now.getTime(), HOLD_MS) ? old.threads : [];
-  write2(file2, { threads: [.../* @__PURE__ */ new Set([...open2, ...added])], at: now.toISOString() });
+  write2(file2, { threads: [.../* @__PURE__ */ new Set([...open2, ...added])], at: now.toISOString(), checksSkills });
 }
 function releaseThread(dir, pid, thread) {
   const file2 = holdFile(dir, pid);
   const hold = file2 === null ? null : readHold(file2);
   if (file2 === null || !hold?.threads.includes(thread)) return;
   const threads = hold.threads.filter((t) => t !== thread);
-  if (threads.length > 0) write2(file2, { threads, at: hold.at });
+  if (threads.length > 0) write2(file2, { ...hold, threads });
   else rmSync8(file2, { force: true });
 }
 
@@ -52309,7 +52310,7 @@ function answerHold(o) {
     open: (threads) => {
       if (threads.length === 0 || o.pinnedOff()) return false;
       if (!o.marked && !o.ownersTurn())
-        attempt2(threads, () => holdThread(o.dir, o.pid, threads, /* @__PURE__ */ new Date()));
+        attempt2(threads, () => holdThread(o.dir, o.pid, threads, /* @__PURE__ */ new Date(), o.checksSkills()));
       return true;
     },
     answering: async (thread, status, send) => {
@@ -52343,6 +52344,7 @@ function branchOf(checkout, o) {
 }
 
 // src/mesh-tools.ts
+var CHECKS_SKILLS_SINCE = "2.1.332";
 function meshTools(session, agentId, out) {
   const tools = meshToolHandler(toolDeps(session, agentId, out));
   return {
@@ -52354,7 +52356,7 @@ function meshTools(session, agentId, out) {
     })
   };
 }
-function toolDeps(session, agentId, { push, logger }) {
+function toolDeps(session, agentId, { push, logger, claudeVersion }) {
   return {
     hub: session.hub,
     agentId,
@@ -52372,6 +52374,7 @@ function toolDeps(session, agentId, { push, logger }) {
       marked: session.window.state !== "none",
       pinnedOff: () => pinnedOff(meshHome(homedir10())),
       ownersTurn: () => ownersTurn(session.window.dataDir, process.ppid, session.startedAt),
+      checksSkills: () => isAtLeast(claudeVersion() ?? "", CHECKS_SKILLS_SINCE),
       logger
     }),
     recorder: session.recorder,
@@ -54872,7 +54875,8 @@ async function runConfigured(config2, logger) {
   });
   const server = createMcpServer(instructions, () => handler);
   const push = (event2) => pushEvent(server, event2);
-  const handler = meshTools(session, config2.agentId, { push, logger });
+  const claudeVersion = () => server.getClientVersion()?.version;
+  const handler = meshTools(session, config2.agentId, { push, logger, claudeVersion });
   server.oninitialized = () => {
     cleanup = startSession(server, session, logger, CHANNEL_READY_MS);
   };
@@ -54910,7 +54914,8 @@ async function runUnenrolled(logger) {
     for (const warning of resolved.warnings ?? []) logger.warn(warning);
     const session = await openSession(resolved.config, logger);
     const push = (event2) => pushEvent(server, event2);
-    handler = meshTools(session, agentId, { push, logger });
+    const claudeVersion = () => server.getClientVersion()?.version;
+    handler = meshTools(session, agentId, { push, logger, claudeVersion });
     cleanup = startSession(server, session, logger, 0);
     await server.sendToolListChanged().catch(() => void 0);
     logger.info({ agent: agentId, version: VERSION }, "joined the mesh");

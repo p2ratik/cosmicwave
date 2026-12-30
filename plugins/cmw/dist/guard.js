@@ -1047,21 +1047,25 @@ function readHold(file) {
     const threads = value.threads.filter(
       (t) => typeof t === "string" && THREAD_ID.test(t)
     );
-    return threads.length > 0 ? { threads, at: value.at } : null;
+    const checksSkills = value.checksSkills === true;
+    return threads.length > 0 ? { threads, at: value.at, checksSkills } : null;
   } catch {
     return null;
   }
 }
-function heldThread(dir, pid, nowMs, pinnedOff2 = () => false) {
+function openHold(dir, pid, nowMs, pinnedOff2 = () => false) {
   const file = holdFile(dir, pid);
   const hold = file === null ? null : readHold(file);
   if (!hold || !isFresh(hold.at, nowMs, HOLD_MS) || pinnedOff2()) return null;
-  return hold.threads[0] ?? null;
+  const [thread] = hold.threads;
+  return thread === void 0 ? null : { thread, checksSkills: hold.checksSkills };
 }
 var isObject2 = (v) => typeof v === "object" && v !== null;
-function holdRefusal(input2, thread) {
+function holdRefusal(input2, thread, checksSkills = false) {
   if (!isObject2(input2) || typeof input2.tool_name !== "string") return null;
   const { tool_name: tool, tool_input: args } = input2;
+  if (tool === "Skill" && checksSkills) return null;
+  if (input2.hook_event_name === "PreSkillShellCommand" && input2.invoked_by === "user") return null;
   if (!HELD_TOOLS.includes(tool) && !sideDoor(tool, isObject2(args) ? args : {})) return null;
   if (typeof input2.agent_id === "string" && input2.agent_id !== "") {
     return `Cosmicwave: a teammate's question is open, and the main session has to answer it first (${thread}). Do not reply there yourself: stop and report back to the main session.`;
@@ -1248,11 +1252,11 @@ async function elsewhere() {
   const home = homedir3();
   const [dir = "."] = pullStateDirs(process.env, home);
   const off = () => pinnedOff(meshHome(home));
-  const thread = marked ? null : heldThread(dir, process.env.CLAUDE_PID, Date.now(), off);
-  const text = await readAll(process.stdin, thread ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
+  const hold = marked ? null : openHold(dir, process.env.CLAUDE_PID, Date.now(), off);
+  const text = await readAll(process.stdin, hold ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
-  const call = thread && parse(text);
-  const reason = thread && holdRefusal(call, thread);
+  const call = hold && parse(text);
+  const reason = hold && holdRefusal(call, hold.thread, hold.checksSkills);
   if (reason) {
     process.stdout.write(refusalOutput(reason));
     leaveEvent(

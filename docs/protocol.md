@@ -542,7 +542,7 @@ Reported with `telemetry.report`:
 | `tool` | plugin | `tool`, `outcome` (`ok`, `refused`, a hub error code, or `internal`), `ms`, and the `thread`, `task` or `plan` it named |
 | `delivery` | plugin | `message`, `thread`, `stage` (`received`, `pushed`, `push_failed`, `deduped`, `held`), `sinceReceivedMs` |
 | `relay` | plugin, guard | `message`, `thread`, `stage`: `pushed` (the window pushed the pointer), `claimed` (the guard passed its `SendMessage`), `expired` (its record expired unclaimed). `denied` is in the schema but not recorded: a refused `SendMessage` is a `guard` event. `reason` is reserved: nothing sets it yet |
-| `guard` | guard | `tool`, `decision` (`deny`, `ask`), `reason`, and `key` for `send.unknown_key`. For hand-overs: `send.pinned` (the laptop's own limit no longer allows the pointer) and `hold.question` (outside the window: refused while the session has a teammate's question open) |
+| `guard` | guard | `tool`, `decision` (`deny`, `ask`), `reason`, and `key` for `send.unknown_key`. For hand-overs: `send.pinned` (the laptop's own limit no longer allows the pointer) and `hold.question` (outside the window: refused while the session has a teammate's question open; for a command that a skill runs as it loads, `tool` is `Bash` or `PowerShell`) |
 | `hook` | hook | `note` (`note_shown`, `pull_shown`, `pointer_labelled`, `window_labelled`, `not_mesh_labelled`, `work_note_asked`, `pin_set`, `error`) and an optional `unread` count |
 | `dropped` | plugin | `count`: events the plugin lost (a gap marker) |
 

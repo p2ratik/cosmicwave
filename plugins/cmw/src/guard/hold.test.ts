@@ -43,6 +43,7 @@ describe('the hold file', () => {
       version: 1,
       threads: ['thr-41'],
       at: NOW.toISOString(),
+      checksSkills: false,
     });
   });
 

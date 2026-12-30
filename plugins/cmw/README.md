@@ -219,15 +219,18 @@ after `/clear` and after compaction, and `activate` repeats them.
 
 **The worktree guard** is `dist/guard.js`, a `PreToolUse` hook on edits, Bash, PowerShell, Monitor,
 `EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents` and `activate`, and on the
-tools that only a held session is refused (next point).
+tools that only a held session is refused (next point). It is also a `PreSkillShellCommand` hook, on the
+commands a skill runs as it loads (Claude Code 2.1.332 or later).
 - Claude Code runs it in every session, which costs about one start of `node`, whatever that takes on
-  your laptop, per edit, shell call, subagent, workflow or skill call, and per call of the desktop
-  app's own tools (not its task list), its terminal (not reading it), starting a preview, computer
-  control and scheduling. Outside the mesh window it does one thing: while a private session has a
-  teammate's question open, it refuses that session all of these tools but `ListAgents`, `activate`
-  and the skill `cmw:mesh-collaboration`, until it replies, you type a prompt or 10 minutes pass
-  ([what this can't stop](../../docs/security.md#the-answer-hold)). It refuses nothing for a question read
-  in a turn you started by typing, nor with handing over `off`, for the team or on this laptop.
+  your laptop, per edit, shell call, subagent, workflow or skill call, per command that a skill runs as it
+  loads (from 2.1.332 on, also when you typed the skill), and per call of the desktop app's own tools (not
+  its task list), its terminal (not reading it), starting a preview, computer control and scheduling.
+  Outside the mesh window it does one thing: while a private session has a teammate's question open, it
+  refuses that session all of these but `ListAgents`, `activate` and skills, until it replies, you type a
+  prompt or 10 minutes pass ([what this can't stop](../../docs/security.md#the-answer-hold), a skill's own
+  hooks for example). Before Claude Code 2.1.332 it refuses skills too, except `cmw:mesh-collaboration`.
+  It refuses nothing for a question read in a turn you started by typing, nor with handing over `off`, for
+  the team or on this laptop.
 - In the window it refuses edits outside its mesh worktrees, and in every mode any command that
   names a secret file, or transcripts, typed prompts, file history, session records or plugins' data
   in Claude's folder, prints a stored credential, dumps the whole environment or reads a
@@ -352,7 +355,8 @@ modes, so there your user profile's permissions protect them.
 - `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume` and
   `work_note`, and whether the last prompt seemed to be yours, for the answer hold: written at session
   start and at each prompt, deleted at session end (on `/clear` and `/resume` the next start replaces it);
-- `hold-<pid>.json`, the threads a private session has to answer before it edits or runs anything;
+- `hold-<pid>.json`, the threads a private session has to answer before it edits or runs anything, and
+  whether skills may load meanwhile;
 - `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed, and
   `hand-…json` for a pointer to a question it hands over;
 - `guard-alive.json`, the guard's stamp for `activate`, with its version;

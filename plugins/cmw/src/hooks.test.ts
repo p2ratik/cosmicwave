@@ -38,6 +38,15 @@ describe('hooks.json', () => {
     expect(hooks.description).toContain("a teammate's question open");
   });
 
+  // Claude Code before 2.1.332 ignores the entry. A guard that fails must not keep any session's skills
+  // from loading whole: `continue`, because in Code Mode a time-out blocks unless told otherwise.
+  it('runs it before the commands a skill runs as it loads, and lets them run when it fails', () => {
+    const args = [...GUARD.args, 'side-door'];
+    const hook = { ...GUARD, args, timeout: 60, onFailure: 'continue' };
+    expect(hooks.hooks.PreSkillShellCommand).toEqual([{ hooks: [hook] }]);
+    expect(hooks.description).toContain('the commands a skill runs as it loads');
+  });
+
   it('says that a prompt can set or remove the hand-over pin', () => {
     expect(hooks.description).toContain("sets or removes this laptop's hand-over pin");
   });

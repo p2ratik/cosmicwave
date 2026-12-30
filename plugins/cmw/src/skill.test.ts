@@ -100,7 +100,9 @@ describe('the skill: a question handed over', () => {
   });
 
   it('says what the plugin refuses while the question is open, and what still reads', () => {
-    expect(own).toContain('refuses edits, commands, subagents and other skills');
+    expect(own).toContain('refuses edits, commands and subagents');
+    expect(own).toContain('the commands it runs as it loads are refused, the rest of it loads');
+    expect(own).toContain('Before Claude Code 2.1.332 every skill but this one is refused');
     expect(own).toContain('in a turn your human started by typing');
     expect(own).toContain('Read, Grep and Glob');
     expect(own).toContain('if it shows 30 messages');

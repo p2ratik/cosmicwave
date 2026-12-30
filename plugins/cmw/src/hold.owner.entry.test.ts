@@ -76,7 +76,11 @@ async function session() {
   const threads = [{ ...question, unread: 1, fyi: false }];
   answers['inbox.get'] = { threads, remainingThreads: 0, otherSessions: [], waiting: 0 };
   const opened = await openSession(config, logger);
-  const { call } = meshTools(opened, config.agentId, { push: async () => undefined, logger });
+  const { call } = meshTools(opened, config.agentId, {
+    push: async () => undefined,
+    logger,
+    claudeVersion: () => undefined,
+  });
   return async (tool: 'thread' | 'inbox' = 'thread') => {
     const result = await call(tool, tool === 'thread' ? { thread_id: 'thr-41' } : {});
     expect(result.isError).toBeUndefined();
