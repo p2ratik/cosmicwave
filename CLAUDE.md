@@ -222,7 +222,7 @@ tests/integration   e2e against a real nats-server + hub + bundled plugin over M
     `src/relay/{pointer,address,local-session,forward-record}.ts`, `src/resume/claude-session.ts`,
     `src/agent-id.ts`, `src/window/{rules,heartbeat,session-start,guard-stamp,start-state}.ts`,
     `src/pull/state.ts`, `src/telemetry/events-file.ts`,
-    `src/work/{project,worktree-dir,records,store,branch,facts,keep-facts,remind,pin,set-pin}.ts`
+    `src/work/{project,worktree-dir,records,store,branch,facts,switch,keep-facts,remind,pin,set-pin}.ts`
     (all under `plugins/cmw`), `packages/common/src/{window,version,mesh-home,folders,replace-file,redact}.ts` and
     `packages/protocol/src/observe-codes.ts`.
   - Cross-session messaging (the relay) needs Claude Code 2.1.234+ on native Windows. That is
@@ -407,6 +407,9 @@ Run `pnpm check` before calling anything done.
   - `work_note`: two lines from any session but the window on its work, in `~/.cosmicwave/run/work/`
     beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.
+  - The mode after `/clear` or `/resume` (`work/{facts,switch}.ts`): the new conversation takes the one its
+    process last had, proven by the left conversation's end (`wentOn` in its facts, `left` in
+    `cc-<pid>.json`), in either order of the two hooks. In doubt it is unknown until the first prompt.
   - The folder rule (`work/project.ts`): two sessions are in one project only when their roots are the
     same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.
   - The pin (`work/{pin,set-pin}.ts`): `/cmw:hand-over off|answer|follow`, typed alone in any session
@@ -509,6 +512,8 @@ Run `pnpm check` before calling anything done.
   writing it, the facts a real Claude Code hook leaves (`source: compact` after a compaction
   included), and the new `Read` rules and the guard refusing a transcript and a note in a window.
 - `hand_over` in a live window: the list, the pointer it pushes, and the answer in the thread.
+- `/clear` and `/resume` in a live session: which of `SessionEnd` and `SessionStart` runs first, and whether the
+  `SessionEnd` hook gets done in its time (1.5 s for a plugin's).
 - The answer hold in a live private session: each listed tool refused, in each mode, and each way it ends;
   none in a turn the owner typed, and whether Claude Code runs the prompt hook for a pointer that arrives
   in the middle of one.

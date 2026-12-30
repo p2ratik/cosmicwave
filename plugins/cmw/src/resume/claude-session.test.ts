@@ -18,6 +18,7 @@ import {
   ownersTurn,
   pruneSessionRecords,
   readClaudeSession,
+  readSwitch,
   writeClaudeSession,
 } from './claude-session';
 
@@ -54,6 +55,34 @@ describe('the conversation record', () => {
     expect(readClaudeSession(dir, 4242, NOW.getTime())).toBe(next);
     deleteClaudeSession(dir, '4242', next);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('stays when the process goes on, and the next start says whom it follows', () => {
+    const next = '7d1e0c3a-2b4f-4e6a-8c9d-1a2b3c4d5e6f';
+    const read = () => JSON.parse(readFileSync(join(dir, 'cc-4242.json'), 'utf8'));
+    const write = (session_id: string, source: string) =>
+      writeClaudeSession(dir, 4242, { session_id, source }, NOW);
+    for (const how of ['clear', 'resume']) {
+      write(UUID, 'prompt');
+      deleteClaudeSession(dir, 4242, UUID, how);
+      expect(readClaudeSession(dir, 4242, NOW.getTime())).toBe(UUID);
+      expect(readSwitch(dir, 4242)).toBeNull();
+      write(next, how);
+      expect(read()).toMatchObject({ session_id: next, owner: false, left: UUID });
+      expect(readSwitch(dir, 4242)).toEqual({ from: UUID, to: next });
+      expect(readSwitch(dir, 4243)).toBeNull();
+      write(next, 'prompt');
+      expect(read()).not.toHaveProperty('left');
+      expect(readSwitch(dir, 4242)).toBeNull();
+    }
+    for (const source of ['startup', 'fork', 'compact']) {
+      write(UUID, source);
+      expect(read()).not.toHaveProperty('left');
+      write(next, 'prompt');
+    }
+    deleteClaudeSession(dir, 4242, next, 'other');
+    write(UUID, 'resume');
+    expect(read()).not.toHaveProperty('left');
   });
 
   it('writes nothing for a bad process id or conversation id', () => {

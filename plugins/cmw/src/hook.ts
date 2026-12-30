@@ -32,7 +32,8 @@ import { setPin } from './work/set-pin';
  * of context saying so. A private session gets its reply note, or on a cross-session turn a label
  * saying whether it is a verified pointer from its mesh window (one that never used the mesh gets
  * only the label of a verified pointer). Session start and each prompt record the conversation id
- * for the MCP server, with whether the prompt may be the owner's, and session end deletes it. Each
+ * for the MCP server, with whether the prompt may be the owner's, and session end deletes it, except on
+ * `/clear` and `/resume`, where the next start replaces it. Each
  * run also keeps a few facts about any session but the mesh window in a file on the laptop
  * (work/keep-facts.ts), never the prompt's text, and now and then a prompt there gets a line that asks
  * for the session's work note. A prompt that is exactly `/cmw:hand-over off`, `answer` or `follow` sets
@@ -144,7 +145,7 @@ function recordConversation(dir: string, input: Input | null): void {
   const event = input?.hook_event_name;
   try {
     if (event === 'SessionEnd') {
-      deleteClaudeSession(dir, pid, input?.session_id);
+      deleteClaudeSession(dir, pid, input?.session_id, input?.reason);
       return;
     }
     const prompt = event === 'UserPromptSubmit';
@@ -160,6 +161,7 @@ function recordConversation(dir: string, input: Input | null): void {
 type Input = {
   hook_event_name?: unknown;
   source?: unknown;
+  reason?: unknown;
   prompt?: unknown;
   session_id?: unknown;
 };

@@ -350,7 +350,7 @@ modes, so there your user profile's permissions protect them.
   for the note and the relay;
 - `cc-<pid>.json`, Claude Code's conversation id per process, for `claude --resume` and
   `work_note`, and whether the last prompt seemed to be yours, for the answer hold: written at session
-  start and at each prompt, deleted at session end;
+  start and at each prompt, deleted at session end (on `/clear` and `/resume` the next start replaces it);
 - `hold-<pid>.json`, the threads a private session has to answer before it edits or runs anything;
 - `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed, and
   `hand-…json` for a pointer to a question it hands over;

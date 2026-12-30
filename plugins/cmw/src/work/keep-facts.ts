@@ -10,6 +10,7 @@ import { readPin } from './pin';
 import { projectAt, projectKey } from './project';
 import { askForNote } from './remind';
 import { pruneOwn, pruneWork, readFactsOf, readNote, workPlace, writeFacts } from './store';
+import { writeSwitch } from './switch';
 
 /** The fields read from the hook's input; of `prompt`, only how it starts. */
 interface Input {
@@ -19,6 +20,7 @@ interface Input {
   permission_mode?: unknown;
   prompt?: unknown;
   source?: unknown;
+  reason?: unknown;
 }
 
 const KINDS = new Map<unknown, FactsEvent['kind']>([
@@ -61,20 +63,24 @@ function keep(input: Input | null, env: NodeJS.ProcessEnv, home: string): string
       mode: input?.permission_mode,
       fromSession,
       source: input?.source,
+      reason: input?.reason,
     },
     now,
   );
   if (!facts) return null;
-  const line =
-    kind === 'prompt' && !fromSession
-      ? askForNote({
-          facts,
-          note: readNote(place, project, conversation),
-          windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
-          pin: () => readPin(meshHome(home)),
-          nowMs: now.getTime(),
-        })
-      : null;
+  if (kind !== 'prompt') {
+    writeSwitch(place, facts, kind, env, home);
+    return null;
+  }
+  const line = fromSession
+    ? null
+    : askForNote({
+        facts,
+        note: readNote(place, project, conversation),
+        windowSetUp: () => windowStartState(env, place.agentId, home, platform).setUp,
+        pin: () => readPin(meshHome(home)),
+        nowMs: now.getTime(),
+      });
   // Asked only if that is written down too, or the line would come on every prompt.
   const wrote = writeFacts(place, line ? { ...facts, askedAt: facts.prompts } : facts);
   return wrote ? line : null;

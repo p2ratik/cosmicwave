@@ -166,6 +166,14 @@ describe('a file someone else could have written', () => {
     expect(readFactsOf(place, PROJECT, CONVERSATION)).toBeNull();
   });
 
+  it.each([undefined, null, 'true', 1])(
+    'facts whose process is not plainly said to have gone on are read, and it did not: %j',
+    (wentOn) => {
+      put(at(FACTS_FILE), JSON.stringify({ ...facts(), wentOn }));
+      expect(readFactsOf(place, PROJECT, CONVERSATION)).toEqual(facts());
+    },
+  );
+
   it.each([
     { version: 2 },
     { now: null },

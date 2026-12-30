@@ -34,6 +34,8 @@ export interface Facts extends Owner {
   /** The Claude Code process `mode` was seen in. */
   modePid: number | null;
   endedAt: string | null;
+  /** It ended because its process went on to another conversation (`/clear`, `/resume`). */
+  wentOn: boolean;
   /** The prompt count when the note was last asked for. */
   askedAt: number | null;
 }
@@ -147,6 +149,8 @@ export function parseFacts(value: unknown): Facts | null {
     mode: f.mode,
     modePid: f.modePid,
     endedAt: f.endedAt,
+    // Facts of an older hook have none, which is no doubt about the rest.
+    wentOn: f.wentOn === true,
     askedAt: f.askedAt,
   };
 }

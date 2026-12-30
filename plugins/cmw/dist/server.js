@@ -50260,6 +50260,8 @@ function parseFacts(value) {
     mode: f.mode,
     modePid: f.modePid,
     endedAt: f.endedAt,
+    // Facts of an older hook have none, which is no doubt about the rest.
+    wentOn: f.wentOn === true,
     askedAt: f.askedAt
   };
 }

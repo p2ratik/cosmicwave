@@ -282,7 +282,8 @@ policy, which the instructions cut at 4096 characters.
   The design said "after", but the hook and the server start together. The record names the
   process id, which Windows reuses; SessionEnd deletes it, and SessionStart deletes records older
   than a day. (Amended in 0.10.0: each prompt writes the record again, because a server that
-  started later, after a join or a restart, never learned its conversation from the start's.)
+  started later, after a join or a restart, never learned its conversation from the start's. On `/clear` and
+  `/resume` SessionEnd leaves the record, and the next start replaces it.)
 - **The `released` marker carries the closed session's `claudeSessionId`,** so the window can print
   `claude --resume <uuid>` after that process is gone.
 - **A `/clear` ends the hub session only while the session is inactive.** An active session keeps

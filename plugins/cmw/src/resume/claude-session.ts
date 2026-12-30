@@ -7,10 +7,16 @@ import { makeStateDir } from '../pull/state';
 /**
  * Claude Code's conversation id, by process: the hook writes `cc-{CLAUDE_PID}.json` ({ session_id,
  * source, owner, at }) in the plugin data folder at SessionStart and at each prompt (`source` is then
- * `prompt`, else what the start follows), SessionEnd deletes it, and the MCP server (a child of that
- * process) reads it by its `process.ppid` to follow its conversation. `owner` says whether the last
- * prompt seemed to be the owner's (`byOwner`): no answer hold starts in a turn they began.
+ * `prompt`, else what the start follows), SessionEnd deletes it unless the process goes on, and the MCP
+ * server (a child of that process) reads it by its `process.ppid` to follow its conversation. `owner`
+ * says whether the last prompt seemed to be the owner's (`byOwner`): no answer hold starts in a turn
+ * they began. `left`, only from a start by `/clear` or a resume until the first prompt, is the
+ * conversation the record named before.
  */
+
+/** Why a conversation ends while its process goes on to another, and how that other one starts. A fresh
+ * `claude --resume` starts as `resume` too. */
+export const GOES_ON: ReadonlySet<unknown> = new Set(['clear', 'resume']);
 
 /** ClaudeSessionId from @cosmicwave/protocol, copied so the hook bundle stays tiny. */
 export const CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -56,14 +62,28 @@ export function writeClaudeSession(
     if (old?.owner) replaceFile(file, JSON.stringify({ ...old, owner: false }), GIVE_UP_MS);
     return;
   }
-  if (input.source === 'compact' && readRecord(file)?.session_id === id) return;
+  const old = readRecord(file)?.session_id;
+  if (input.source === 'compact' && old === id) return;
   const source = typeof input.source === 'string' ? input.source.slice(0, 32) : null;
-  const record = { session_id: id, source, owner: input.owner === true, at: now.toISOString() };
+  const left = GOES_ON.has(source) && isId(old) ? { left: old } : {};
+  const record = {
+    ...{ session_id: id, source, owner: input.owner === true, at: now.toISOString() },
+    ...left,
+  };
   if (makeStateDir(dir)) replaceFile(file, JSON.stringify(record), GIVE_UP_MS);
 }
 
+const isId = (v: unknown): v is string => typeof v === 'string' && CLAUDE_SESSION_ID.test(v);
+
+interface Raw {
+  session_id?: unknown;
+  owner?: unknown;
+  at?: unknown;
+  left?: unknown;
+}
+
 /** A record's parsed contents, or null when it is missing or not JSON. */
-function readRecord(file: string): { session_id?: unknown; owner?: unknown; at?: unknown } | null {
+function readRecord(file: string): Raw | null {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch {
@@ -73,14 +93,29 @@ function readRecord(file: string): { session_id?: unknown; owner?: unknown; at?:
 
 /**
  * Deletes the record only while it names the conversation that ended: on `/clear`, the old
- * conversation's SessionEnd may run after the new one's SessionStart rewrote it.
+ * conversation's SessionEnd may run after the new one's SessionStart rewrote it. When the process goes
+ * on, the record stays for that start, which replaces it and notes whom it follows.
  */
-export function deleteClaudeSession(dir: string, pid: unknown, sessionId: unknown): void {
+export function deleteClaudeSession(
+  dir: string,
+  pid: unknown,
+  sessionId: unknown,
+  reason?: unknown,
+): void {
+  if (GOES_ON.has(reason)) return;
   const name = claudeSessionFile(pid);
   if (!name || typeof sessionId !== 'string' || !CLAUDE_SESSION_ID.test(sessionId)) return;
   const file = join(dir, name);
   // ponytail: read, then remove; a SessionStart landing in between is lost (a microsecond window).
   if (readRecord(file)?.session_id === sessionId) rmSync(file, { force: true });
+}
+
+/** The conversation this process went to by `/clear` or a resume, and the one its record named before,
+ * while the new one has had no prompt; else null. */
+export function readSwitch(dir: string, pid: unknown): { from: string; to: string } | null {
+  const name = claudeSessionFile(pid);
+  const { session_id: to, left: from } = (name && readRecord(join(dir, name))) || {};
+  return isId(from) && isId(to) ? { from, to } : null;
 }
 
 /**
