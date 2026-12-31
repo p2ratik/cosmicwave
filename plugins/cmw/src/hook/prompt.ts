@@ -61,7 +61,7 @@ export const tagged = (prompt: unknown): boolean =>
   typeof prompt === 'string' && prompt.trimStart().startsWith('<cross-session-message');
 
 /** How the prompts begin that Claude Code submits by itself, where that is known. */
-const AUTOMATIC = ['<channel ', '<task-notification'];
+const AUTOMATIC = ['<channel ', '<task-notification', '<agent-message'];
 
 /** Whether the owner may have typed it: it does not start as a prompt from something else. Others,
  * such as a scheduled one, can't be told apart. */

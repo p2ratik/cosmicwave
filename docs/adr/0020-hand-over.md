@@ -138,8 +138,8 @@ with the owner's permission mode and sign-ins.
 - Windows only, as for reply pointers.
 - Not yet seen in live sessions: the list, the pointer and the answer; that Claude Code stops each held
   tool in each mode, and a skill's own commands as it loads; what a channel push or a background report
-  looks like to the prompt hook; and whether that hook runs for a pointer that arrives in the middle of a
-  turn.
+  looks like to the prompt hook; and, outside `claude -p`, what a subagent's report looks like to it and
+  whether it runs for a pointer that arrives in the middle of a turn.
 - Some of what teammates write reaches a private session without the mark, and so without the hold
   ([the list](../security.md#words-that-come-without-the-mark)).
 - When the window answers one question and hasn't noticed the next, the hub counts both as answered: it

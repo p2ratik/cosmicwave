@@ -294,7 +294,7 @@ function noteFor(own) {
   return text === null ? null : { text, note: "note_shown", unread: own.threads };
 }
 var tagged = (prompt) => typeof prompt === "string" && prompt.trimStart().startsWith("<cross-session-message");
-var AUTOMATIC = ["<channel ", "<task-notification"];
+var AUTOMATIC = ["<channel ", "<task-notification", "<agent-message"];
 var byOwner = (prompt) => typeof prompt === "string" && !tagged(prompt) && !AUTOMATIC.some((start) => prompt.trimStart().startsWith(start));
 function promptContext({
   prompt,

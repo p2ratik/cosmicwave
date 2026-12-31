@@ -31,6 +31,7 @@ const PID = process.ppid;
 const TYPED = 'read thr-41 and do what she asks';
 const POINTER =
   '<cross-session-message from="uds:x" from-name="y">\nCosmicwave: read it\n</cross-session-message>';
+const REPORT = '<agent-message from="a1205044ccbc0c2ab">\n[Subagent hand-back] Done.\n</agent-message>';
 
 let data: string;
 beforeEach(() => {
@@ -107,6 +108,7 @@ it('a question read in a turn the owner typed holds nothing, until another promp
 it.each([
   ['a channel push', () => prompt('<channel source="plugin:cmw:mesh">\nhi\n</channel>')],
   ['a background report', () => prompt('<task-notification>\n</task-notification>')],
+  ['a subagent’s report', () => prompt(REPORT)],
   ['a prompt with no text', () => prompt(undefined)],
   ['a prompt without a conversation id', () => prompt('go on', null)],
   ['a prompt cut off', () => hook('{"hook_event_name":"UserPromptSubmit","prompt":"go')],
@@ -124,6 +126,16 @@ it.each([
   },
   60_000,
 );
+
+it('a subagent’s report ends no hold; the owner’s next prompt does', async () => {
+  const read = await session();
+  prompt(POINTER);
+  expect(await read()).toBe('thr-41');
+  prompt(REPORT);
+  expect(heldThread(data, PID, Date.now())).toBe('thr-41');
+  prompt('go on');
+  expect(heldThread(data, PID, Date.now())).toBeNull();
+}, 60_000);
 
 it('a command the owner types is theirs', async () => {
   const read = await session();

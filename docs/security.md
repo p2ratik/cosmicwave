@@ -1326,11 +1326,11 @@ steers.
   still ends the thread.
   - The prompt hook writes down at each prompt whether it seems to be the owner's (in `cc-<pid>.json`),
     and the plugin's server reads that before it holds. Anything the owner types counts, a slash command
-    too. A cross-session message, a channel push and a background task's report don't.
+    too. A cross-session message, a channel push and the report of a background task or a subagent don't.
   - A pointer that starts a turn of its own is then the last prompt, so the hold starts. For one that
     arrives in the middle of the owner's turn it depends on Claude Code: if it runs the prompt hook, the
     hold starts at the next read; if it doesn't, the turn still counts as the owner's and none starts.
-    Which of the two happens has not been seen.
+    In `claude -p` 2.1.358 the hook ran; the terminal and the desktop app have not been watched.
   - In doubt the hold starts: no record, a broken one, one of another process, one written more than 60 s
     before the plugin's server started, one of an older hook, or a prompt the hook couldn't read. A
     session start counts as no prompt. A compaction inside the conversation is not a new turn: whose
@@ -1369,8 +1369,8 @@ steers.
     refuses counts too, because a closed thread keeps its mark. With no answer from the hub at all the
     hold stays;
   - the owner types a prompt, and reading in that turn starts no new one. A prompt that starts as a
-    cross-session message, a channel push or a background task's report doesn't count, nor does an input the hook can't read. What the last two
-    look like to the hook has not been seen (below);
+    cross-session message, a channel push or the report of a background task or a subagent doesn't count,
+    nor does an input the hook can't read. Not all of these have been seen as the hook gets them (below);
   - 10 minutes after the last read that set it.
 - **The mesh window is never held.** The guard there keeps its own rules.
 - **It fails open.** A missing, broken or oversized file, no `CLAUDE_PID`, a call the guard can't read within 30
@@ -1427,9 +1427,9 @@ steers.
 - **What the reply says.** It goes to the team as it is, after secret redaction.
 - **A prompt that only looks like the owner's.** Claude Code doesn't tell the hook who submitted a
   prompt. Any automatic prompt whose beginning the plugin doesn't know counts as the owner's, a scheduled
-  one for example: it ends the hold, and none starts in its turn. The other way round, a background task's
-  report that arrives in the middle of what the owner ordered counts as a new prompt that isn't theirs, so
-  the hold can come back before that work is done.
+  one for example: it ends the hold, and none starts in its turn. The other way round, the report of a
+  background task or a subagent that arrives in the middle of what the owner ordered counts as a new
+  prompt that isn't theirs, so the hold can come back before that work is done.
 - **What already runs.** A command started before the read goes on.
 - **Waiting.** After 10 minutes the session is free, answered or not.
 - **A process that can delete or change the file,** or set the pin to `off`: any program of the same user,
@@ -1446,8 +1446,9 @@ steers.
 reads the pattern as documented, and that the hook, the guard and the MCP server get the same data
 folder. The process id is known to match on Windows only; elsewhere a wrong one lets every call
 through. Nor has anyone seen what a channel push or a background task's report looks like to the prompt
-hook. If one doesn't start with `<channel ` or `<task-notification`, it counts as the owner's prompt, so
-work the session started itself could end the hold, or keep one from starting.
+hook. A subagent's report has been seen in `claude -p` 2.1.358 only: it starts with `<agent-message`. If one
+of them starts with none of `<channel `, `<task-notification` and `<agent-message`, it counts as the owner's
+prompt, so work the session started itself could end the hold, or keep one from starting.
 
 Of skills, not seen either: the commands one runs as it loads being refused; whether Claude Code says that
 such a command comes from a subagent (if not, the refusal has the main session's words); and whether
