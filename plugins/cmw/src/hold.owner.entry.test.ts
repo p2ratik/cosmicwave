@@ -31,7 +31,8 @@ const PID = process.ppid;
 const TYPED = 'read thr-41 and do what she asks';
 const POINTER =
   '<cross-session-message from="uds:x" from-name="y">\nCosmicwave: read it\n</cross-session-message>';
-const REPORT = '<agent-message from="a1205044ccbc0c2ab">\n[Subagent hand-back] Done.\n</agent-message>';
+const REPORT =
+  '<agent-message from="a1205044ccbc0c2ab">\n[Subagent hand-back] Done.\n</agent-message>';
 
 let data: string;
 beforeEach(() => {

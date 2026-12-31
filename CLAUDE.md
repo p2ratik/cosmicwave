@@ -527,8 +527,9 @@ Run `pnpm check` before calling anything done.
 - `/clear` and `/resume` in a live session: the mode that comes along, and whether the MCP server, whose
   record a resume needs, keeps running.
 - The answer hold in a live private session: each listed tool refused, in each mode, and each way it ends;
-  a skill's own commands refused as it loads (2.1.332+); none in a turn the owner typed, and whether
-  Claude Code runs the prompt hook for a pointer that arrives in the middle of one.
+  a skill's own commands refused as it loads (2.1.332+); none in a turn the owner typed.
+  In `claude -p` 2.1.358 the prompt hook ran for a pointer in the middle of a turn, and got a subagent's
+  report starting with `<agent-message`; neither has been seen in the terminal or the desktop app.
 - Plan 3 live:
   - a pointer reaching an idle and a busy private session (auto and default modes), and the note
     when messaging is held; the window's model copying `forward_to` byte for byte;

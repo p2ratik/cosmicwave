@@ -206,7 +206,7 @@ describe('byOwner', () => {
     ['a malformed turn', `\n <cross-session-message from=x>hi`],
     ['a channel push', '<channel source="plugin:cmw:mesh" from="bob-agent">\nhi\n</channel>'],
     ['a background task', '  <task-notification>\n<task-id>b1</task-id>\n</task-notification>'],
-    // As Claude Code 2.1.358 gives it to the hook.
+    // It starts as `claude -p` 2.1.358 gives it to the hook.
     ['a subagent’s report', '<agent-message from="a1205044ccbc0c2ab">\n[Subagent hand-back] Done.'],
     ['no text', undefined],
     ['no text at all', 5],
