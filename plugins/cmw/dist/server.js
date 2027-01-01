@@ -48190,15 +48190,7 @@ var messagingMethods = {
       from: external_exports.array(external_exports.string()).max(MAX_PEEK_SENDERS),
       external: external_exports.boolean(),
       /** Unread unowned threads this session may not take; not counted in `threads`. */
-      waiting: external_exports.number().int().nonnegative().default(0),
-      /** The tasks handed to this session: not taken on yet, being done, or waiting for somebody. */
-      tasks: external_exports.array(
-        external_exports.object({
-          threadId: external_exports.string(),
-          taskId: external_exports.string(),
-          state: external_exports.enum(["offered", "working", "waiting"])
-        })
-      ).optional()
+      waiting: external_exports.number().int().nonnegative().default(0)
     })
   }),
   "messages.seen": defineMethod({

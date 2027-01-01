@@ -179,16 +179,6 @@ export const messagingMethods = {
       external: z.boolean(),
       /** Unread unowned threads this session may not take; not counted in `threads`. */
       waiting: z.number().int().nonnegative().default(0),
-      /** The tasks handed to this session: not taken on yet, being done, or waiting for somebody. */
-      tasks: z
-        .array(
-          z.object({
-            threadId: z.string(),
-            taskId: z.string(),
-            state: z.enum(['offered', 'working', 'waiting']),
-          }),
-        )
-        .optional(),
     }),
   }),
   'messages.seen': defineMethod({

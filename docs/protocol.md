@@ -333,11 +333,9 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
   - `kind` (`question` or `task`) in the result of `session.hand_over`; without it, a question;
   - `handedTask: true` in the results of `thread.get` and `task.get` and on a thread of `inbox.get`: the
     task was handed to the calling session;
-  - `tasks` in the result of `inbox.peek`: `{ threadId, taskId, state }` for each task handed to the
-    session, `state` being `offered`, `working` or `waiting`;
   - `atMost` in the params of `session.take`, a hand-over level as in `session.hand_over`;
   - `doneBy` on a task in the results of `task.get` and `task.list`: the calling agent's own session that
-    has the task. It is for that agent only and no part of `Task`, so the feed never carries it.
+    has the task. It is for that agent only, and no part of `Task`, which the feed carries.
 - **A closed asker's thread** (see [Closed askers](#closed-askers)), read by an active 0.6.0 mesh
   window with `inbox.get` or `thread.get`, comes back with each message marked `released`, as its
   push would be, and claims nothing. The unread action items the read hands over count as that

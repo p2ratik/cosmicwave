@@ -34,7 +34,6 @@ const task = {
   updatedAt: AT,
 };
 const detail = { ...task, history: [], reviews: [], availableActions: [] };
-const peek = { threads: 1, actions: 1, from: ['alice-agent'], external: false, waiting: 0 };
 
 const result = <M extends keyof typeof RPC_METHODS>(method: M) => RPC_METHODS[method].result;
 
@@ -42,7 +41,6 @@ describe('handing a task over: 0.10.0 and this version', () => {
   const handOver = { returnMinutes: 30 };
   const passed = (more: object) => ({ relay: { ...relay, ...more }, open: true, repeated: false });
   const answer = passed({ handOver });
-  const tasks = [{ threadId: THREAD, taskId: 'T-7', state: 'working' }];
 
   // What this version may send, and what 0.10.0 makes of it, which is also what it sends itself.
   it.each([
@@ -81,7 +79,6 @@ describe('handing a task over: 0.10.0 and this version', () => {
       inboxOf({ handedTask: true }),
       inboxOf({}),
     ],
-    ['a peek', result('inbox.peek'), released.InboxPeekResult, { ...peek, tasks }, peek],
     [
       'a task list',
       result('task.list'),
@@ -107,6 +104,11 @@ describe('handing a task over: 0.10.0 and this version', () => {
     expect(now.parse(sent)).toEqual(sent);
     expect(old.parse(sent)).toEqual(plain);
     expect(now.parse(plain)).toEqual(plain);
+  });
+
+  it('a peek has the fields it had in 0.10.0, and no others', () => {
+    const fields = Object.keys(result('inbox.peek').shape);
+    expect(fields).toEqual(Object.keys(released.InboxPeekResult.shape));
   });
 
   it("a laptop's limit goes with a take, and only a known one", () => {
@@ -138,7 +140,7 @@ describe('doneBy, the session that has the task', () => {
       { task: told, action: 'start', from: 'backlog', to: 'in_progress', actor: 'bob', note: null },
       { task, action: 'start', from: 'backlog', to: 'in_progress', actor: 'bob', note: null },
     ],
-  ])('does not go out with the feed event %s', (type, data, sent) => {
+  ])('is dropped by whoever reads the feed event %s', (type, data, sent) => {
     expect(DomainEvent.parse({ id: 'e1', type, at: AT, data }).data).toEqual(sent);
   });
 

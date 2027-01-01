@@ -85,7 +85,8 @@ with the owner's permission mode and sign-ins.
 - **No hold while handing over is off.** On `off`, for the team or by the laptop's pin, the brake goes with
   the feature: a question under a thread the session holds reaches it as in 0.9.0, unmarked and with
   nothing refused. A pin file that is broken stops handing over but leaves the hold on.
-- **On by default, and easy to turn off.** `handOver.level` is `answer`, or `off` for the team.
+- **On by default, and easy to turn off.** `handOver.level` is `answer`, or `off` for the team. From
+  0.11.0 on it can also be `work`, on which the hub still hands over questions only.
   `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool. A hub
   that starts with a higher level tells every agent.
 
