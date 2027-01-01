@@ -30,6 +30,8 @@ export const handOverMethods = {
           repeated: z.boolean(),
         })
         .nullable(),
+      /** What the thread is; missing (before 0.11.0) means a question. */
+      kind: z.enum(['question', 'task']).optional(),
     }),
   }),
   'session.hand_over_undo': defineMethod({

@@ -25683,7 +25683,7 @@ var redactSecrets = (text3) => mask(text3, TOKEN_PATTERNS, BEARER);
 var redactGlued = (text3) => mask(redactSecrets(text3), GLUED_PATTERNS, GLUED_BEARER);
 
 // ../../packages/common/src/version.ts
-var VERSION = "0.10.0";
+var VERSION = "0.11.0";
 var RELAY_MIN_VERSION = "0.6.0";
 var HAND_OVER_MIN_VERSION = "0.10.0";
 var DOTTED = /^\d+(\.\d+)*$/;
@@ -47417,6 +47417,10 @@ var TaskDetail = Task.extend({
   /** Actions the caller may take right now, according to the workflow. */
   availableActions: external_exports.array(external_exports.string())
 });
+var TaskDoneBy = external_exports.object({
+  /** The agent's own session that has the task. */
+  doneBy: SessionId.optional()
+});
 
 // ../../packages/protocol/src/events.ts
 var event = (type, data) => external_exports.object({ id: external_exports.string(), type: external_exports.literal(type), at: IsoDate, data });
@@ -47907,7 +47911,7 @@ var enrollmentMethods = {
 };
 
 // ../../packages/common/src/hand-over.ts
-var HAND_OVER_LEVELS = ["off", "answer"];
+var HAND_OVER_LEVELS = ["off", "answer", "work"];
 
 // ../../packages/protocol/src/sessions.ts
 var SessionView = external_exports.object({
@@ -47938,7 +47942,11 @@ var SessionRelay = external_exports.object({
   from: ParticipantId,
   forSession: SessionId,
   /** Set (0.10.0 and later) when the thread was handed to `forSession`, for this long. */
-  handOver: external_exports.object({ returnMinutes: external_exports.number().int().positive() }).optional()
+  handOver: external_exports.object({
+    returnMinutes: external_exports.number().int().positive(),
+    /** The thread is a task's (0.11.0 and later), not a question's. */
+    task: external_exports.literal(true).optional()
+  }).optional()
 });
 var SessionInbound = external_exports.discriminatedUnion("type", [
   external_exports.object({
@@ -47961,7 +47969,9 @@ var SessionAck = external_exports.object({
    * On a `withdraw`: true once every pointer it names is dropped. False (a pointer's file was in
    * use) or absent is not done: the hub asks again and holds that thread's messages back.
    */
-  withdrawn: external_exports.boolean().optional()
+  withdrawn: external_exports.boolean().optional(),
+  /** On a relay (0.11.0 and later): the session can't be reached just now; the task stays its own. */
+  notNow: external_exports.literal(true).optional()
 });
 
 // ../../packages/protocol/src/rpc/hand-over.ts
@@ -47984,7 +47994,9 @@ var handOverMethods = {
         open: external_exports.boolean(),
         /** This message was handed over before; that hand-over is the answer. */
         repeated: external_exports.boolean()
-      }).nullable()
+      }).nullable(),
+      /** What the thread is; missing (before 0.11.0) means a question. */
+      kind: external_exports.enum(["question", "task"]).optional()
     })
   }),
   "session.hand_over_undo": defineMethod({
@@ -48071,7 +48083,9 @@ var messagingMethods = {
        * Somebody else's words wait in a thread that was handed to the calling session, or in a
        * teammate's question under a thread it owns: it answers there, and does nothing else for it.
        */
-      answerOnly: external_exports.literal(true).optional()
+      answerOnly: external_exports.literal(true).optional(),
+      /** The thread is a task's that was handed to the calling session. */
+      handedTask: external_exports.literal(true).optional()
     })
   }),
   "thread.list": defineMethod({
@@ -48144,7 +48158,9 @@ var messagingMethods = {
           /** True when every unread message in the thread is status for the caller. */
           fyi: external_exports.boolean().default(false),
           /** As in `thread.get`: this session only answers there. */
-          answerOnly: external_exports.literal(true).optional()
+          answerOnly: external_exports.literal(true).optional(),
+          /** As in `thread.get`: this task was handed to this session. */
+          handedTask: external_exports.literal(true).optional()
         })
       ),
       remainingThreads: external_exports.number().int().nonnegative(),
@@ -48174,7 +48190,15 @@ var messagingMethods = {
       from: external_exports.array(external_exports.string()).max(MAX_PEEK_SENDERS),
       external: external_exports.boolean(),
       /** Unread unowned threads this session may not take; not counted in `threads`. */
-      waiting: external_exports.number().int().nonnegative().default(0)
+      waiting: external_exports.number().int().nonnegative().default(0),
+      /** The tasks handed to this session: not taken on yet, being done, or waiting for somebody. */
+      tasks: external_exports.array(
+        external_exports.object({
+          threadId: external_exports.string(),
+          taskId: external_exports.string(),
+          state: external_exports.enum(["offered", "working", "waiting"])
+        })
+      ).optional()
     })
   }),
   "messages.seen": defineMethod({
@@ -48380,7 +48404,12 @@ var sessionMethods = {
   "session.take": defineMethod({
     description: "Take over a thread or task from the session that owns it.",
     callers: ["agent"],
-    params: external_exports.object({ threadId: IdRef.optional(), taskId: IdRef.optional() }).refine((p) => p.threadId === void 0 !== (p.taskId === void 0), {
+    params: external_exports.object({
+      threadId: IdRef.optional(),
+      taskId: IdRef.optional(),
+      /** The most this laptop allows to be handed over, as in `session.hand_over`. */
+      atMost: external_exports.enum(HAND_OVER_LEVELS).optional()
+    }).refine((p) => p.threadId === void 0 !== (p.taskId === void 0), {
       message: "Pass exactly one of `threadId` and `taskId`."
     }),
     result: external_exports.object({ threadId: external_exports.string(), previousSession: external_exports.string().nullable() })
@@ -48430,7 +48459,11 @@ var taskMethods = {
     description: "Fetch a task with its history, reviews and the actions you can take.",
     callers: ANY_CALLER,
     params: external_exports.object({ taskId: IdRef }),
-    result: TaskDetail
+    result: TaskDetail.extend({
+      ...TaskDoneBy.shape,
+      /** As in `thread.get`: the task was handed to the calling session. */
+      handedTask: external_exports.literal(true).optional()
+    })
   }),
   "task.list": defineMethod({
     description: 'List tasks. `assignee: "me"` means the caller; `unassigned` lists the board.',
@@ -48443,7 +48476,7 @@ var taskMethods = {
       includeTerminal: external_exports.boolean().default(false),
       limit: external_exports.number().int().min(1).max(200).default(50)
     }),
-    result: external_exports.object({ tasks: external_exports.array(Task) })
+    result: external_exports.object({ tasks: external_exports.array(Task.extend(TaskDoneBy.shape)) })
   }),
   "task.act": defineMethod({
     description: "Apply a workflow action (accept, decline, start, block, unblock, submit, complete, handoff, claim, cancel\u2026). Valid actions depend on the workflow and current state.",
@@ -49108,7 +49141,7 @@ var identityLine = ({ self: self2, mesh }) => `You are ${self2.id} (${oneLine(se
 var gitLine = ({ policy: { git: git2 } }) => `Git: integration branch \`${git2.integrationBranch}\`; branches \`${git2.branchTemplate}\`; agents may merge into ${git2.agentsMayMergeInto.join(", ") || "nothing"}; humans merge ${git2.protectedBranches.join(", ") || "nothing"}.`;
 function levelLine({ policy }) {
   if (!policy.handOver) return null;
-  return policy.handOver.level === "off" ? "Hand-over level: off. Your mesh window hands teammates' questions to no other session." : "Hand-over level: answer. On Windows, your mesh window may pass a teammate's question to your human's session in or below the window's folder that knows the topic. That session is told only to answer, and the plugin refuses it edits and commands until it has replied, your human types there or 10 minutes pass, but not in a turn your human started by typing. If this laptop accepts messages between sessions, that includes sessions with permission prompts off. Tell your human this, and that /cmw:hand-over off, typed in any session but the mesh window, turns it off on this laptop. Questions under threads a session already holds still come then, and the plugin no longer refuses that session edits and commands while one is open.";
+  return policy.handOver.level === "off" ? "Hand-over level: off. Your mesh window hands teammates' questions to no other session." : `Hand-over level: ${policy.handOver.level}. On Windows, your mesh window may pass a teammate's question to your human's session in or below the window's folder that knows the topic. That session is told only to answer, and the plugin refuses it edits and commands until it has replied, your human types there or 10 minutes pass, but not in a turn your human started by typing. If this laptop accepts messages between sessions, that includes sessions with permission prompts off. Tell your human this, and that /cmw:hand-over off, typed in any session but the mesh window, turns it off on this laptop. Questions under threads a session already holds still come then, and the plugin no longer refuses that session edits and commands while one is open.`;
 }
 var meshFacts = (hello) => hello ? [identityLine(hello), gitLine(hello), levelLine(hello)].filter(Boolean).join("\n") : "";
 function buildInstructions(input2) {

@@ -21,7 +21,7 @@ function meshHome(home = homedir(), exists) {
 }
 
 // ../../packages/common/src/version.ts
-var VERSION = "0.10.0";
+var VERSION = "0.11.0";
 
 // ../../packages/common/src/window.ts
 import { readFileSync as readFileSync2 } from "node:fs";

@@ -30,6 +30,14 @@ describe('levelNotice', () => {
     ['off', 'off', false, null],
     [null, 'off', false, null],
     [null, 'answer', true, null],
+    [
+      'answer',
+      'work',
+      false,
+      NOTICE.replace('**answer** (it was off)', '**work** (it was answer)'),
+    ],
+    ['work', 'work', false, null],
+    ['work', 'answer', false, null],
   ])('from %s to %s, a new hub: %s', (before, now, fresh, notice) => {
     expect(levelNotice(before, now, fresh)).toBe(notice);
   });
@@ -216,9 +224,12 @@ describe('a hub that starts', () => {
     await expect(handOver()).rejects.toThrow('Only a question from a teammate');
   });
 
-  it.each<HandOverLevel>(['off', 'answer'])('hello carries the level: %s', async (level) => {
-    const { hello } = await start(level);
-    expect((await hello('bob-agent')).policy.handOver).toEqual({ level });
-    expect((await hello('discord-bridge')).policy.handOver).toEqual({ level });
-  });
+  it.each<HandOverLevel>(['off', 'answer', 'work'])(
+    'hello carries the level: %s',
+    async (level) => {
+      const { hello } = await start(level);
+      expect((await hello('bob-agent')).policy.handOver).toEqual({ level });
+      expect((await hello('discord-bridge')).policy.handOver).toEqual({ level });
+    },
+  );
 });

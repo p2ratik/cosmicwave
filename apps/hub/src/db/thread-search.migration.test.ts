@@ -86,7 +86,7 @@ describe('the thread search index', () => {
     });
     const thread = addThread(db, 'Payout retries');
     const message = addMessage(db, thread, 'the ledger drops a row');
-    expect(migrate(db)).toBe(2);
+    expect(migrate(db)).toBe(3);
     expect(bodies(db, 'ledger')).toEqual([message]);
     expect(subjects(db, 'payout')).toEqual([thread]);
     intact(db, 'message_search');

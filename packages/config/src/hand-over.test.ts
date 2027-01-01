@@ -28,17 +28,18 @@ describe('handOver config', () => {
     expect(load({ level: 'off' })).toEqual({ level: 'off', returnMinutes: 30 });
   });
 
-  it('work is refused, and the message says that this version has no such level', () => {
-    expect(issuesOf({ level: 'work' })).toEqual([
-      {
-        path: 'handOver.level',
-        message: 'this version has no such level: "work" (the levels it knows: off, answer)',
-      },
-    ]);
+  it('work is accepted', () => {
+    expect(load({ level: 'work' })).toEqual({ level: 'work', returnMinutes: 30 });
   });
 
-  it('an unknown level is refused with its name', () => {
-    expect(issuesOf({ level: 'sometimes' })[0]?.message).toContain('"sometimes"');
+  it('an unknown level is refused with its name and the levels there are', () => {
+    expect(issuesOf({ level: 'sometimes' })).toEqual([
+      {
+        path: 'handOver.level',
+        message:
+          'this version has no such level: "sometimes" (the levels it knows: off, answer, work)',
+      },
+    ]);
   });
 
   it('returnMinutes is a whole number from 1 to 1440', () => {

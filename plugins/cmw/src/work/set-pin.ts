@@ -1,14 +1,13 @@
 // The prompt hook's part of the pin. Built-ins only: the hook's bundle imports this.
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import { HOME_DIR, homeDirName, meshHome } from '@cosmicwave/common/mesh-home';
 import { hookAgentId } from '../agent-id';
 import type { PromptLine } from '../hook/prompt';
-import { pinCommand, pinFile, writePin } from './pin';
+import { type PinLevel, pinCommand, pinFile, writePin } from './pin';
 
 const HELD = 'Questions under a thread that a session already holds still reach it.';
 
 /** What a pin means, in plain words. */
-function holds(pin: HandOverLevel | 'broken' | null): string {
+function holds(pin: PinLevel | 'broken' | null): string {
   if (pin === 'off')
     return `${holds('broken')} Until the pin is changed, the plugin refuses a session nothing because of a teammate's question.`;
   if (pin === 'broken')

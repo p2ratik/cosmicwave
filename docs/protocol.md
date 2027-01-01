@@ -80,7 +80,7 @@ per caller and method, so one interaction may use the same key for, say, `invite
 | `session.activate` | agent | Turn this session on: `{ mode, code, description }`. `mode` is `push` (default) or `pull`. Push needs the code from the latest check; a wrong or stale code is refused with `invalid_request`. Pull needs no code (see [Pull mode](#pull-mode)). The result's `delivery` says which. A mesh window that activates closes the agent's away mesh windows and takes their threads; the result's `tookOver` lists them (empty from a hub before 0.6.0), and the plugin tells Claude to read each one. |
 | `session.deactivate` · `session.describe` | agent | Turn this session off (it releases everything it owns at once, and the hub forgets its pending activation code), or change its description |
 | `session.take` | agent | Move a thread or task (`threadId` or `taskId`, exactly one) to this session |
-| `session.hand_over` | agent | Hand a thread from the agent's mesh window to its private session that knows the topic: `{ threadId, sessionId?, atMost? }`. Without `sessionId` it only asks whether the thread may be handed over. `atMost` is a hand-over level (`off`, `answer`), the most this laptop allows; the lower of it and `handOver.level` counts. The result is `{ passed }`: null when no session was named, else `{ relay, open, repeated }`. `relay` is the pointer the window forwards (see [Reply pointers](#reply-pointers)), `open` is false when that hand-over has already ended, and `repeated` is true when this message was handed over to that session before. The window gets one choice per message; after a pointer that never left the laptop another session may be named, each at most once (see [Reply pointers](#reply-pointers)). The params hold ids only, and any other key is refused, so a session's work note can't travel in the call. |
+| `session.hand_over` | agent | Hand a thread from the agent's mesh window to its private session that knows the topic: `{ threadId, sessionId?, atMost? }`. Without `sessionId` it only asks whether the thread may be handed over. `atMost` is a hand-over level (`off`, `answer`, `work`), the most this laptop allows; the lower of it and `handOver.level` counts. Only a teammate's question may be handed over, on `work` too. The result is `{ passed }`: null when no session was named, else `{ relay, open, repeated }`. `relay` is the pointer the window forwards (see [Reply pointers](#reply-pointers)), `open` is false when that hand-over has already ended, and `repeated` is true when this message was handed over to that session before. The window gets one choice per message; after a pointer that never left the laptop another session may be named, each at most once (see [Reply pointers](#reply-pointers)). The params hold ids only, and any other key is refused, so a session's work note can't travel in the call. |
 | `session.hand_over_undo` | agent | End a hand-over whose pointer could not be sent: `{ threadId }`, strict too. Answers `{ ok: true }`. |
 | `session.bye` | agent, service | Close this session and release what it owns |
 | `presence.set` | agent | Declare online / busy / away with a note |
@@ -326,6 +326,18 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
   - A mesh window, an active session and the thread's own owner never get it. A session becomes the owner
     of a question under its thread with its first word there, a `working` or an escalation included.
     An older hub sends none.
+- **For handing tasks over** (`TASK_HAND_OVER_MIN_VERSION`, 0.11.0) the messages have these optional
+  fields. Nothing sends or uses them yet, and 0.10.0 ignores them:
+  - `handOver.task: true` on a relay, and `notNow: true` on its ack: the session can't be reached just
+    now, and the task stays its own;
+  - `kind` (`question` or `task`) in the result of `session.hand_over`; without it, a question;
+  - `handedTask: true` in the results of `thread.get` and `task.get` and on a thread of `inbox.get`: the
+    task was handed to the calling session;
+  - `tasks` in the result of `inbox.peek`: `{ threadId, taskId, state }` for each task handed to the
+    session, `state` being `offered`, `working` or `waiting`;
+  - `atMost` in the params of `session.take`, a hand-over level as in `session.hand_over`;
+  - `doneBy` on a task in the results of `task.get` and `task.list`: the calling agent's own session that
+    has the task. It is for that agent only and no part of `Task`, so the feed never carries it.
 - **A closed asker's thread** (see [Closed askers](#closed-askers)), read by an active 0.6.0 mesh
   window with `inbox.get` or `thread.get`, comes back with each message marked `released`, as its
   push would be, and claims nothing. The unread action items the read hands over count as that

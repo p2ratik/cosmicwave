@@ -1,7 +1,6 @@
 // The mesh window hands a teammate's question to the session of its human that knows the topic. The
 // hub hears ids only. Notes are opened after the hub's yes, for this window's model alone.
 import { isMeshError, MeshError } from '@cosmicwave/common';
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import { meshHome } from '@cosmicwave/common/mesh-home';
 import { HAND_OVER_MIN_VERSION, isAtLeast } from '@cosmicwave/common/version';
 import { START_COMMAND } from '@cosmicwave/common/window';
@@ -14,7 +13,7 @@ import { ALREADY, forwardRelay, type WindowRelayDeps } from '../relay/window-rel
 import { unknownMethod } from '../telemetry/shipper';
 import { acceptsMessages } from '../work/inbound';
 import { formatList, INSTEAD, type Listed, listSessions } from '../work/list';
-import { readPin } from '../work/pin';
+import { type PinLevel, readPin } from '../work/pin';
 import { projectOf } from '../work/project';
 import type { Facts, Place } from '../work/records';
 import { readNote, workPlace } from '../work/store';
@@ -51,7 +50,7 @@ interface Laptop {
   /** The root of the window's own project. */
   project: string;
   place: Place;
-  pin: HandOverLevel | null;
+  pin: PinLevel | null;
 }
 
 /** Throws the first reason why nothing can be handed over from here, whatever the thread. */

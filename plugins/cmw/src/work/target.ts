@@ -1,7 +1,7 @@
 // Which of its owner's sessions the mesh window may ask. Pure: the caller reads the disk. Every
 // doubt is a no.
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type { LocalSession } from '../relay/local-session';
+import type { PinLevel } from './pin';
 import { type Facts, modeOf } from './records';
 
 export type SessionState = 'open' | 'unreachable' | 'closed';
@@ -48,7 +48,7 @@ export function stateOf(
 export interface ReceiveContext extends StateContext {
   /** `rootWithin` for the window: both folders are resolved anew, whatever a file's name says. */
   within(folder: string): string | null;
-  pin: HandOverLevel | null;
+  pin: PinLevel | null;
 }
 
 /** Which check failed. */

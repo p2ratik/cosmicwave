@@ -1,6 +1,6 @@
 {
   "name": "@cosmicwave/hub",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "description": "Cosmicwave coordinator: routing, threads, tasks, workflows, planning, leases, event rules.",

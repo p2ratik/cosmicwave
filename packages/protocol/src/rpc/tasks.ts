@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { GitRef, IdRef, Label, Priority } from '../primitives';
-import { ReviewVerdict, Task, TaskDetail } from '../tasks';
+import { ReviewVerdict, Task, TaskDetail, TaskDoneBy } from '../tasks';
 import { ANY_CALLER, defineMethod, PARTICIPANTS } from './define';
 
 export const TaskCreateParams = z.object({
@@ -30,7 +30,11 @@ export const taskMethods = {
     description: 'Fetch a task with its history, reviews and the actions you can take.',
     callers: ANY_CALLER,
     params: z.object({ taskId: IdRef }),
-    result: TaskDetail,
+    result: TaskDetail.extend({
+      ...TaskDoneBy.shape,
+      /** As in `thread.get`: the task was handed to the calling session. */
+      handedTask: z.literal(true).optional(),
+    }),
   }),
   'task.list': defineMethod({
     description: 'List tasks. `assignee: "me"` means the caller; `unassigned` lists the board.',
@@ -43,7 +47,7 @@ export const taskMethods = {
       includeTerminal: z.boolean().default(false),
       limit: z.number().int().min(1).max(200).default(50),
     }),
-    result: z.object({ tasks: z.array(Task) }),
+    result: z.object({ tasks: z.array(Task.extend(TaskDoneBy.shape)) }),
   }),
   'task.act': defineMethod({
     description:

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IsoDate, Priority, Trust } from './primitives';
+import { IsoDate, Priority, SessionId, Trust } from './primitives';
 
 export const ReviewVerdict = z.enum(['approve', 'request_changes', 'comment']);
 export type ReviewVerdict = z.infer<typeof ReviewVerdict>;
@@ -66,3 +66,13 @@ export const TaskDetail = Task.extend({
   availableActions: z.array(z.string()),
 });
 export type TaskDetail = z.infer<typeof TaskDetail>;
+
+/**
+ * What `task.get` and `task.list` add to a task for the agent that has it, and for nobody else. Kept
+ * out of `Task`, which the feed carries to everyone.
+ */
+export const TaskDoneBy = z.object({
+  /** The agent's own session that has the task. */
+  doneBy: SessionId.optional(),
+});
+export type TaskDoneBy = z.infer<typeof TaskDoneBy>;

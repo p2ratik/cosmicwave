@@ -1,11 +1,11 @@
 // What the mesh window's model sees of its human's sessions: which of them this laptop knows in or
 // below the window's folder, and their notes as text. The text is for that model alone, and a note in it is
 // always marked as data.
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type { PathOptions } from '../guard/paths';
 import { udsHex } from '../relay/address';
 import { type LocalSession, readLocalSessions } from '../relay/local-session';
 import { isAlive } from './alive';
+import type { PinLevel } from './pin';
 import { pathBelow, projectKey, projectOf, rootWithin } from './project';
 import { CAN_ANSWER_MAX, cleanLine, type Facts, type Note, type Place } from './records';
 import { readFacts } from './store';
@@ -34,7 +34,7 @@ export interface ListContext {
   platform: NodeJS.Platform;
   /** `acceptsMessages` of the window's Claude folder. */
   accepts: boolean;
-  pin: HandOverLevel | null;
+  pin: PinLevel | null;
   /** The window itself, which is no session to hand anything to. */
   own: { session: string | null; uds: string | null; conversation: string | null };
   nowMs: number;

@@ -1,7 +1,7 @@
 // A hand-over's pointer in tests: its record, and what the guard says when the window sends it.
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import { decide } from '../guard/decide';
 import { forwardReader } from '../guard/send';
+import type { PinLevel } from '../work/pin';
 import { forwardFile, writeForward } from './forward-record';
 import { pointerText } from './pointer';
 
@@ -19,7 +19,7 @@ export interface Send {
   fields?: typeof FIELDS;
   hex?: string;
   now?: number;
-  pin?: () => HandOverLevel | null;
+  pin?: () => PinLevel | null;
   marked?: boolean;
 }
 

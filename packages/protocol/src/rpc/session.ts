@@ -108,7 +108,12 @@ export const sessionMethods = {
     description: 'Take over a thread or task from the session that owns it.',
     callers: ['agent'],
     params: z
-      .object({ threadId: IdRef.optional(), taskId: IdRef.optional() })
+      .object({
+        threadId: IdRef.optional(),
+        taskId: IdRef.optional(),
+        /** The most this laptop allows to be handed over, as in `session.hand_over`. */
+        atMost: z.enum(HAND_OVER_LEVELS).optional(),
+      })
       .refine((p) => (p.threadId === undefined) !== (p.taskId === undefined), {
         message: 'Pass exactly one of `threadId` and `taskId`.',
       }),

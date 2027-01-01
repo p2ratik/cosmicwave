@@ -10,6 +10,7 @@ import { MIGRATION_008 } from './migrations/008-relay';
 import { MIGRATION_009 } from './migrations/009-events';
 import { MIGRATION_013 } from './migrations/013-thread-search';
 import { MIGRATION_014 } from './migrations/014-hand-overs';
+import { MIGRATION_017 } from './migrations/017-hand-over-tasks';
 
 /** Append-only. Never edit a shipped migration; add a new one. */
 const MIGRATIONS: ReadonlyArray<{ version: number; sql: string }> = [
@@ -24,6 +25,7 @@ const MIGRATIONS: ReadonlyArray<{ version: number; sql: string }> = [
   { version: 9, sql: MIGRATION_009 },
   { version: 13, sql: MIGRATION_013 },
   { version: 14, sql: MIGRATION_014 },
+  { version: 17, sql: MIGRATION_017 },
 ];
 
 export function migrate(db: Db, now: () => Date = () => new Date()): number {
