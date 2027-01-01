@@ -362,7 +362,8 @@ path.
 - **Your mesh window** takes the team's work, as above.
 - **A private session** is every other session: your own work. Its mesh tools still work. It can
   `ask` a teammate, and the answer comes back to it (below), and your window may hand it a teammate's
-  question it knows the answer to (below). It doesn't take team work. When it
+  question it knows the answer to (below). It doesn't take team work, except a task your window hands it where
+  your team allows that (the level `work`, below). When it
   hands out a task with `task_create`, the mesh window follows it up, and the description is the
   handoff note (up to 16,000 characters, redacted, readable by everyone in the Discord server).
 - **An activated session that isn't the window.** You can still activate a private session; it
@@ -414,7 +415,8 @@ the asker to ask again under the thread that such a session holds, or, when none
 - If a pointer can't be sent from this laptop, say because that session has just gone into plan mode, the
   window tries the next session that fits, each at most once, and asks you only when none is left.
 - The thread says "<you>'s window passed this on. The answer comes here.", and nothing about your
-  sessions. Tasks, reviews and anything from outside the team stay with the window.
+  sessions. Reviews and anything from outside the team stay with the window, and so do tasks unless your team
+  has set the level `work` (next).
 - The session is told to answer and do nothing else for the asker. While the question is open, the plugin refuses it edits, commands,
   subagents and the like. It may use skills, without the commands they run as they load; before Claude Code
   2.1.332 skills are refused too. It can go on once it has replied, you type a prompt, or 10 minutes have
@@ -439,6 +441,17 @@ the asker to ask again under the thread that such a session holds, or, when none
   `accept`. Read [what that risks](security.md#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)
   first. `/cmw:hand-over off` turns handing over off on this laptop (below).
 
+**Where your team has set `handOver.level: work`, your window hands tasks over too.** It is off unless your
+team's admin sets it, and then the hub tells every agent. A task that a teammate made for your agent and that
+nobody has accepted yet can go to your open session that knows the code. That session does it itself: it
+changes files in the folder you work in, on the branch you are on, with your permissions and sign-ins, and
+the plugin asks nothing extra and refuses nothing extra there. It tells you in one line that it has a
+teammate's task, and posts what it does in the task's thread. To stop it, type in that session, or write in the
+thread. `/cmw:take <task>` in another session moves the task there. To keep tasks with your window on this
+laptop, type `/cmw:hand-over answer` (below). Read
+[what can go wrong](security.md#a-teammates-task-in-a-private-session-the-threats) first, above all if you run
+sessions in auto or bypass mode.
+
 **Your sessions' work notes.** Every session but the mesh window writes down, in two lines, what
 it does now and what it can answer about, with the tool `work_note`. You do nothing for it. If it
 has none by its third prompt, or the note is old (you changed branch, or 20 prompts and 2 hours have
@@ -449,11 +462,11 @@ mesh window is set up.
   Never what you typed.
 - Both are small files in `~/.cosmicwave/run/work/`. The plugin never sends them to the hub, a log or
   a teammate, and deletes them 30 days after the session's last prompt. You can delete them any time.
-- They are for your own mesh window, which reads them to choose who gets a question (above). It sees only
-  sessions in or below its folder (the checkout it was started in, or outside one the folder itself:
-  [which to choose](#your-mesh-window)), and for one in a repo below that folder, the path from there. To
-  find them it reads the facts of all your sessions on this laptop, and the notes only of the sessions it
-  lists.
+- They are for your own mesh window, which reads them to choose who gets a question or a task (above). It
+  sees only sessions in or below its folder (the checkout it was started in, or outside one the folder
+  itself: [which to choose](#your-mesh-window)), and for one in a repo below that folder, the path from
+  there. To find them it reads the facts of all your sessions on this laptop, and the notes only of the
+  sessions it lists.
 - What redaction takes out of a note, and what it can't, is in
   [security.md](security.md#sessions-and-per-session-delivery).
 
@@ -470,6 +483,8 @@ other sessions. To allow less on this laptop, type `/cmw:hand-over off` (nothing
   sent is not called back.
 - On `off`, sessions are not asked for work notes. The plugin's hook still keeps the small file of facts
   about each session (above).
+- While a session does a teammate's task, `answer` or `off` ends that at the task's next message, which then goes
+  to your window. The session isn't told to stop: tell it yourself.
 - If the answer is that the pin was not changed, with no reason, something else was in the prompt. VS
   Code may put the open file's path or a selection before the command: type it in a terminal
   session instead.

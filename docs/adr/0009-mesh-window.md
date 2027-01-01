@@ -10,8 +10,9 @@ are [the mesh window](../specs/2026-11-01-mesh-window-design.md) and
 secrets are refused in every mode; the `default` mode and disabled auto mode below are now
 `--mode manual`. Amended by [ADR 0018](0018-held-questions.md) (2026-12-24): an inactive, live
 owner of a parent thread holds a teammate's question under it, and the relay points it there.
-Amended by [ADR 0020](0020-hand-over.md) (0.10.0): the window hands a teammate's question to the
-private session that knows the topic; only what the window wants to know for itself still goes by hand.
+Amended by [ADR 0020](0020-hand-over.md) (0.10.0; on `handOver.level: work`, from 0.11.0 on, for tasks too):
+the window hands a teammate's question to the private session that knows the topic; only what the
+window wants to know for itself still goes by hand.
 
 ## Context
 

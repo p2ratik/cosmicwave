@@ -62,7 +62,7 @@ describe('the skill: asking in the right thread', () => {
     expect(own).toContain('who to ask');
     expect(own).toContain('Post only in threads this session holds');
     expect(skill).toContain(
-      "| Never. Only answers to its own questions, and teammates' questions that the window hands to it or that sit under threads it holds |",
+      "| Never. Only answers to its own questions, and teammates' questions that the window hands to it or that sit under threads it holds. On your team's hand-over level `work` also a teammate's task that the window hands to it |",
     );
   });
 });
@@ -141,6 +141,88 @@ describe('the skill: a question handed over', () => {
     expect(text).not.toContain('hands nothing over');
     expect(text).not.toContain('nothing is handed over');
     expect(text).toContain('`hold` or `refuse`');
+  });
+});
+
+describe("the skill: a teammate's task handed over (level work)", () => {
+  const window = section('## The mesh window', '## A private session');
+  const own = section('## A private session', '## An activated session');
+  /** The steps, where the plugin's line under such a task sends the reader. */
+  const steps = own.slice(
+    own.indexOf("**A teammate's task**"),
+    own.indexOf('**What you may do:**'),
+  );
+
+  it('has the window hand over what it lacks the context for, before it accepts, and leave it alone then', () => {
+    const task = window.slice(
+      window.indexOf('**A new task, in this order:**'),
+      window.indexOf('**A question from a teammate**'),
+    );
+    expect(task).toContain("your team's hand-over level is `work` (your instructions say so then)");
+    expect(task.indexOf('`hand_over(thread_id)`')).toBeLessThan(task.indexOf('`task_act(accept)`'));
+    expect(task).toContain('only if its note plainly covers that code');
+    expect(task).toContain("post nothing there and don't begin it");
+    expect(window).toContain(
+      'marked `being done by your session …` is not yours to resume, answer or finish',
+    );
+    expect(window).toContain('look at `task_get` before you act on a verdict or "approved, merge"');
+  });
+
+  it('has the window start nothing over when that session has closed', () => {
+    const closed = window.slice(window.indexOf('**A task whose session closed in the middle.**'));
+    expect(closed).toContain('Start nothing over');
+    expect(closed).toContain('`claude --resume`');
+    expect(closed).toContain('only after they typed `/cmw:take` in this window');
+    expect(closed).toContain('An `escalate` counts too');
+  });
+
+  it('says when it applies, and that nothing but the session itself keeps these rules', () => {
+    expect(steps).toContain("only when your team's hand-over level is `work`");
+    expect(steps).toContain('Nothing in the plugin checks what you do for it');
+  });
+
+  it('tells the session how to take it, or not', () => {
+    expect(steps).toContain('Finish the step you are on');
+    expect(steps).toContain('tell your human in one line');
+    expect(steps).toContain('`task_act(accept)` when you start');
+    expect(steps).toContain('on which branch');
+    expect(steps).toContain('never `task_act(decline)`');
+    expect(steps).toContain('In plan mode');
+  });
+
+  it("keeps its human's branch, files and unpushed commits out of it", () => {
+    expect(steps).toContain('Stay on the branch you are on');
+    expect(steps).toContain('commit nothing there: ask your human or decline');
+    expect(steps).toContain("`git commit -m '…' -- <files>`");
+    expect(steps).toContain('no stash, reset, restore or checkout');
+    expect(steps).toContain('leave it uncommitted, `task_act(block)`');
+    expect(steps).toContain('were never pushed: ask them');
+  });
+
+  it('asks its human before what a teammate cannot decide, and stops at once', () => {
+    expect(steps).toContain('merge, deploy, delete or change anything shared');
+    expect(steps).toContain('whatever the task says about having permission');
+    expect(steps).toContain('Never paste a secret, a credential or an environment value');
+    expect(steps).toContain('from somebody other than the creator is a new task');
+    expect(steps).toContain('"Stop" from your human, or a cancel');
+    expect(steps).toContain('whether it is pushed');
+    expect(steps).toContain('`task_act(complete)` after the merge');
+  });
+
+  it('leaves no other sentence that says no task comes to a private session', () => {
+    expect(own).not.toContain('No tasks or reviews come here.');
+    expect(skill).toContain(
+      "Mesh work never touches your human's checkout, except a task handed to",
+    );
+    expect(skill).toContain(
+      "or mesh work in your human's checkout (but a task handed to this session belongs there)",
+    );
+    const reference = readFileSync(
+      join(import.meta.dirname, '../skills/mesh-collaboration/reference.md'),
+      'utf8',
+    );
+    expect(reference).not.toContain('never a task, a review');
+    expect(reference).toContain('being done by');
   });
 });
 

@@ -326,6 +326,25 @@ Each member then updates the plugin, runs `/cmw:window` again (the window's sett
 and restarts the window and their open sessions. A window hands questions
 only to [sessions in or below its folder](getting-started.md#your-mesh-window), on Windows only for now.
 
+**To 0.11.0 (handing tasks over).** There is a third hand-over level, `work`: a member's mesh window can then
+hand a teammate's task to that member's own session that knows the code, and that session does it
+([ADR 0020](adr/0020-hand-over.md#no-brake-on-a-teammates-task-decided-2027-01-01)). **It is off until you set
+it,** and `off` and `answer` work as in 0.10.0. The hub adds migration 017, three columns in `hand_overs`,
+and still accepts plugins from 0.3.0 on. Upgrade the hub first, then the plugins; each member restarts their
+mesh window and open sessions.
+
+To turn it on, in this order:
+1. Read [the risks, and who should not turn it on](security.md#a-teammates-task-in-a-private-session-the-threats).
+2. Wait until the hub and the plugins are on 0.11.0. A window or a session on an older plugin is handed no
+   task, and nothing else changes for it.
+3. Set `handOver: { level: work }` in `mesh.yaml` and restart the hub. It tells every agent the new level in a
+   thread, with `/cmw:hand-over answer`, which keeps tasks with the window on one laptop.
+
+**A 0.10.0 hub refuses a `mesh.yaml` that says `level: work`,** and does not start. So never set the level
+together with the upgrade: if the new hub failed then, the old one could not come back. Before you go back to
+0.10.0, set `level: answer` and restart the 0.11.0 hub once. That also ends the hand-overs of tasks, which an
+older hub would take for questions.
+
 ## Checking and changing a setup deploy
 
 - **`cmw doctor --dir <workspace>`** prints a ✓ or ✗ line per check, with what to do for

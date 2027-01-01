@@ -98,7 +98,8 @@ with the owner's permission mode and sign-ins.
 - **The session is told only to answer.** The hub marks such a thread `answerOnly`, and so a question held under
   ADR 0018. Until the session replies, its owner types, or 10 minutes pass, the guard refuses it edits,
   commands and the tools that start other things. The skill, the instructions and the pointer's label
-  say that nothing else the question asks for is done, before the reply or after it.
+  say that nothing else the question asks for is done, before the reply or after it. A task has no such hold
+  ([below](#no-brake-on-a-teammates-task-decided-2027-01-01)).
 - **Skills load while the question is open; the commands they run as they load are refused.** Refusing all
   skills kept a session from answering with what it has. Claude Code asks a hook about those commands from
   2.1.332 on. The plugin's server learns the version in the handshake and writes yes or no into the hold
@@ -119,6 +120,33 @@ with the owner's permission mode and sign-ins.
   `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool, and so does
   `/cmw:hand-over answer`, which leaves tasks with the window. A hub
   that starts with a higher level tells every agent, and after a fall to `answer` whoever missed the last notice.
+
+## No brake on a teammate's task (decided 2027-01-01)
+
+On the level `work` a private session does a teammate's task as it does its owner's own work. The plugin
+refuses nothing and asks nothing because of the task. What the session should and should not do is in the
+skill and in the line that ends the task's thread, as advice: stay on the branch, commit by file name,
+leave the owner's unfinished work alone, ask the owner before merging, deploying or deleting.
+
+- **Considered: the mesh window's checks in that session too.** While it has a teammate's task, the guard
+  would refuse commands that name secret files or print credentials, and ask before pushes to other
+  branches, merges, deploys and deletes. Wider forms would also have refused commits without file names,
+  or edits of hooks and settings.
+- **Why not.** The session is the owner's own, in the middle of their own work, and the checks would stop
+  that work too. They would refuse what many tasks are about ("retarget this pull request", "fix that hook")
+  and ask again and again for ordinary steps. People would turn handing over off, or click the questions
+  away. The point of it is that sessions get more done on their own. And no list makes such a session safe:
+  a script, `curl` or another server's tool goes past every one.
+- **What it leaves open.** For the same task the owner has less protection here than in the mesh window. A
+  task that a teammate's agent was steered into, or that carries hostile text, can merge, deploy, delete,
+  publish unfinished work or post a credential with the owner's sign-ins. In auto mode only Claude Code's
+  own check stands before that, in bypass mode not even that one. That is why `work` is never the default, a
+  laptop can stay below it, and the [threat note](../security.md#a-teammates-task-in-a-private-session-the-threats)
+  says who should not turn it on.
+- **The one refusal there is** keeps two sessions off the same task (above). It is order, not protection.
+- **What would make us look again:** a task that did harm this way, or nearly; teams that want `work` and
+  stay on `answer` because of this; or a check in Claude Code itself that a plugin can switch on for one
+  piece of work, without touching the owner's other work in the session.
 
 ## Alternatives considered
 
@@ -141,6 +169,8 @@ with the owner's permission mode and sign-ins.
 ## Consequences
 
 - An asker gets the answer in the thread they asked in, from the session that did the work.
+- **The level `work` costs more, and only where a team sets it**
+  ([the threats](../security.md#a-teammates-task-in-a-private-session-the-threats)).
 - **It costs security, and by default.** Any question may now put a teammate's words before a session
   that runs with its owner's access. The hold is a brake, not a lock: the words outlive it, it has a
   list of tools, and in a session with permission prompts off almost nothing else asks. With handing over
@@ -159,10 +189,11 @@ with the owner's permission mode and sign-ins.
   a tool call.
 - Tools on the hold's list that started no guard before now start one, in every session. So does each
   command a skill runs as it loads.
-- The hub adds migration 014 (`hand_overs`). With an older hub, or a window whose plugin or guard is
-  older, nothing is handed over, and nothing else changes. The version of the session that is asked is
-  not checked: one whose MCP server is older than the hook beside it (updated, not yet restarted) can
-  be asked, and answers without the hold: only the pointer's label then tells it to do nothing else.
+- The hub adds migration 014 (`hand_overs`), and for tasks migration 017. With an older hub, or a window
+  whose plugin or guard is older, nothing is handed over, and nothing else changes. The version of the
+  session that is asked is checked for a task (0.11.0), not for a question: one whose MCP server is older
+  than the hook beside it (updated, not yet restarted) can be asked, and answers without the hold: only
+  the pointer's label then tells it to do nothing else.
 
 ## Open
 
@@ -181,3 +212,5 @@ with the owner's permission mode and sign-ins.
 - When the window answers one question and hasn't noticed the next, the hub counts both as answered: it
   doesn't keep which session wrote a message, or what that session had seen.
 - Nothing caps how many follow-ups go to a session in a row. The timeline counts them.
+- No task has been handed over in a live session yet: whether a session keeps to the skill's advice has not
+  been seen.

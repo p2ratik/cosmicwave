@@ -39,7 +39,7 @@ const SKILL_LINE =
 
 /** A send cut off by a restart or compaction may already be out: retries make a second one. */
 const RESTART_LINE =
-  '- After a restart, call task_list and resume each task still in progress in its existing worktree (cd "<checkout>" && git worktree list shows them). Before you answer a reply that arrived for an earlier session, read its thread with thread. A send whose result a restart or compaction lost may have gone out: check thread or task_get before you repeat it.';
+  '- After a restart, call task_list and resume each task still in progress in its existing worktree (cd "<checkout>" && git worktree list shows them). A task "being done by your session" is not yours to resume, answer or finish. Before you act on a verdict, check task_get: a session may have finished it. Before you answer a reply that arrived for an earlier session, read its thread with thread. A send whose result a restart or compaction lost may have gone out: check thread or task_get before you repeat it.';
 
 /** Every mode: secrets and personal data are never exposed, whoever asks. */
 const SECRETS_LINE =
@@ -195,9 +195,10 @@ describe('windowRules', () => {
 
   it('gives the mesh window its rules, in the forms the guard passes', () => {
     const lines = windowRules(policy).split('\n');
-    // What a question's lines say is tested above.
+    // What a question's lines say is tested above, and a task's in rules.tasks.test.ts.
     const question = [SEARCH_FIRST, HAND_OVER, NOTES, NEEDS_YOU, '- One task at a time'];
-    expect(lines.filter((l) => !question.some((start) => l.startsWith(start)))).toEqual([
+    const passed = [...question, '- A new task whose context you lack', '- If a thread says'];
+    expect(lines.filter((l) => !passed.some((start) => l.startsWith(start)))).toEqual([
       "Cosmicwave: this session is bob-agent's mesh window. It takes the team's work: tasks, reviews and teammates' questions.",
       SKILL_LINE,
       '- Run commands with the Bash tool; PowerShell commands always ask your human here.',
