@@ -1,7 +1,13 @@
 import { MeshError } from '@cosmicwave/common';
+import { isAtLeast, TASK_HAND_OVER_MIN_VERSION } from '@cosmicwave/common/version';
 import type { MeshMessage, RelayAnswer, SessionDelivery, SessionRelay } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
-import type { ControlService, MessagingService, SessionsService } from '../../contracts';
+import type {
+  ControlService,
+  MessagingService,
+  SessionsService,
+  TaskService,
+} from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { hubRecorder, type RecordHub } from '../observe/hub-event';
 import type { SessionTransport } from '../sessions/dispatcher';
@@ -16,6 +22,8 @@ export interface PointersDeps {
   messaging: MessagingService;
   sessions: SessionsService;
   control: ControlService;
+  /** What handing a task over depends on; null when there is no such task. */
+  taskFacts: TaskService['handOverFacts'];
   /** Null without NATS: then no pointer goes, and nothing waits for one. */
   transport: Pick<SessionTransport, 'relay' | 'withdraw'> | null;
 }
@@ -28,18 +36,20 @@ export function messageOf(messaging: MessagingService, row: HandOverRow): MeshMe
 
 /** The pointer the window forwards to the session the thread was handed to. */
 export function pointerOf(
-  messaging: MessagingService,
+  { messaging, taskFacts }: Pick<PointersDeps, 'messaging' | 'taskFacts'>,
   row: HandOverRow,
   returnMinutes: number,
 ): SessionRelay {
   const message = messageOf(messaging, row);
+  const task = row.task_id === null ? null : taskFacts(row.task_id);
   return {
     type: 'relay',
     threadId: threadKey(row.thread_id),
     messageId: message.id,
-    from: message.from.id,
+    // The hub writes the message that assigns a task, whoever made the task.
+    from: task?.createdBy ?? message.from.id,
     forSession: row.session_id,
-    handOver: { returnMinutes },
+    handOver: { returnMinutes, ...(row.task_id !== null && { task: true }) },
   };
 }
 
@@ -198,15 +208,18 @@ export class Pointers {
   /** The pointer of an open row that is owed one, if it can go now; the next tick tries again. */
   send(row: HandOverRow): void {
     const { agent_id: agentId, thread_id: threadId } = row;
-    const { sessions, messaging } = this.#deps;
+    const { sessions } = this.#deps;
     const window = this.#window(agentId);
     if (!window || this.#sending.has(row.id)) return;
+    // An older window would pass a task on as a question.
+    if (row.task_id !== null && !isAtLeast(window.clientVersion, TASK_HAND_OVER_MIN_VERSION))
+      return;
     // Just after a start the session may not be heard yet, and the window would refuse.
     if (gone(row, sessions.openSessions(agentId))) return;
     // A withdrawal names a message, perhaps this one: it would drop the new pointer too.
     if (this.#repo.toWithdraw(agentId).some((r) => r.thread_id === threadId)) return;
     const { returnMinutes } = this.#ctx.loaded.config.handOver;
-    void this.#relay(row, window.id, pointerOf(messaging, row, returnMinutes));
+    void this.#relay(row, window.id, pointerOf(this.#deps, row, returnMinutes));
   }
 
   /** Never rejects. */
@@ -240,9 +253,11 @@ export class Pointers {
   /** Null: no answer. The window may have the pointer all the same. */
   #settle(row: HandOverRow, answer: RelayAnswer | null): void {
     this.#ctx.db.transaction(() => {
-      const open = this.#repo.open(row.agent_id, row.thread_id)?.id === row.id;
+      const now = this.#repo.open(row.agent_id, row.thread_id);
+      const open = now?.id === row.id;
       if (open && !answer) return;
-      if (open && answer?.forwarded) {
+      // A session that took the task on got an earlier one: the row goes on without this.
+      if (open && (answer?.forwarded || now.taken_at !== null)) {
         this.#repo.setPointer(row.id, this.#ctx.clock.now().toISOString());
         return;
       }

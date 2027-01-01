@@ -9,6 +9,8 @@ export interface WordEffect {
   ends: 'answered' | 'declined' | 'window' | null;
   /** The row that had ended without its session's answer: this is that answer, come late. */
   late: HandOverRow | null;
+  /** The session takes on the task it was offered, or goes on with it. */
+  takes?: true;
   /** Another session of the agent spoke: nothing more follows to the one it was handed to. */
   stops: boolean;
 }
@@ -52,16 +54,25 @@ function lateRow(rows: readonly HandOverRow[], writer: Writer): HandOverRow | nu
  * last. A session answers only what it had read, so its late word on one question leaves the next
  * one open. Only an active session takes an open question back from the one it went to: a private
  * one never had it, and ending the row would count it as answered with nobody told.
+ * A task is not answered: a word of its session takes it on, `declined` gives it back at any time, read
+ * or not, and what other sessions write there ends nothing: two would then do the same work.
  */
 export function effectOf(rows: readonly HandOverRow[], writer: Writer, word: Said): WordEffect {
   const last = rows.at(-1);
   if (!last || !isAnswer(word)) return { ends: null, late: null, stops: false };
   const open = last.ended_at === null;
   const own = last.session_id === writer.id;
+  const task = last.task_id !== null;
+  if (open && own && task) {
+    const none = { late: null, stops: false };
+    return word.status === 'declined'
+      ? { ends: 'declined', ...none }
+      : { ends: null, ...none, takes: true };
+  }
   if (open && own && hasRead(last)) {
     const ends = word.status === 'declined' ? 'declined' : 'answered';
     return { ends, late: null, stops: false };
   }
-  const ends = open && !own && writer.active ? 'window' : null;
+  const ends = open && !own && !task && writer.active ? 'window' : null;
   return { ends, late: lateRow(rows, writer), stops: !own };
 }

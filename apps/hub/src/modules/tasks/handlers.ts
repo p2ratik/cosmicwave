@@ -2,6 +2,7 @@ import { MeshError, redactSecrets } from '@cosmicwave/common';
 import type { RpcHandlerMap } from '../../contracts';
 import { internalId } from '../../core/ids';
 import type { TaskServiceImpl } from './tasks.service';
+import type { TaskModuleDeps } from './types';
 
 type TaskHandlers = Pick<
   RpcHandlerMap,
@@ -20,7 +21,8 @@ const taskId = (raw: string) => internalId('task', raw);
  */
 export function taskHandlers(
   tasks: TaskServiceImpl,
-  isActiveSessionOf?: (agentId: string, sessionId: string) => boolean,
+  isActiveSessionOf?: TaskModuleDeps['isActiveSessionOf'],
+  handOvers?: TaskModuleDeps['handOvers'],
 ): TaskHandlers {
   return {
     'task.create': (params, call) =>
@@ -48,7 +50,12 @@ export function taskHandlers(
           : call.notes,
       ),
 
-    'task.get': (params, call) => tasks.get(taskId(params.taskId), call.actor),
+    'task.get': (params, { actor, session }) => {
+      const task = tasks.get(taskId(params.taskId), actor);
+      const threadId = internalId('thread', task.threadId);
+      const handed = session !== null && handOvers?.handedTask(actor.id, session, threadId);
+      return handed ? { ...task, handedTask: true } : task;
+    },
 
     'task.list': (params, call) => {
       const assignee = params.assignee === 'me' ? call.actor.id : params.assignee;
@@ -65,14 +72,21 @@ export function taskHandlers(
       };
     },
 
-    'task.act': (params, call) =>
-      tasks.act(
-        taskId(params.taskId),
+    /** With a session the router runs it in one transaction, so a hand-over hears of an accept in it. */
+    'task.act': (params, call) => {
+      const id = taskId(params.taskId);
+      const task = tasks.act(
+        id,
         params.action,
         { note: params.note, prUrl: params.prUrl, branch: params.branch, to: params.to },
         call.actor,
         call.notes,
-      ),
+      );
+      if (params.action === 'accept' && call.session !== null) {
+        handOvers?.accepted(call.actor.id, call.session, id);
+      }
+      return task;
+    },
 
     /** A stand-alone PR review: the requester (if an agent) owns it; reviewers are picked or given. */
     'review.request': (params, call) => {

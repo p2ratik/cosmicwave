@@ -127,6 +127,7 @@ export function createDispatchHarness(
     sessions,
     control: h.control,
     presence: h.presence,
+    taskFacts: () => null,
     transport,
   }).service;
   handOverService = handOvers;
@@ -147,8 +148,8 @@ export function createDispatchHarness(
 }
 
 /** The dispatch harness with helpers for alice-agent writing to bob-agent's sessions. */
-export function createBobDispatchHarness() {
-  const h = createDispatchHarness();
+export function createBobDispatchHarness(loaded?: LoadedConfig) {
+  const h = createDispatchHarness(loaded);
   /** A bob-agent session, activated at the clock's current time. */
   const active = () => {
     const id = h.sessions.open('bob-agent', { clientVersion: '0.2.0' }).session.id;

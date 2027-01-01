@@ -53,7 +53,7 @@ export interface BuiltModules {
  * Builds every module in dependency order. Enrollment comes first because it
  * sets `ctx.index`. Cycles (control needs counts from later modules; presence
  * needs task load and sessions; messaging checks session picks; sessions locate
- * tasks and plans, and ask what is handed over) are closed with callbacks that
+ * tasks and plans, and ask what is handed over; a hand-over reads its task) are closed with callbacks that
  * only run after construction.
  */
 export function buildModules(
@@ -113,6 +113,7 @@ export function buildModules(
     sessions,
     control: control.service,
     presence: presence.service,
+    taskFacts: (taskId) => tasks?.handOverFacts(taskId) ?? null,
     transport: nats.sessionTransport ?? null,
   });
   handOverService = handOvers.service;
@@ -123,6 +124,7 @@ export function buildModules(
     presence: presence.service,
     leases: leases.service,
     isActiveSessionOf,
+    handOvers: handOvers.service,
   });
   tasks = taskModule.service;
   presence.service.setLoadReader(() => taskModule.service.activeLoad());

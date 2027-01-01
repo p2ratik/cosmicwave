@@ -15,15 +15,14 @@ function own(call: CallContext): string {
 
 export function handOverHandlers(service: HandOversService): HandOverHandlers {
   return {
-    'session.hand_over': (params, call) => ({
-      passed: service.pass({
+    'session.hand_over': (params, call) =>
+      service.pass({
         agentId: call.actor.id,
         callerId: own(call),
         threadId: internalId('thread', params.threadId),
         targetId: params.sessionId ?? null,
         atMost: params.atMost,
       }),
-    }),
     'session.hand_over_undo': (params, call) => {
       service.undo(call.actor.id, own(call), internalId('thread', params.threadId));
       return { ok: true };

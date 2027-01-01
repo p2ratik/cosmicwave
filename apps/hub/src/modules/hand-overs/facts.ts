@@ -1,9 +1,10 @@
 /** What the hub knows when a window asks to hand a thread over. */
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
+import { allows, type HandOverLevel } from '@cosmicwave/common/hand-over';
 import type { HubContext } from '../../context';
-import type { HandOverRow } from './hand-overs.repo';
+import type { ThreadRecord } from '../../contracts';
+import type { HandOversRepo } from './hand-overs.repo';
 import type { PointersDeps } from './pointers';
-import type { HandOverFacts } from './rules';
+import type { HandOverFacts, TaskToOffer } from './rules';
 
 /** What `session.hand_over` asks, with the ids the router verified. */
 export interface HandOverCall {
@@ -16,22 +17,42 @@ export interface HandOverCall {
   atMost: HandOverLevel | undefined;
 }
 
+/** Null unless the thread is a task's and both the team's level and the laptop allow tasks. */
+function taskToOffer(
+  { loaded, index }: HubContext,
+  { taskFacts }: PointersDeps,
+  { agentId, atMost }: HandOverCall,
+  { taskId }: ThreadRecord,
+  repo: HandOversRepo,
+): TaskToOffer | null {
+  const levels = [loaded.config.handOver.level, atMost ?? 'work'] as const;
+  if (taskId === null || !levels.every((level) => allows(level, 'task'))) return null;
+  const facts = taskFacts(taskId);
+  if (!facts) return null;
+  const maker = index.kindOf(facts.createdBy);
+  const busy = repo.openTasks(agentId).map((r) => r.session_id);
+  return { ...facts, byTeam: maker === 'agent' || maker === 'human', busy };
+}
+
 export function handOverFacts(
-  { loaded }: HubContext,
-  { messaging, sessions, control }: PointersDeps,
+  ctx: HubContext,
+  deps: PointersDeps,
+  repo: HandOversRepo,
   call: HandOverCall,
-  rows: readonly HandOverRow[],
 ): HandOverFacts {
+  const { messaging, sessions, control } = deps;
   const { agentId, threadId } = call;
+  const thread = messaging.thread(threadId);
   return {
     ...call,
-    thread: messaging.thread(threadId),
+    thread,
     opening: messaging.opening(threadId),
     sessions: sessions.openSessions(agentId),
     holder: sessions.effectiveOwner(threadId, agentId),
-    level: loaded.config.handOver.level,
+    level: ctx.loaded.config.handOver.level,
     paused: control.isPaused(),
     said: messaging.said(threadId, agentId),
-    rows,
+    rows: repo.of(agentId, threadId),
+    task: taskToOffer(ctx, deps, call, thread, repo),
   };
 }

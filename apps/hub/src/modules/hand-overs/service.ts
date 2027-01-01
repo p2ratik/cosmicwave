@@ -1,34 +1,37 @@
 import { MeshError, MINUTE_MS } from '@cosmicwave/common';
 import type { HandOverEnding, RpcResult, SessionDelivery } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
-import type { Below, HandOvers, Said } from '../../contracts';
+import type { HandOvers, Said } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
 import type { RouteSession } from '../sessions/routing';
-import { toPass } from './answers';
-import { leftOpen, noAnswerYet, passedOn, type Side, tellAgent, tellOthers } from './endings';
+import { passedOn, type Side, taskPassedOn, tellAgent, tellEnded, tellOthers } from './endings';
 import { type HandOverCall, handOverFacts } from './facts';
 import { FollowUps } from './follow-ups';
 import { type HandOverRow, HandOversRepo, type PassedBy } from './hand-overs.repo';
-import { leavesNoGap } from './pages';
 import { messageOf, Pointers, type PointersDeps, pointerOf } from './pointers';
 import { effectOf } from './posted';
-import { readerAnswersOnly } from './reader';
+import { noteRead, readerAnswersOnly } from './reader';
 import {
+  chosenBefore,
   endOf,
   gone,
   type HandOverFacts,
   isWindow,
+  levelEnds,
   NOT_THE_WINDOW,
-  refusal,
+  newestOf,
   refusedNow,
   repeated,
 } from './rules';
+import { TaskRows } from './task-rows';
+import { offerable } from './task-rules';
 import { answeredUpTo } from './waiting';
 
 export type HandOversDeps = PointersDeps;
 
-type Passed = RpcResult<'session.hand_over'>['passed'];
+type Answer = RpcResult<'session.hand_over'>;
+type Passed = Answer['passed'];
 
 /**
  * The single writer of `hand_overs`. All of it is one agent's own business: a teammate only ever
@@ -40,12 +43,14 @@ export class HandOversService implements HandOvers {
   readonly #repo: HandOversRepo;
   readonly #pointers: Pointers;
   readonly #followUps: FollowUps;
+  readonly #tasks: TaskRows;
   readonly #since: number;
 
   constructor(ctx: HubContext, deps: HandOversDeps) {
     this.#ctx = ctx;
     this.#deps = deps;
     this.#repo = new HandOversRepo(ctx.db);
+    this.#tasks = new TaskRows(this.#repo, ctx.clock);
     // Nothing else tells a window that handed the thread over that its pointer did not go.
     this.#pointers = new Pointers(ctx, deps, this.#repo, (row) =>
       this.#end(row, 'refused', null, row.passed_by === 'window'),
@@ -62,26 +67,16 @@ export class HandOversService implements HandOvers {
     this.#since = this.#now().getTime();
   }
 
-  /** Null when no session was named and the thread may be handed over; throws why it may not. */
-  pass(call: HandOverCall): Passed {
+  /** `passed` is null when no session was named and the thread may go; throws why it may not. */
+  pass(call: HandOverCall): Answer {
     return this.#ctx.db.transaction(() => {
-      const rows = this.#repo.of(call.agentId, call.threadId);
-      const facts = handOverFacts(this.#ctx, this.#deps, call, rows);
-      // While its row is open, `refusal` would refuse the repeat of a call that did its work.
+      const facts = handOverFacts(this.#ctx, this.#deps, this.#repo, call);
+      // While its row is open, `offerable` would refuse the repeat of a call that did its work.
       const row = repeated(facts);
-      const why = row ? refusedNow(facts) : refusal(facts);
+      const why = row ? refusedNow(facts) : offerable(facts);
       if (why) throw new MeshError('forbidden', why);
-      if (row) return this.#again(row, facts);
-      if (call.targetId === null) return null;
-      const message = toPass(facts.said, facts.rows);
-      const made = message && this.#insert(call, call.targetId, message, 'window');
-      if (!made) throw new MeshError('internal', 'A thread that may be handed over got no row');
-      // Once for a message, however many sessions were tried for it.
-      const tried = rows.some((r) => r.passed_by === 'window' && r.message_seq === message.seq);
-      if (!tried) tellOthers(this.#ctx, this.#deps, call, passedOn);
-      this.#deps.sessions.decided(call.agentId, call.threadId);
-      this.#note(made, 'passed');
-      return this.#passed(made, facts, false);
+      const passed = row ? this.#again(row, facts) : this.#choose(call, facts);
+      return facts.task ? { passed, kind: 'task' } : { passed };
     });
   }
 
@@ -91,7 +86,8 @@ export class HandOversService implements HandOvers {
     if (!isWindow(caller)) throw new MeshError('forbidden', NOT_THE_WINDOW);
     this.#ctx.db.transaction(() => {
       const row = this.#repo.open(agentId, threadId);
-      if (row?.passed_by !== 'window') return;
+      // A session that took the task on did get a pointer.
+      if (row?.passed_by !== 'window' || row.taken_at !== null) return;
       this.#end(row, 'refused');
       // Given to the window again since, one may have got there. Given once, there is nothing to take
       // back, and the next choice must not wait for it.
@@ -108,23 +104,8 @@ export class HandOversService implements HandOvers {
     return this.#repo.ever(agentId, threadId);
   }
 
-  /**
-   * Noted on the session's last row there, ended or not: it may read late, and still answer. Never
-   * once a word of this agent is on the row: that would seem to answer what was read only after it.
-   * Nor when something below the page still waits (`leavesNoGap`).
-   */
-  read(
-    agentId: string,
-    sessionId: string,
-    threadId: number,
-    seq: number,
-    below: Below | null,
-  ): void {
-    const rows = this.#repo.of(agentId, threadId);
-    const row = rows.findLast((r) => r.session_id === sessionId);
-    if (row?.answer_seq !== null) return;
-    const said = this.#deps.messaging.said(threadId, agentId);
-    if (leavesNoGap(below, row, said, rows)) this.#repo.setRead(row.id, seq);
+  read(...page: Parameters<HandOvers['read']>): void {
+    noteRead(this.#deps.messaging, this.#repo, ...page);
   }
 
   posted(agentId: string, sessionId: string, threadId: number, messageId: string): void {
@@ -137,7 +118,8 @@ export class HandOversService implements HandOvers {
     if (!word) return;
     const { active } = sessions.verify(agentId, sessionId);
     const owns = sessions.ownerOf(threadId, agentId) === sessionId;
-    const { ends, late, stops } = effectOf(rows, { id: sessionId, active, owns }, word);
+    const { ends, late, stops, takes } = effectOf(rows, { id: sessionId, active, owns }, word);
+    if (takes) this.#tasks.takeOn(last);
     if (stops) this.#repo.stop(agentId, threadId);
     if (late) this.#repo.answerLate(late.id, word.seq);
     if (ends === 'answered') {
@@ -149,8 +131,17 @@ export class HandOversService implements HandOvers {
     }
     // The window may be answering that question itself by now.
     const tell = late !== null && !owns;
-    if (ends) this.#end(last, ends, word.seq, tell);
+    // Nobody does a declined task until the window knows.
+    if (ends) this.#end(last, ends, word.seq, tell || last.task_id !== null);
     else if (tell) tellAgent(this.#deps, { agentId, threadId });
+  }
+
+  accepted(agentId: string, sessionId: string, taskId: number): void {
+    this.#tasks.accepted(agentId, sessionId, taskId);
+  }
+
+  handedTask(agentId: string, sessionId: string, threadId: number): boolean {
+    return this.#tasks.handed(agentId, sessionId, threadId);
   }
 
   taken(agentId: string, threadId: number): void {
@@ -168,8 +159,8 @@ export class HandOversService implements HandOvers {
 
   /** A hub has just started: nobody could answer while it was down, and the level may be lower now. */
   restarted(): void {
-    // With the level off every open row ends, whatever else holds.
-    if (this.#ctx.loaded.config.handOver.level === 'off') this.#sweep(() => true);
+    // What the level no longer allows ends, whatever else holds.
+    this.#sweep((row) => levelEnds(row, this.#ctx.loaded.config.handOver.level));
     this.refresh();
   }
 
@@ -227,13 +218,24 @@ export class HandOversService implements HandOvers {
   /** Last in its transaction, for `#note`. What waited for the session is routed again after it. */
   #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null, tell = false) {
     if (!this.#repo.close(row.id, ended, this.#now().toISOString(), answerSeq)) return;
-    const side = { agentId: row.agent_id, threadId: row.thread_id };
-    // Nobody is left to answer for an agent that was removed from the team.
-    const open = leftOpen(row, ended) && this.#ctx.index.agent(row.agent_id) !== undefined;
-    if (open || tell) tellAgent(this.#deps, side);
-    if (open) tellOthers(this.#ctx, this.#deps, side, noAnswerYet);
+    tellEnded(this.#ctx, this.#deps, row, ended, tell);
     this.#note(row, ended);
     this.#ctx.outbox.kick();
+  }
+
+  /** The window's choice of a session for what `facts` lets it hand over. */
+  #choose(call: HandOverCall, facts: HandOverFacts): Passed {
+    if (call.targetId === null) return null;
+    const message = newestOf(facts);
+    const made = message && this.#insert(call, call.targetId, message, 'window');
+    if (!made) throw new MeshError('internal', 'A thread that may be handed over got no row');
+    // Once for a message, however many sessions were tried for it.
+    if (chosenBefore(facts.rows, message).tries.length === 0) {
+      tellOthers(this.#ctx, this.#deps, call, facts.task ? taskPassedOn : passedOn);
+    }
+    this.#deps.sessions.decided(call.agentId, call.threadId);
+    this.#note(made, 'passed');
+    return this.#passed(made, facts, false);
   }
 
   #insert(side: Side, sessionId: string, message: Said, passedBy: PassedBy): HandOverRow | null {
@@ -247,6 +249,7 @@ export class HandOversService implements HandOvers {
       passedBy,
       at,
       dueAt: this.#due(now),
+      taskId: this.#deps.messaging.thread(side.threadId).taskId,
     });
     // The window's plugin sends its own row's pointer itself, so none is owed.
     if (row && passedBy === 'window') this.#repo.setPointer(row.id, at);
@@ -265,7 +268,7 @@ export class HandOversService implements HandOvers {
     const sessions = this.#heard(facts.sessions);
     const now = this.#now().toISOString();
     return {
-      relay: pointerOf(this.#deps.messaging, row, this.#minutes()),
+      relay: pointerOf(this.#deps, row, this.#minutes()),
       open: row.ended_at === null && endOf(row, { ...facts, sessions, now }) === null,
       repeated: again,
     };

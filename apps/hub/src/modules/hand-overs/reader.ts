@@ -1,9 +1,10 @@
-/** Asks the rule about a session that reads a thread, with what the hub knows about both. */
-import type { MessagingService, SessionsService } from '../../contracts';
+/** What the hand-overs note and say when a session reads a thread. */
+import type { Below, MessagingService, SessionsService } from '../../contracts';
 import { heldQuestion } from '../sessions/held-question';
 import { answerOnly, isBound } from './answer-only';
 import type { Side } from './endings';
 import type { HandOversRepo } from './hand-overs.repo';
+import { leavesNoGap } from './pages';
 import { overtakes } from './waiting';
 
 interface Deps {
@@ -11,6 +12,28 @@ interface Deps {
   sessions: SessionsService;
 }
 
+/**
+ * Noted on the session's last row there, ended or not: it may read late, and still answer. Never
+ * once a word of this agent is on the row: that would seem to answer what was read only after it.
+ * Nor when something below the page still waits (`leavesNoGap`).
+ */
+export function noteRead(
+  messaging: MessagingService,
+  repo: HandOversRepo,
+  agentId: string,
+  sessionId: string,
+  threadId: number,
+  seq: number,
+  below: Below | null,
+): void {
+  const rows = repo.of(agentId, threadId);
+  const row = rows.findLast((r) => r.session_id === sessionId);
+  if (row?.answer_seq !== null) return;
+  const said = messaging.said(threadId, agentId);
+  if (leavesNoGap(below, row, said, rows)) repo.setRead(row.id, seq);
+}
+
+/** Asks the rule about the session, with what the hub knows about it and the thread. */
 export function readerAnswersOnly(
   { messaging, sessions }: Deps,
   repo: HandOversRepo,

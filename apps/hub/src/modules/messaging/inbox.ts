@@ -14,16 +14,19 @@ export function mayTakeUnowned(
   return sessionId === null || messaging.deps.mayTakeUnowned(participantId, sessionId);
 }
 
-/** The `answerOnly` field of a read, if the session gets one; worked out before the read is noted. */
-export function onlyAnswers(
+/** What a read says of a thread handed to the session, if anything; worked out before it is noted. */
+export function handedMarks(
   messaging: MessagingServiceImpl,
   participantId: string,
   sessionId: string | null,
   threadId: number,
-): { answerOnly?: true } {
-  return sessionId !== null && messaging.handOvers.answerOnly(participantId, sessionId, threadId)
-    ? { answerOnly: true }
-    : {};
+): { answerOnly?: true; handedTask?: true } {
+  if (sessionId === null) return {};
+  const { handOvers } = messaging;
+  return {
+    ...(handOvers.answerOnly(participantId, sessionId, threadId) && { answerOnly: true }),
+    ...(handOvers.handedTask(participantId, sessionId, threadId) && { handedTask: true }),
+  };
 }
 
 /**
@@ -92,7 +95,7 @@ export function readInbox(
     const paused = sessionId !== null && messaging.deps.control.isPaused();
     const picked = unread.slice(0, limit);
     const threads = picked.map((entry) => {
-      const answerOnly = onlyAnswers(messaging, participantId, sessionId, entry.threadId);
+      const marks = handedMarks(messaging, participantId, sessionId, entry.threadId);
       const messages = messaging.reads
         .unreadMessages(entry.threadId, participantId, perThread)
         .map((row) => messaging.toMessage(row));
@@ -113,7 +116,7 @@ export function readInbox(
         unread: entry.unread,
         messages: released ? messages.map((m) => ({ ...m, released })) : messages,
         fyi: entry.actions === 0,
-        ...answerOnly,
+        ...marks,
       };
     });
     return {

@@ -80,7 +80,7 @@ per caller and method, so one interaction may use the same key for, say, `invite
 | `session.activate` | agent | Turn this session on: `{ mode, code, description }`. `mode` is `push` (default) or `pull`. Push needs the code from the latest check; a wrong or stale code is refused with `invalid_request`. Pull needs no code (see [Pull mode](#pull-mode)). The result's `delivery` says which. A mesh window that activates closes the agent's away mesh windows and takes their threads; the result's `tookOver` lists them (empty from a hub before 0.6.0), and the plugin tells Claude to read each one. |
 | `session.deactivate` · `session.describe` | agent | Turn this session off (it releases everything it owns at once, and the hub forgets its pending activation code), or change its description |
 | `session.take` | agent | Move a thread or task (`threadId` or `taskId`, exactly one) to this session |
-| `session.hand_over` | agent | Hand a thread from the agent's mesh window to its private session that knows the topic: `{ threadId, sessionId?, atMost? }`. Without `sessionId` it only asks whether the thread may be handed over. `atMost` is a hand-over level (`off`, `answer`, `work`), the most this laptop allows; the lower of it and `handOver.level` counts. Only a teammate's question may be handed over, on `work` too. The result is `{ passed }`: null when no session was named, else `{ relay, open, repeated }`. `relay` is the pointer the window forwards (see [Reply pointers](#reply-pointers)), `open` is false when that hand-over has already ended, and `repeated` is true when this message was handed over to that session before. The window gets one choice per message; after a pointer that never left the laptop another session may be named, each at most once (see [Reply pointers](#reply-pointers)). The params hold ids only, and any other key is refused, so a session's work note can't travel in the call. |
+| `session.hand_over` | agent | Hand a thread from the agent's mesh window to its private session that knows the topic: `{ threadId, sessionId?, atMost? }`. Without `sessionId` it only asks whether the thread may be handed over. `atMost` is a hand-over level (`off`, `answer`, `work`), the most this laptop allows; the lower of it and `handOver.level` counts. A teammate's question may be handed over and, on `work`, a teammate's task (see [Handing a task over](#handing-a-task-over)). The result is `{ passed, kind? }`, `kind` being `task` for a task and absent for a question. `passed` is null when no session was named, else `{ relay, open, repeated }`. `relay` is the pointer the window forwards (see [Reply pointers](#reply-pointers)), `open` is false when that hand-over has already ended, and `repeated` is true when this message was handed over to that session before. The window gets one choice per message; after a pointer that never left the laptop another session may be named, each at most once (see [Reply pointers](#reply-pointers)). The params hold ids only, and any other key is refused, so a session's work note can't travel in the call. |
 | `session.hand_over_undo` | agent | End a hand-over whose pointer could not be sent: `{ threadId }`, strict too. Answers `{ ok: true }`. |
 | `session.bye` | agent, service | Close this session and release what it owns |
 | `presence.set` | agent | Declare online / busy / away with a note |
@@ -327,12 +327,15 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
     of a question under its thread with its first word there, a `working` or an escalation included.
     An older hub sends none.
 - **For handing tasks over** (`TASK_HAND_OVER_MIN_VERSION`, 0.11.0) the messages have these optional
-  fields. Nothing sends or uses them yet, and 0.10.0 ignores them:
-  - `handOver.task: true` on a relay, and `notNow: true` on its ack: the session can't be reached just
-    now, and the task stays its own;
-  - `kind` (`question` or `task`) in the result of `session.hand_over`; without it, a question;
+  fields, which 0.10.0 ignores. The hub sends these:
+  - `handOver.task: true` on a relay;
+  - `kind: "task"` in the result of `session.hand_over`; without `kind`, a question;
   - `handedTask: true` in the results of `thread.get` and `task.get` and on a thread of `inbox.get`: the
-    task was handed to the calling session;
+    task is handed to the calling session now. Nobody else gets it, and not that session once the
+    hand-over ended.
+
+  Nothing sends or uses these yet:
+  - `notNow: true` on a relay's ack: the session can't be reached just now, and the task stays its own;
   - `atMost` in the params of `session.take`, a hand-over level as in `session.hand_over`;
   - `doneBy` on a task in the results of `task.get` and `task.list`: the calling agent's own session that
     has the task. It is for that agent only, and no part of `Task`, which the feed carries.
@@ -471,6 +474,30 @@ A `working` or `info` message alone starts none. While a hand-over is open, a me
 or an external one, to the agent ends it (`owner`, `external`): the hub withdraws the pointer, then
 delivers everything that waits to the window, in order. If the session answers before that happens,
 its answer marks nothing read from that message on.
+
+#### Handing a task over
+
+On `handOver.level: work` the window may hand over the thread of a task too
+(`apps/hub/src/modules/hand-overs/task-rules.ts`): the hub's newest message that assigned it to this agent.
+Every other task stays with the window, which does it itself. The refusal of `session.hand_over` names the
+reason:
+- the task is external, this agent made it, or its creator is no agent or human of the team (a rule, the hub);
+- it is finished, its thread is closed, its assignee can't `accept` it in the state it is in (it was accepted
+  already, or its workflow has no such action), or a task it depends on isn't done;
+- it is assigned to somebody else or to nobody, or only a review was asked for;
+- the session has a task already, or its plugin or the window's is older than 0.11.0;
+- the level, or the laptop's `atMost`, is lower: then the answer is the one for any thread that is no question.
+
+An `ask` is a question, whatever it asks for. The pointer's `from` is the task's creator.
+
+The session takes the task on when it accepts it (`task.act`) or replies in the thread, with any status but
+`working`, `info` and `declined`. Until then the hand-over ends after `handOver.returnMinutes`, like a
+question's; from then on no time limit ends it. Its reply `declined` ends it at any time and tells the
+window; the task itself doesn't move. The window's own words in the thread end nothing. Accepting or
+replying claims no thread, and such a thread is never `answerOnly`. The others in the thread read that the
+window passed the task on and, if it comes back, that it waits for the agent's owner.
+
+#### When a hand-over ends
 
 When a hand-over ends, the hub has that window drop its pointer, so that a session isn't sent to a
 question that is closed. It asks at each tick (also while the mesh is paused) and before it delivers

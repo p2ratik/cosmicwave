@@ -2,7 +2,7 @@ import { MeshError } from '@cosmicwave/common';
 import type { ReadMessage } from '@cosmicwave/protocol';
 import type { Actor, CallContext, RpcHandlerMap } from '../../contracts';
 import { internalId } from '../../core/ids';
-import { onlyAnswers, peekInbox, readInbox } from './inbox';
+import { handedMarks, peekInbox, readInbox } from './inbox';
 import type { MessageRow } from './messages.repo';
 import type { MessagingServiceImpl } from './messaging.service';
 
@@ -76,8 +76,8 @@ export function threadHandlers(messaging: MessagingServiceImpl): ThreadHandlers 
      * read; a session does so only for a thread it owns, and not while the mesh is paused. A
      * private session holding a teammate's question marks it by replying, so a question read and
      * left still reaches the mesh window once that session goes. How far a session read is noted for
-     * the thread's hand-over to it, if there is one, paused or not. `answerOnly` is about the whole
-     * thread, not this page, and is worked out before this read changes anything.
+     * the thread's hand-over to it, if there is one, paused or not. `answerOnly` and `handedTask` are
+     * about the whole thread, not this page, and are worked out before this read changes anything.
      * A closed asker's thread read by the mesh window is marked as in `inbox.get`.
      */
     'thread.get': (params, call) => {
@@ -94,13 +94,13 @@ export function threadHandlers(messaging: MessagingServiceImpl): ThreadHandlers 
       const last = rows.at(-1);
       const paused = call.session !== null && messaging.deps.control.isPaused();
       if (paused) call.notes.push(PAUSED_NOTE);
-      const answerOnly = onlyAnswers(messaging, call.actor.id, call.session, thread.id);
+      const marks = handedMarks(messaging, call.actor.id, call.session, thread.id);
       const mayMarkRead = mayMark(messaging, call, thread.id, paused);
       const messages = readMessages(messaging, call, thread.id, rows, paused);
       // Before the cursor moves: it tells which messages below the page this agent had read.
       notePage(messaging, call, thread.id, rows);
       if (last && mayMarkRead) messaging.reads.advance(thread.id, call.actor.id, last.seq);
-      return { thread: messaging.summary(thread.id), messages, ...answerOnly };
+      return { thread: messaging.summary(thread.id), messages, ...marks };
     },
     'thread.list': (params, call) => {
       const threads = messaging.threads.list({

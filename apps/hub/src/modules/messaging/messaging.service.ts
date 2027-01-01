@@ -54,7 +54,7 @@ export class MessagingServiceImpl implements MessagingService {
   #ownerOf: (threadId: number, agentId: string) => ThreadOwner | null = () => null;
   #releasedRead: ReleasedReader = () => null;
   /** Wired once the hand-overs module exists. */
-  handOvers: ReadHandOvers = { read: () => {}, answerOnly: () => false };
+  handOvers: ReadHandOvers = { read() {}, answerOnly: () => false, handedTask: () => false };
 
   constructor(ctx: HubContext, deps: MessagingDeps) {
     this.ctx = ctx;

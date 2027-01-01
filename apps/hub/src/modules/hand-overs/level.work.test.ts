@@ -37,7 +37,7 @@ describe.each(['answer', 'work'])('with handOver.level %s', (level) => {
     },
   );
 
-  it('a task stays with the window', async () => {
+  it('a thread of the kind task that belongs to no task is not handed over', async () => {
     const h = await start(level);
     const t = h.thread('task');
     h.ask(t, { kind: 'task' });

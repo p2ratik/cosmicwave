@@ -18,6 +18,7 @@ export const theirs = (seq: number, more: Partial<Said> = {}): Said => ({
   external: false,
   messageKind: 'reply',
   status: null,
+  taskAction: null,
   ...more,
 });
 
@@ -43,6 +44,8 @@ export const handOver = (more: Partial<HandOverRow> = {}): HandOverRow => ({
   stopped: 0,
   withdraw: 0,
   resent: 0,
+  task_id: null,
+  taken_at: null,
   ...more,
 });
 

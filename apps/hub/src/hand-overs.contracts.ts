@@ -27,6 +27,8 @@ export interface HandOvers {
   ): void;
   /** The session posted this message in the thread. In the transaction that stored it. */
   posted(agentId: string, sessionId: string, threadId: number, messageId: string): void;
+  /** The session accepted the task. In the transaction that moved it. */
+  accepted(agentId: string, sessionId: string, taskId: number): void;
   /** A session of the agent took the thread with `take`. In the transaction that moved it. */
   taken(agentId: string, threadId: number): void;
   /**
@@ -46,6 +48,8 @@ export interface HandOvers {
    * teammate's words wait there. Never while `handOver.level` is `off`. Ask before a read is noted.
    */
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean;
+  /** Whether the thread's task is handed to the session now. */
+  handedTask(agentId: string, sessionId: string, threadId: number): boolean;
   /**
    * Before a flush delivers: ends hand-overs that a waiting message overtook, takes back the pointers
    * of those that ended, and hands what waits in an answered thread to the same session. Resolves
@@ -58,4 +62,4 @@ export interface HandOvers {
 }
 
 /** The part that reading a thread needs. */
-export type ReadHandOvers = Pick<HandOvers, 'read' | 'answerOnly'>;
+export type ReadHandOvers = Pick<HandOvers, 'read' | 'answerOnly' | 'handedTask'>;

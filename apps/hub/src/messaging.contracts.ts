@@ -84,6 +84,8 @@ export interface Said {
   messageKind: MessageKind;
   /** A reply's status; null for every other kind. */
   status: ReplyStatus | null;
+  /** What a notice about a task says (`assign`, `review_requested`…), by its refs; else null. */
+  taskAction: string | null;
 }
 
 export interface MessagingService {

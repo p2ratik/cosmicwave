@@ -28,6 +28,10 @@ export interface HandOverRow {
   withdraw: number;
   /** 1: the window was given this row's pointer more than once. */
   resent: number;
+  /** The task that was handed over; null for a question. */
+  task_id: number | null;
+  /** When the session took the task on. */
+  taken_at: string | null;
 }
 
 export interface NewHandOver {
@@ -38,6 +42,8 @@ export interface NewHandOver {
   passedBy: PassedBy;
   at: string;
   dueAt: string;
+  /** Set when the thread is a task's. */
+  taskId?: number | null;
 }
 
 /**
@@ -59,10 +65,10 @@ export class HandOversRepo {
   insert(row: NewHandOver): HandOverRow | null {
     const { changes, lastInsertRowid } = this.#db.run(
       `INSERT INTO hand_overs
-         (agent_id, thread_id, message_seq, session_id, passed_by, created_at, due_at)
-       VALUES ($agentId, $threadId, $messageSeq, $sessionId, $passedBy, $at, $dueAt)
+         (agent_id, thread_id, message_seq, session_id, passed_by, created_at, due_at, task_id)
+       VALUES ($agentId, $threadId, $messageSeq, $sessionId, $passedBy, $at, $dueAt, $taskId)
        ON CONFLICT DO NOTHING`,
-      { ...row },
+      { ...row, taskId: row.taskId ?? null },
     );
     return changes > 0 ? this.#one('id = $id', { id: lastInsertRowid }) : null;
   }
@@ -86,6 +92,24 @@ export class HandOversRepo {
   allOpen(): HandOverRow[] {
     return this.#db.all<HandOverRow>(
       'SELECT * FROM hand_overs INDEXED BY hand_overs_open WHERE ended_at IS NULL ORDER BY id',
+    );
+  }
+
+  /** The agent's open rows that are a task's. */
+  openTasks(agentId: string): HandOverRow[] {
+    return this.#db.all<HandOverRow>(
+      `SELECT * FROM hand_overs INDEXED BY hand_overs_open
+       WHERE agent_id = $agentId AND ended_at IS NULL AND task_id IS NOT NULL`,
+      { agentId },
+    );
+  }
+
+  /** Only the first time counts. */
+  takeOn(id: number, at: string): void {
+    this.#db.run(
+      `UPDATE hand_overs SET taken_at = $at
+       WHERE id = $id AND ended_at IS NULL AND taken_at IS NULL`,
+      { id, at },
     );
   }
 
@@ -190,11 +214,14 @@ export class HandOversRepo {
     );
   }
 
-  /** Every open row: a new due time, and its pointer owed again. */
+  /**
+   * Every open row: a new due time, and its pointer owed again. A task that was taken on needs neither:
+   * its session got there, and were the window to refuse a second pointer, the row would end.
+   */
   refresh(dueAt: string): void {
     this.#db.run(
       `UPDATE hand_overs SET due_at = $dueAt, pointer_at = NULL, resent = 1
-       WHERE ended_at IS NULL`,
+       WHERE ended_at IS NULL AND taken_at IS NULL`,
       { dueAt },
     );
   }

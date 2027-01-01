@@ -26,6 +26,7 @@ const may: HandOverFacts = {
   paused: false,
   said: [ask],
   rows: [],
+  task: null,
 };
 const withTarget = (more: Parameters<typeof privateSession>[0]) => ({
   sessions: [windowSession(), privateSession(more)],
@@ -220,6 +221,18 @@ describe('endOf()', () => {
   it('ends when the thread closed, and when the level no longer allows it', () => {
     expect(end({ thread: { status: 'closed' } })).toBe('over');
     expect(end({ level: 'off' })).toBe('level');
+  });
+
+  it('a task ends with a level that has no tasks, a question does not', () => {
+    const task = handOver({ task_id: 7 });
+    expect(endOf(task, { ...facts, level: 'work' })).toBeNull();
+    expect(endOf(task, facts)).toBe('level');
+    expect(endOf(handOver(), facts)).toBeNull();
+  });
+
+  it('a task that was taken on has no due time', () => {
+    const taken = handOver({ task_id: 7, taken_at: minute(5) });
+    expect(endOf(taken, { ...facts, level: 'work', now: minute(600) })).toBeNull();
   });
 
   it('of several: the closed thread, then the level, then the session, then the clock', () => {

@@ -23,8 +23,8 @@ export const JUST_STARTED_MS = 75_000;
  * session each message reached. Calls run their handler and `recordClaims` in one transaction, as
  * the router does.
  */
-export function createHandOverDispatch() {
-  const h = createBobDispatchHarness();
+export function createHandOverDispatch(loaded?: LoadedConfig) {
+  const h = createBobDispatchHarness(loaded);
   h.clock.advance(JUST_STARTED_MS);
   const { db } = h.ctx;
   const recorded = vi.spyOn(h.ctx.events, 'record');
