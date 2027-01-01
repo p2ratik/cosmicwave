@@ -15,12 +15,14 @@ import { promisify } from 'node:util';
 import { VERSION } from '@cosmicwave/common/version';
 import { MESH_WINDOW_ENV } from '@cosmicwave/common/window';
 import { expect, vi } from 'vitest';
+import { SEND_DENIED } from '../../plugins/cmw/src/guard/send';
 import { readLocalSessions } from '../../plugins/cmw/src/relay/local-session';
 import { writeGuardStamp } from '../../plugins/cmw/src/window/guard-stamp';
 import { NATS } from './hand-over-support';
 import {
   type Agent,
   activate,
+  type Channel,
   cleanEnv,
   PLUGIN,
   spawnAgent,
@@ -30,11 +32,12 @@ import {
 } from './support';
 
 const PLUGIN_HOOK = join(import.meta.dirname, '../../plugins/cmw/dist/hook.js');
+const PLUGIN_GUARD = join(import.meta.dirname, '../../plugins/cmw/dist/guard.js');
 const FAKE_CLAUDE = join(import.meta.dirname, 'fake-claude.mjs');
 
 /** A made-up messaging address: nothing here sends to it. */
 const socket = (digit: string) => `\\\\.\\pipe\\LOCAL\\cc-msg-${digit.repeat(32)}`;
-export const WINDOW_ADDRESS = `uds:${socket('f')}`;
+const WINDOW_ADDRESS = `uds:${socket('f')}`;
 
 export const threadOf = (sent: string) => /thr-\d+/.exec(sent)?.[0] ?? '';
 
@@ -42,6 +45,8 @@ export const threadOf = (sent: string) => /thr-\d+/.exec(sent)?.[0] ?? '';
 export interface PrivateSession extends Agent {
   id: string;
   address: string;
+  /** Claude Code's id of its conversation, by which a later process takes it up again. */
+  conversation: string;
   /** The human's next prompt there: the hook runs as Claude Code runs it; returns what it adds. */
   prompt(text: string, mode?: string): Promise<string>;
   /** All that the hook printed at those prompts, its errors too. */
@@ -119,9 +124,21 @@ export function laptops(prefix: string) {
       return dir;
     };
 
+    /** Runs one of the plugin's hooks as Claude Code does; rejects when it refuses the call. */
+    const runHook = (script: string, env: Record<string, string>, input: object) => {
+      const run = promisify(execFile)(process.execPath, [script], {
+        env: { ...cleanEnv(), ...{ HOME: home, USERPROFILE: home, ...env } },
+      });
+      run.child.stdin?.end(JSON.stringify(input));
+      return run;
+    };
+
     /** A session in that project, with a first prompt in that permission mode. */
-    const session = async (folder: string, mode = 'default'): Promise<PrivateSession> => {
-      const conversation = randomUUID();
+    const session = async (
+      folder: string,
+      mode = 'default',
+      conversation: string = randomUUID(),
+    ): Promise<PrivateSession> => {
       const pipe = socket(String(++sessions));
       const extraEnv = {
         CLAUDE_PLUGIN_DATA: data,
@@ -143,21 +160,15 @@ export function laptops(prefix: string) {
           ...{ hook_event_name: 'UserPromptSubmit', session_id: conversation, cwd: folder },
           ...{ permission_mode, prompt: text },
         };
-        const run = promisify(execFile)(process.execPath, [PLUGIN_HOOK], {
-          env: {
-            ...cleanEnv(),
-            ...{ HOME: home, USERPROFILE: home, ...extraEnv },
-            CLAUDE_PID: String(record.claudePid),
-          },
-        });
-        run.child.stdin?.end(JSON.stringify(input));
-        const { stdout, stderr } = await run;
+        const env = { ...extraEnv, CLAUDE_PID: String(record.claudePid) };
+        const { stdout, stderr } = await runHook(PLUGIN_HOOK, env, input);
         printed.push(input.hook_event_name, stdout, stderr);
         return stdout ? String(JSON.parse(stdout).hookSpecificOutput.additionalContext) : '';
       };
       await prompt('Start on the export.');
       const hookOutput = () => printed.join('\n');
-      return { ...agent, id: record.hubSessionId, address: `uds:${pipe}`, prompt, hookOutput };
+      const ids = { id: record.hubSessionId, address: `uds:${pipe}`, conversation };
+      return { ...agent, ...ids, prompt, hookOutput };
     };
 
     /** The mesh window, started in that project and activated; `released` runs an older plugin. */
@@ -181,6 +192,25 @@ export function laptops(prefix: string) {
       return win;
     };
 
+    /** The window's Claude forwards that pointer: whether the plugin's guard passes it. */
+    const forwards = async ({ content, meta }: Channel): Promise<boolean> => {
+      const to = meta.forward_to;
+      const message = { to, recipient: to, type: 'message', message: content, content };
+      const input = {
+        hook_event_name: 'PreToolUse',
+        tool_name: 'SendMessage',
+        tool_input: message,
+      };
+      const env = { [MESH_WINDOW_ENV]: WINDOW_TOKEN, CLAUDE_PLUGIN_DATA: data };
+      return runHook(PLUGIN_GUARD, env, { ...input, cwd: home }).then(
+        () => true,
+        (error) => {
+          expect(error).toMatchObject({ code: 2, stderr: SEND_DENIED });
+          return false;
+        },
+      );
+    };
+
     /** The Claude settings of this laptop. */
     const settings = (value: object) => {
       mkdirSync(join(home, '.claude'), { recursive: true });
@@ -188,7 +218,7 @@ export function laptops(prefix: string) {
     };
     /** The work notes kept on this laptop, as their files have them. */
     const notes = () => everyFile(join(home, '.cosmicwave', 'run', 'work'), 'note-');
-    return { data, project, session, window, settings, notes };
+    return { data, project, session, window, forwards, settings, notes };
   };
 
   const close = async () => {
@@ -204,3 +234,17 @@ export const PLUGIN_RUNS = !!NATS && existsSync(PLUGIN) && existsSync(PLUGIN_HOO
 /** Of what was pushed into a session's Claude, what belongs to that thread. */
 export const pushed = (agent: Agent, threadId: string) =>
   agent.events.filter((e) => e.meta.thread_id === threadId);
+
+/** The pointers the window was given to forward for that thread. */
+export const pointers = (win: Agent, threadId: string) =>
+  pushed(win, threadId).filter((e) => e.meta.kind === 'relay');
+
+/** Everything else of the thread that the window's Claude saw. */
+export const texts = (win: Agent, threadId: string) =>
+  pushed(win, threadId)
+    .filter((e) => e.meta.kind !== 'relay')
+    .map((e) => e.content);
+
+/** A pointer as the session's Claude gets it, once the window's has forwarded it. */
+export const arrived = (pointer: Channel | undefined) =>
+  `<cross-session-message from="${WINDOW_ADDRESS}">\n${pointer?.content}\n</cross-session-message>`;
