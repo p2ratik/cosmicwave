@@ -2,14 +2,14 @@
 import { MINUTE_MS } from '@cosmicwave/common';
 import type { HandOverEnding } from '@cosmicwave/protocol';
 import type { Said, TaskHandOverFacts } from '../../contracts';
-import { cancelNotice } from './answers';
 import type { HandOverRow } from './hand-overs.repo';
 import { type EndFacts, endOf, gone, levelEnds } from './rules';
+import { endNotice, isOver } from './task-messages';
 
 export interface TaskEndFacts extends EndFacts {
   /** Null when there is no such task. */
   task: Pick<TaskHandOverFacts, 'assignee' | 'terminal'> | null;
-  /** The thread as this agent sees it, oldest first; needed only when the task is finished. */
+  /** The thread as this agent sees it, oldest first; needed only when the task is over (`isOver`). */
   said: readonly Said[];
   returnMinutes: number;
 }
@@ -18,14 +18,13 @@ export interface TaskEndFacts extends EndFacts {
  * `endOf` for a task's row. It goes by the task, never by its thread: a workflow may leave that open at
  * the end, and anybody in it may close it while the work goes on.
  * While the task goes on and stays this agent's, the row does too, even where it can be accepted once
- * more: its session knows the work, and the window would start it over. A cancelled one waits for its
- * session to read the notice: nothing else tells it to stop.
+ * more: its session knows the work, and the window would start it over. One that somebody else ended or
+ * gave away waits for its session to read that: nothing else tells it to stop.
  */
 export function taskEndOf(row: HandOverRow, facts: TaskEndFacts): HandOverEnding | null {
   const { task, said, now, returnMinutes } = facts;
-  if (task && task.assignee !== row.agent_id) return 'over';
-  if (!task?.terminal) return endOf(row, { ...facts, thread: { status: 'open' } });
-  const notice = cancelNotice(said);
+  if (!isOver(row, task)) return endOf(row, { ...facts, thread: { status: 'open' } });
+  const notice = endNotice(row, said, task);
   if (!notice || row.read_seq >= notice.seq) return 'over';
   if (gone(row, facts.sessions) || levelEnds(row, facts.level)) return 'over';
   return Date.parse(now) >= Date.parse(notice.at) + returnMinutes * MINUTE_MS ? 'over' : null;

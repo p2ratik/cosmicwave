@@ -5,6 +5,7 @@ import type { ThreadRecord } from '../../contracts';
 import type { HandOversRepo } from './hand-overs.repo';
 import type { PointersDeps } from './pointers';
 import type { HandOverFacts, TaskToOffer } from './rules';
+import { isOver } from './task-messages';
 
 /** What `session.hand_over` asks, with the ids the router verified. */
 export interface HandOverCall {
@@ -29,10 +30,10 @@ function taskToOffer(
   if (taskId === null || !levels.every((level) => allows(level, 'task'))) return null;
   const facts = taskFacts(taskId);
   if (!facts) return null;
-  // A cancelled task's row stays open until its session has read that; it has nothing to do there.
+  // The row of a task that is over stays open until its session has read that; it has nothing to do there.
   const busy = repo
     .openTasks(agentId)
-    .filter((r) => r.task_id !== null && !taskFacts(r.task_id)?.terminal)
+    .filter((r) => r.task_id !== null && !isOver(r, taskFacts(r.task_id)))
     .map((r) => r.session_id);
   // The config doesn't know the hub itself.
   const byHub = facts.createdBy === messaging.hubId;

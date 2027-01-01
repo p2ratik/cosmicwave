@@ -39,7 +39,7 @@ export interface MessagingDeps {
 }
 
 const MAX_SUBJECT = 120;
-
+const no = () => false;
 type ReleasedReader = SessionsService['readReleased'];
 
 /** Threads, messages and read state. The single writer of messaging tables. */
@@ -54,7 +54,7 @@ export class MessagingServiceImpl implements MessagingService {
   #ownerOf: (threadId: number, agentId: string) => ThreadOwner | null = () => null;
   #releasedRead: ReleasedReader = () => null;
   /** Wired once the hand-overs module exists. */
-  handOvers: ReadHandOvers = { read() {}, answerOnly: () => false, handedTask: () => false };
+  handOvers: ReadHandOvers = { read() {}, answerOnly: no, handedTask: no, underWay: no };
 
   constructor(ctx: HubContext, deps: MessagingDeps) {
     this.ctx = ctx;

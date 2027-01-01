@@ -14,6 +14,7 @@ import { heldQuestion } from '../sessions/held-question';
 import { type RouteSession, ready } from '../sessions/routing';
 import { answeredTo, assignment, canPass, toPass } from './answers';
 import type { HandOverRow } from './hand-overs.repo';
+import { pointedTo } from './task-messages';
 
 /** After this long without a word, the window decides anew who should answer. */
 export const QUIET_MS = 2 * 3_600_000;
@@ -158,7 +159,7 @@ export function chosenBefore(rows: readonly HandOverRow[], message: Said) {
 
 /** A withdrawal names only the message, so it would drop the window's new pointer as well. */
 export const beingWithdrawn = (rows: readonly HandOverRow[], message: Said): string | null =>
-  rows.some((r) => r.withdraw === 1 && r.message_seq === message.seq)
+  rows.some((r) => r.withdraw === 1 && pointedTo(r) === message.seq)
     ? 'The last hand-over of this message is still being taken back, so try again in a moment.'
     : null;
 
@@ -268,9 +269,16 @@ export interface EndFacts {
   level: HandOverLevel;
 }
 
-/** Whether the session it was handed to can no longer answer for the window. */
+/** Whether a pointer can reach the session it was handed to. */
+export const reachable = (row: HandOverRow, sessions: readonly RouteSession[]): boolean =>
+  sessions.some((s) => s.id === row.session_id && isPrivate(s));
+
+/** Whether the session can no longer answer for the window. A closed lid ends no work that was begun. */
 export const gone = (row: HandOverRow, sessions: readonly RouteSession[]): boolean =>
-  !sessions.some((s) => s.id === row.session_id && isPrivate(s));
+  !sessions.some(
+    (s) =>
+      s.id === row.session_id && isPrivate(row.taken_at === null ? s : { ...s, liveness: 'live' }),
+  );
 
 /** Whether the team's level no longer allows what the row handed over. */
 export const levelEnds = (row: HandOverRow, level: HandOverLevel): boolean =>

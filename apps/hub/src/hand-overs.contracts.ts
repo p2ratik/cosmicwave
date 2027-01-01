@@ -16,7 +16,8 @@ export interface HandOvers {
   ever(agentId: string, threadId: number): boolean;
   /**
    * The session was shown a page of the thread that ends with the message at `seq`; `below` is
-   * null when the page begins with the thread's first message. Noted only when it leaves no gap.
+   * null when the page begins with the thread's first message. Noted only when it leaves no gap. In the
+   * thread of a task the session has taken on it also marks what it was shown read, unless the mesh is paused.
    */
   read(
     agentId: string,
@@ -34,7 +35,7 @@ export interface HandOvers {
   mayAct(agentId: string, sessionId: string, threadId: number): string | null;
   /**
    * The task changed its state, its assignee or both, whoever did it. In the transaction that moved it,
-   * after its messages: whether a cancelled one's session was told to stop is read from them.
+   * after its messages: whether its session was told that somebody else ended it is read from them.
    */
   taskMoved(taskId: number): void;
   /**
@@ -64,8 +65,14 @@ export interface HandOvers {
   /** Whether the thread's task is handed to the session now. */
   handedTask(agentId: string, sessionId: string, threadId: number): boolean;
   /**
+   * Whether the session has taken the thread's task on, so that its own inbox counts what waits there.
+   * Not while something external does: that goes to the window.
+   */
+  underWay(agentId: string, sessionId: string, threadId: number): boolean;
+  /**
    * Before a flush delivers: ends hand-overs that a waiting message overtook, takes back the pointers
-   * of those that ended, and hands what waits in an answered thread to the same session. Resolves
+   * of those that ended, hands what waits in an answered thread to the same session, and sends a pointer
+   * for what waits in the thread of a task under way. Resolves
    * with the threads that must wait this time; null when there is nothing to wait for. Never fails.
    */
   prepare(
@@ -75,4 +82,4 @@ export interface HandOvers {
 }
 
 /** The part that reading a thread needs. */
-export type ReadHandOvers = Pick<HandOvers, 'read' | 'answerOnly' | 'handedTask'>;
+export type ReadHandOvers = Pick<HandOvers, 'read' | 'answerOnly' | 'handedTask' | 'underWay'>;

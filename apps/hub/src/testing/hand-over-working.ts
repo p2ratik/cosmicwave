@@ -1,0 +1,105 @@
+import { MINUTE_MS } from '@cosmicwave/common';
+import type { RpcMethodName, RpcParams, RpcResult } from '@cosmicwave/protocol';
+import type { Actor, CallContext, RpcHandlerMap } from '../contracts';
+import type { HandOversService } from '../modules/hand-overs/service';
+import { testTeamConfig } from './fixtures';
+import { createHandOverDispatch } from './hand-over-dispatch';
+import { agent, baseTask, human } from './tasks';
+
+export const PR = 'https://github.com/acme/web/pull/9';
+
+/**
+ * `createHandOverDispatch` on the level `work`, with plugins that know tasks and the real task module:
+ * alice-agent's tasks, and which session of bob-agent hears of them.
+ */
+export function createWorkingHub(overrides: Record<string, unknown> = {}) {
+  const loaded = testTeamConfig({ handOver: { level: 'work' }, ...overrides });
+  const h = createHandOverDispatch(loaded, '0.11.0');
+  const alice = agent('alice-agent');
+
+  const handler = <M extends RpcMethodName>(method: M) => {
+    const found = (h.tasks.handlers as Partial<RpcHandlerMap>)[method];
+    if (!found) throw new Error(`no handler for ${method}`);
+    return found;
+  };
+  /** An action of that session of bob-agent on a task. */
+  const act = (session: string, id: number, action: string, more: object = {}) => {
+    const params = { taskId: `task-${id}`, action, ...more } as RpcParams<'task.act'>;
+    return h.run(session, 'task.act', handler('task.act'), params);
+  };
+  /** An action of somebody else on a task. */
+  const byOther = (actor: Actor, id: number, action: string, more: object = {}) => {
+    const call: CallContext = {
+      actor,
+      caller: actor,
+      method: 'task.act',
+      session: null,
+      notes: [],
+    };
+    const params = { taskId: `task-${id}`, action, ...more } as RpcParams<'task.act'>;
+    return handler('task.act')(params, call);
+  };
+  const review = (id: number, verdict: 'approve' | 'request_changes' | 'comment') => {
+    const actor = human('carol');
+    const method = 'review.submit';
+    const call: CallContext = { actor, caller: actor, method, session: null, notes: [] };
+    return handler(method)({ taskId: `task-${id}`, verdict, body: 'see line 4' }, call);
+  };
+  /** A task alice-agent made for bob-agent, which the window has got. */
+  const task = async (more: object = {}) => {
+    const made = h.tasks.service.create({ ...baseTask, assignee: 'bob-agent', ...more }, alice);
+    await h.outbox.flush();
+    return { id: Number(made.id.slice(5)), t: Number(made.threadId.slice(4)) };
+  };
+  /** The same, handed to `p`, which has read its thread. */
+  const offered = async (more: object = {}) => {
+    const made = await task(more);
+    h.handOver(made.t);
+    h.read(h.p, made.t);
+    return made;
+  };
+  /** The same, and `p` accepted it. What the window got so far is forgotten. */
+  const begun = async (more: object = {}) => {
+    const made = await offered(more);
+    act(h.p, made.id, 'accept');
+    await h.outbox.flush();
+    h.transport.sends.length = 0;
+    return made;
+  };
+  /** The same, and its pull request waits for a review. */
+  const inReview = async (more: object = {}) => {
+    const made = await begun(more);
+    act(h.p, made.id, 'submit', { prUrl: PR });
+    await h.kicked();
+    return made;
+  };
+  /** Time passes, and these sessions of bob-agent stay connected. */
+  const after = async (ms: number, connected = [h.w, h.p]) => {
+    h.clock.advance(ms);
+    for (const id of connected) h.sessions.touch('bob-agent', id);
+    await h.outbox.flush();
+    await h.tick();
+  };
+  /** The messages of the thread that bob-agent was sent: what each says of the task, or its text. */
+  const heard = (t: number, ids?: readonly string[]) =>
+    h.messaging
+      .said(t, 'bob-agent')
+      .filter((m) => m.toMe && (!ids || ids.includes(m.id)))
+      .map((m) => m.taskAction ?? h.messaging.messageAt(m.seq)?.body);
+  /** The pointers the window got for `p`, by what the message they name says. */
+  const pointers = (t: number) => h.pointed().flatMap(([id]) => heard(t, [id]));
+  /** What the window was given of the thread. */
+  const windowGot = (t: number) => heard(t, h.pushedTo(h.w));
+  /** What `p` was not shown yet, by its own inbox; reads nothing. */
+  const counted = () => h.peek(h.p);
+  const inboxOf = (session = h.p): RpcResult<'inbox.get'> => h.inbox(session);
+  const service = h.handOvers as HandOversService;
+  return {
+    ...h,
+    ...{ loaded, alice, act, byOther, review, task, offered, begun, inReview, after },
+    ...{ heard, pointers, windowGot, counted, inboxOf, service },
+  };
+}
+
+export type WorkingHub = ReturnType<typeof createWorkingHub>;
+export const RETURN_MS = 30 * MINUTE_MS;

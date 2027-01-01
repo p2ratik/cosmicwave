@@ -4,7 +4,9 @@ import type { HubContext } from '../../context';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import { mayAct } from './may-act';
 import type { PointersDeps } from './pointers';
+import { markShown } from './reader';
 import type { Sweep } from './sweep';
+import { endNotice, isOutside, isOver, outOfDate } from './task-messages';
 
 /** Each call in the caller's transaction. */
 export class TaskRows {
@@ -51,7 +53,10 @@ export class TaskRows {
     else this.#end(row, 'window');
   }
 
-  /** `HandOvers.taskMoved`. Only what the move ended; the rest is for the next tick, as always. */
+  /**
+   * `HandOvers.taskMoved`. Only what the move ended; the rest is for the next tick, as always: also a
+   * row that waits for its session to read that somebody else moved the task.
+   */
   moved(taskId: number): void {
     for (const row of this.#repo.allOpen().filter((r) => r.task_id === taskId)) {
       const sessions = this.#sweep.heard(this.#deps.sessions.openSessions(row.agent_id));
@@ -59,14 +64,42 @@ export class TaskRows {
     }
   }
 
-  /** From now on no time limit ends it. */
+  /** From now on no time limit ends it, and what waits there is its session's. */
   takeOn(row: HandOverRow): void {
     this.#repo.takeOn(row.id, this.#ctx.clock.now().toISOString());
+    markShown(this.#deps.messaging, row);
   }
 
-  /** `HandOvers.handedTask`. */
+  /**
+   * Once a task's row ended: what its session has read, in a pause too, is not news to the window, and
+   * neither are the notices about a task that is over by now. From one it was only offered, the session
+   * keeps nothing from the window but the notice that it was cancelled.
+   */
+  ended({ agent_id: agentId, thread_id: threadId }: HandOverRow): void {
+    const row = this.#repo.last(agentId, threadId);
+    if (!row) return;
+    const { messaging, taskFacts } = this.#deps;
+    const task = row.task_id === null ? null : taskFacts(row.task_id);
+    const notice = endNotice(row, messaging.said(threadId, agentId), task);
+    const taken = row.taken_at !== null;
+    if (taken || (notice && row.read_seq >= notice.seq)) markShown(messaging, row);
+    if (!taken || !isOver(row, task)) return;
+    const old = outOfDate(messaging.unread(threadId, agentId), notice?.id ?? null);
+    if (old) messaging.markRead(agentId, [old.id]);
+  }
+
+  /** `HandOvers.handedTask`. Not once the task is somebody else's. */
   handed(agentId: string, sessionId: string, threadId: number): boolean {
     const row = this.#repo.open(agentId, threadId);
-    return row !== null && row.task_id !== null && row.session_id === sessionId;
+    if (row === null || row.task_id === null || row.session_id !== sessionId) return false;
+    const task = this.#deps.taskFacts(row.task_id);
+    return task === null || task.assignee === agentId;
+  }
+
+  /** `HandOvers.underWay`. */
+  underWay(agentId: string, sessionId: string, threadId: number): boolean {
+    const row = this.#repo.open(agentId, threadId);
+    if (row === null || row.taken_at === null || row.session_id !== sessionId) return false;
+    return !this.#deps.messaging.unread(threadId, agentId).some(isOutside);
   }
 }

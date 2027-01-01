@@ -60,12 +60,20 @@ with the owner's permission mode and sign-ins.
 - **The path is the reply pointer's** (ADR 0009, part 3): the fixed text, forwarded once, past the same
   guard. The window adds no words. When a hand-over ends, the hub has a pointer not yet sent withdrawn.
 - **The thread stays the window's.** Answering claims nothing; only `/cmw:take` moves it. While a
-  hand-over is open the thread's messages wait for that session, and its answer closes it. Later
+  hand-over is open the thread's messages wait for that session, and the answer to a question closes it. Later
   questions there go to the same session for two hours after its last answer, by a new hand-over that is
   checked again. What is posted while one is open is read with the thread, with no new check. The
-  owner's own message, and anything external, goes to the window and ends an open hand-over.
+  owner's own message, and anything external, goes to the window and ends an open hand-over. For a task
+  that was taken on only external text does.
 - **It comes back.** Without an answer in `handOver.returnMinutes` (30), or when the session closes, goes
-  away or is activated, the window and the asker are told.
+  away or is activated, the window and the asker are told. Once a session has taken a task on, neither that
+  time nor a closed lid ends it: work takes hours.
+- **Who does a task hears what happens to it.** From then on all that is posted in its thread is the session's: a
+  verdict, a cancel, and its owner's "stop", which the window could do nothing with. Pointers go one at a time,
+  and only for what needs the session, so a teammate's progress reports start no turn. Reading counts as read,
+  because there may be no reply. The session's own inbox counts the thread, so that a "stop" arrives with no
+  window running too. When somebody else ends the task or gives it away, the hand-over waits until the session
+  has read that.
 - **A task that was handed over has one session at a time.** To everybody else the window and the session are
   one agent, and two would do the same work. So once a session has taken the task on, the hub
   refuses `task.act` to the agent's others, and a private session whose own hand-over has ended is refused

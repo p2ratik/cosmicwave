@@ -85,7 +85,7 @@ describe('while a task is only offered', () => {
     expect((await h.act(key, 'submit', { session }, PR)).state).toBe('in_review');
   });
 
-  it('a late word of the session it was offered to reaches whoever accepted it', async () => {
+  it('a late word of the session it was offered to reaches the window that accepted it', async () => {
     const h = await start();
     const { key, t } = await h.handed();
     await h.act(key, 'accept');

@@ -114,4 +114,5 @@ export type SessionAck = z.infer<typeof SessionAck>;
 export interface RelayAnswer {
   forwarded: boolean;
   reason: string;
+  notNow?: true;
 }

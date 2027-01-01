@@ -21,17 +21,17 @@ export const JUST_STARTED_MS = 75_000;
 /**
  * Bob's mesh window `w` and private session `p` over the real dispatcher, so a test sees which
  * session each message reached. Calls run their handler and `recordClaims` in one transaction, as
- * the router does.
+ * the router does. Bob's sessions have that plugin `version`.
  */
-export function createHandOverDispatch(loaded?: LoadedConfig) {
+export function createHandOverDispatch(loaded?: LoadedConfig, version = '0.10.0') {
   const h = createBobDispatchHarness(loaded);
   h.clock.advance(JUST_STARTED_MS);
   const { db } = h.ctx;
   const recorded = vi.spyOn(h.ctx.events, 'record');
   const repo = new HandOversRepo(db);
   const messaging = h.messaging as MessagingServiceImpl;
-  const w = h.meshWindow('0.10.0');
-  const privateSession = () => h.sessions.open('bob-agent', { clientVersion: '0.10.0' }).session.id;
+  const w = h.meshWindow(version);
+  const privateSession = () => h.sessions.open('bob-agent', { clientVersion: version }).session.id;
   const p = privateSession();
   const bob = { id: 'bob-agent', kind: 'agent' as const, roles: [] };
   let n = 0;
@@ -202,6 +202,7 @@ export function createHandOverDispatch(loaded?: LoadedConfig) {
     w,
     p,
     privateSession,
+    run,
     say,
     escalate,
     read,

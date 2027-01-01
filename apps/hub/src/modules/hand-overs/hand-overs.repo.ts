@@ -32,6 +32,8 @@ export interface HandOverRow {
   task_id: number | null;
   /** When the session took the task on. */
   taken_at: string | null;
+  /** The newest message of a task under way that the window was given a pointer to. */
+  pointer_seq: number | null;
 }
 
 export interface NewHandOver {
@@ -168,6 +170,14 @@ export class HandOversRepo {
     this.#db.run('UPDATE hand_overs SET pointer_at = $at WHERE id = $id', { id, at });
   }
 
+  /** The pointer to this message goes next: owed until the window has it. */
+  point(id: number, seq: number): void {
+    this.#db.run('UPDATE hand_overs SET pointer_seq = $seq, pointer_at = NULL WHERE id = $id', {
+      id,
+      seq,
+    });
+  }
+
   /** The window gets the pointer of this row once more: one of them may get there. */
   givenAgain(id: number): void {
     this.#db.run('UPDATE hand_overs SET resent = 1 WHERE id = $id', { id });
@@ -216,13 +226,22 @@ export class HandOversRepo {
 
   /**
    * Every open row: a new due time, and its pointer owed again. A task that was taken on needs neither:
-   * its session got there, and were the window to refuse a second pointer, the row would end.
+   * its session got there.
    */
   refresh(dueAt: string): void {
     this.#db.run(
       `UPDATE hand_overs SET due_at = $dueAt, pointer_at = NULL, resent = 1
        WHERE ended_at IS NULL AND taken_at IS NULL`,
       { dueAt },
+    );
+  }
+
+  /** The last pointer of each task under way gets its full time to be read again. */
+  keepPointers(now: string): void {
+    this.#db.run(
+      `UPDATE hand_overs SET pointer_at = $now
+       WHERE ended_at IS NULL AND taken_at IS NOT NULL AND pointer_at IS NOT NULL`,
+      { now },
     );
   }
 

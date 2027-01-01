@@ -60,6 +60,15 @@ const approved = async (h: TaskHub) => {
 };
 const PASSED = ["Bob's window passed this task on. Updates come here.", ['alice-agent']];
 
+/** Somebody else ended it: it waits for its session to read that. */
+const overOnceRead = async (h: TaskHub, t: number) => {
+  await h.after(MINUTE_MS);
+  expect(h.row().ended).toBeNull();
+  await h.read(h.p, t);
+  await h.after(MINUTE_MS);
+  await isOver(h, t);
+};
+
 /** Over, and nobody hears that the thread waits for anyone: not now, and not when it was due. */
 const isOver = async (h: TaskHub, t: number) => {
   expect(h.row()).toMatchObject({ ended: 'over' });
@@ -69,19 +78,19 @@ const isOver = async (h: TaskHub, t: number) => {
   expect(await h.read(h.p, t)).not.toHaveProperty('handedTask');
 };
 
-describe('a task that is over ends its hand-over in the same step', () => {
-  it('complete by the session itself ends the hand-over, though it gets no message', async () => {
+describe('a task that is over ends its hand-over', () => {
+  it('complete by the session itself ends the hand-over in the same step, though it gets no message', async () => {
     const h = await start();
     const { key, t } = await approved(h);
     await h.act(key, 'complete', { session: h.p });
     await isOver(h, t);
   });
 
-  it('a person completes it', async () => {
+  it('a person completes it: once the session has read that', async () => {
     const h = await start();
     const { key, t } = await approved(h);
     await h.act(key, 'complete', h.asHuman);
-    await isOver(h, t);
+    await overOnceRead(h, t);
   });
 
   it("a review's verdict that moves it by itself to an end state, in a thread that stays open", async () => {
@@ -90,7 +99,7 @@ describe('a task that is over ends its hand-over in the same step', () => {
     await h.act(key, 'submit', { session: h.p });
     await review(h, key);
     expect(h.messaging.thread(t).status).toBe('open');
-    await isOver(h, t);
+    await overOnceRead(h, t);
   });
 });
 
@@ -189,13 +198,15 @@ describe('cancelled', () => {
     const { control, presence } = h.hub.services;
     control.pause('alice', null);
     await h.after(40 * MINUTE_MS);
-    expect(h.row()).toEqual(before);
+    // Only the time that its last pointer has to be read stands still.
+    const waits = { ...before, pointer_at: h.clock.now().toISOString() };
+    expect(h.row()).toEqual(waits);
     // The next hub over the same database starts like this.
     createHandOversModule(h.hub.context, {
       ...{ messaging: h.messaging, sessions: h.sessions, control, presence, transport: null },
       taskFacts: (id) => h.tasks.handOverFacts(id),
     });
-    expect(h.row()).toEqual(before);
+    expect(h.row()).toEqual(waits);
     await h.read(h.p, t);
     control.resume('alice');
     await h.after(0);
@@ -211,9 +222,16 @@ describe('cancelled', () => {
     expect(h.said(t)).toEqual([PASSED]);
   });
 
-  it('in a workflow that sends no notice: it ends at once', async () => {
+  it('in a workflow that sends no notice: the line that rides along tells the session', async () => {
     const h = await start();
     const { key, t } = await handed(h, { workflow: 'quiet' });
+    await h.act(key, 'cancel', h.asHuman);
+    await overOnceRead(h, t);
+  });
+
+  it('the same, only offered: it ends at once', async () => {
+    const h = await start();
+    const { key, t } = await handed(h, { workflow: 'quiet', offered: true });
     await h.act(key, 'cancel', h.asHuman);
     await isOver(h, t);
   });

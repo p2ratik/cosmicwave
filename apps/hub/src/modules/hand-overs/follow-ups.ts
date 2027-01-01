@@ -9,6 +9,7 @@ import type { Side } from './endings';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import type { Pointers, PointersDeps } from './pointers';
 import { followUp } from './rules';
+import { isOutside } from './task-messages';
 import { overtakes } from './waiting';
 
 /** What the single writer of the rows does for this class, each in the caller's transaction. */
@@ -23,7 +24,8 @@ export interface Rows {
 /**
  * Decides, before a flush routes anything, what later messages do to a hand-over: a teammate's go to
  * the session that answered last, and one of the owner's or from outside ends it, so that all that
- * waits goes to the window in order. Whatever it cannot tell, the window gets.
+ * waits goes to the window in order. A task under way keeps its session, which hears its owner too;
+ * only outside text ends that. Whatever it cannot tell, the window gets.
  */
 export class FollowUps {
   readonly #ctx: HubContext;
@@ -89,6 +91,12 @@ export class FollowUps {
   }
 
   #overtaken(row: HandOverRow, messages: readonly SessionDelivery[]): HandOverEnding | null {
+    if (row.taken_at !== null) {
+      // The one doing the work must hear its owner's "stop"; the window is not doing it. However far back
+      // outside text waits, nothing else would end the row for it.
+      const waits = this.#deps.messaging.unread(row.thread_id, row.agent_id);
+      return waits.some(isOutside) ? 'external' : null;
+    }
     for (const m of messages) {
       const ended = overtakes(m, row.agent_id);
       if (ended) return ended;
@@ -102,6 +110,9 @@ export class FollowUps {
     for (const threadId of threads) {
       const thread = threadKey(threadId);
       const decided = this.#alone(agentId, thread, () => {
+        const last = this.#repo.last(agentId, threadId);
+        // What waits for a task under way is its session's already, and needs no new hand-over.
+        if (last?.ended_at === null && last.taken_at !== null) return this.#pointers.send(last);
         const row = this.#ctx.db.transaction(() => this.#next(agentId, threadId));
         if (row) this.#pointers.send(row);
       });

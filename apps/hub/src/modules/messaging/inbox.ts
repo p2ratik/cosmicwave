@@ -1,5 +1,6 @@
 import { MAX_PEEK_SENDERS, type RpcResult } from '@cosmicwave/protocol';
 import { threadKey } from '../../core/ids';
+import type { MessageRow } from './messages.repo';
 import type { MessagingServiceImpl } from './messaging.service';
 import type { UnreadThread } from './reads.repo';
 
@@ -29,13 +30,43 @@ export function handedMarks(
   };
 }
 
+/** Those of the threads whose task this session has taken on. */
+function underWay(
+  { handOvers }: MessagingServiceImpl,
+  participantId: string,
+  sessionId: string | null,
+  entries: UnreadThread[],
+): Set<number> {
+  if (sessionId === null) return new Set();
+  const ids = entries.map((entry) => entry.threadId);
+  return new Set(ids.filter((id) => handOvers.underWay(participantId, sessionId, id)));
+}
+
+/** Tells the hand-overs what this session was shown, and whether messages lie below it. */
+export function notePage(
+  messaging: MessagingServiceImpl,
+  participantId: string,
+  sessionId: string | null,
+  threadId: number,
+  rows: MessageRow[],
+): void {
+  const [first, last] = [rows[0], rows.at(-1)];
+  if (sessionId === null || !first || !last) return;
+  const seq = messaging.messages.recent(threadId, 1, first.seq)[0]?.seq;
+  const readTo = messaging.reads.cursor(threadId, participantId) ?? 0;
+  const below = seq === undefined ? null : { seq, readTo };
+  messaging.handOvers.read(participantId, sessionId, threadId, last.seq, below);
+}
+
 /**
  * The participant's unread threads this session may read: its own and the unowned
  * ones it may take (the rest only count as `waiting`), in `unreadThreads` order. Threads owned by the agent's other sessions are
  * only named (`otherSessions`) and stay unread. Without a session, every thread. A thread handed to a
  * private session waits for that session's answer: nobody gets it here, that session's own inbox
- * leaves it out altogether (a pointer brings it), and the others only name it. `questions`: the
- * selected threads this session holds only as a teammate's question, which its read leaves unread.
+ * leaves it out altogether (a pointer brings it), and the others only name it. The thread of a task
+ * that session has taken on is in its inbox: a cancel must arrive with no window running too.
+ * `questions`: the selected threads this session holds only as a teammate's question, which its read
+ * leaves unread. `tasks`: those of a task under way, whose read the hand-overs mark.
  */
 function selectUnread(
   messaging: MessagingServiceImpl,
@@ -46,17 +77,20 @@ function selectUnread(
   otherSessions: OtherSession[];
   waiting: number;
   questions: Set<number>;
+  tasks: Set<number>;
 } {
   const otherSessions: OtherSession[] = [];
   const questions = new Set<number>();
   let waiting = 0;
   const mayTake = mayTakeUnowned(messaging, participantId, sessionId);
-  const unread = messaging.reads.unreadThreads(participantId).filter((entry) => {
+  const entries = messaging.reads.unreadThreads(participantId);
+  const tasks = underWay(messaging, participantId, sessionId, entries);
+  const unread = entries.filter((entry) => {
     const owner = messaging.ownerOf(entry.threadId, participantId);
     if (sessionId === null && !owner?.handedOver) return true;
-    if (owner?.sessionId === sessionId) {
+    if (owner !== null && owner.sessionId === sessionId) {
       if (owner.question) questions.add(entry.threadId);
-      return !owner.handedOver;
+      return !owner.handedOver || tasks.has(entry.threadId);
     }
     if (owner === null) {
       if (mayTake) return true;
@@ -67,14 +101,15 @@ function selectUnread(
     otherSessions.push({ threadId: threadKey(entry.threadId), sessionId: holder, liveness });
     return false;
   });
-  return { unread, otherSessions, waiting, questions };
+  return { unread, otherSessions, waiting, questions, tasks };
 }
 
 /**
  * Unread threads for a participant: those needing it first, then FYI ones
  * (every unread message is status), each group most recent first. Each has its
  * unread count and newest `perThread` unread messages. Returned threads are marked
- * read up to their latest message; the rest stay unread for the next call. While the
+ * read up to their latest message; the rest stay unread for the next call, and so does the thread of a
+ * task this session has taken on when it has more unread messages than are returned. While the
  * mesh is paused a session's read marks nothing read and the result says `paused: true`.
  * A closed asker's thread read by the mesh window carries its push's `released` marker,
  * and what the read hands over counts as that push (`releasedRead`).
@@ -87,7 +122,7 @@ export function readInbox(
   perThread: number,
 ): RpcResult<'inbox.get'> {
   return messaging.ctx.db.transaction(() => {
-    const { unread, otherSessions, waiting, questions } = selectUnread(
+    const { unread, otherSessions, waiting, questions, tasks } = selectUnread(
       messaging,
       participantId,
       sessionId,
@@ -96,11 +131,12 @@ export function readInbox(
     const picked = unread.slice(0, limit);
     const threads = picked.map((entry) => {
       const marks = handedMarks(messaging, participantId, sessionId, entry.threadId);
-      const messages = messaging.reads
-        .unreadMessages(entry.threadId, participantId, perThread)
-        .map((row) => messaging.toMessage(row));
-      // A private session marks a teammate's question read by replying (record-claims.ts).
-      if (!paused && !questions.has(entry.threadId)) {
+      const rows = messaging.reads.unreadMessages(entry.threadId, participantId, perThread);
+      const messages = rows.map((row) => messaging.toMessage(row));
+      if (tasks.has(entry.threadId)) {
+        notePage(messaging, participantId, sessionId, entry.threadId, rows);
+      } else if (!paused && !questions.has(entry.threadId)) {
+        // A private session marks a teammate's question read by replying (record-claims.ts).
         messaging.reads.advance(
           entry.threadId,
           participantId,

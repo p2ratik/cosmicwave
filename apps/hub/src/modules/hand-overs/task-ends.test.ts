@@ -58,9 +58,23 @@ describe('taskEndOf()', () => {
     expect(end({ ...cancelled, level: 'answer' })).toBe('over');
   });
 
-  it('the line that rides along, and a notice to somebody else, are none to wait for', () => {
+  it('only offered: the line that rides along, and a notice to somebody else, are none to wait for', () => {
+    const offered = handOver({ task_id: 7 });
+    expect(end({ task: over, said: [notice] }, offered)).toBeNull();
     for (const more of [{ action: false }, { toMe: false }, { taskAction: 'approve' }]) {
-      expect(end({ task: over, said: [{ ...notice, ...more }] })).toBe('over');
+      expect(end({ task: over, said: [{ ...notice, ...more }] }, offered)).toBe('over');
+    }
+  });
+
+  it('finished or given away by somebody else: open until the session has read that', () => {
+    const line = (taskAction: string, action: boolean) => ({ ...notice, taskAction, action });
+    for (const facts of [
+      { task: over, said: [line('complete', false)] },
+      { task: { ...live, assignee: 'carol-agent' }, said: [line('assign', true)] },
+    ]) {
+      expect(end(facts)).toBeNull();
+      expect(end(facts, { ...TAKEN, read_seq: 9 })).toBe('over');
+      expect(end({ ...facts, now: minute(130) })).toBe('over');
     }
   });
 });

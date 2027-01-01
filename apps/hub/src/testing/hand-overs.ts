@@ -46,6 +46,7 @@ export const handOver = (more: Partial<HandOverRow> = {}): HandOverRow => ({
   resent: 0,
   task_id: null,
   taken_at: null,
+  pointer_seq: null,
   ...more,
 });
 

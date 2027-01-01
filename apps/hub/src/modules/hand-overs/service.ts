@@ -8,7 +8,8 @@ import { passedOn, type Side, taskPassedOn, tellAgent, tellEnded, tellOthers } f
 import { type HandOverCall, handOverFacts } from './facts';
 import { FollowUps } from './follow-ups';
 import { type HandOverRow, HandOversRepo, type PassedBy } from './hand-overs.repo';
-import { messageOf, Pointers, type PointersDeps, pointerOf } from './pointers';
+import { messageOf, pointerOf } from './pointer';
+import { Pointers, type PointersDeps } from './pointers';
 import { effectOf } from './posted';
 import { noteRead, readerAnswersOnly } from './reader';
 import {
@@ -105,7 +106,7 @@ export class HandOversService implements HandOvers {
   }
 
   read(...page: Parameters<HandOvers['read']>): void {
-    noteRead(this.#deps.messaging, this.#repo, ...page);
+    noteRead(this.#deps.messaging, this.#repo, ...page, !this.#deps.control.isPaused());
   }
 
   posted(agentId: string, sessionId: string, threadId: number, messageId: string): void {
@@ -152,6 +153,10 @@ export class HandOversService implements HandOvers {
     return this.#tasks.handed(agentId, sessionId, threadId);
   }
 
+  underWay(agentId: string, sessionId: string, threadId: number): boolean {
+    return this.#tasks.underWay(agentId, sessionId, threadId);
+  }
+
   taken(agentId: string, threadId: number): void {
     this.#repo.stop(agentId, threadId);
     const row = this.#repo.open(agentId, threadId);
@@ -172,9 +177,11 @@ export class HandOversService implements HandOvers {
     this.refresh();
   }
 
-  /** Every open row gets its full time again, and its pointer is owed again. */
+  /** Every open row gets its full time again, and its pointer is owed again unless it is a task under way. */
   refresh(): void {
-    this.#repo.refresh(this.#due(this.#now()));
+    const now = this.#now();
+    this.#repo.refresh(this.#due(now));
+    this.#repo.keepPointers(now.toISOString());
   }
 
   sessionsChanged(): void {
@@ -199,6 +206,7 @@ export class HandOversService implements HandOvers {
   /** What waited for the session is routed again once the transaction is done. */
   #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null, tell = false) {
     if (!this.#repo.close(row.id, ended, this.#now().toISOString(), answerSeq)) return;
+    if (row.task_id !== null) this.#tasks.ended(row);
     tellEnded(this.#ctx, this.#deps, row, ended, tell);
     this.#note(row, ended);
     this.#ctx.outbox.kick();
@@ -256,7 +264,7 @@ export class HandOversService implements HandOvers {
 
   /** Once all is committed: the event store has its own transaction, and a call that failed records nothing. */
   #note(row: HandOverRow, phase: 'passed' | HandOverEnding): void {
-    const message = messageOf(this.#deps.messaging, row).id;
+    const message = messageOf(this.#deps.messaging, row.message_seq).id;
     const thread = threadKey(row.thread_id);
     this.#ctx.db.afterCommit(() =>
       recordHub(this.#ctx, row.agent_id, row.session_id, {
