@@ -68,6 +68,15 @@ with the owner's permission mode and sign-ins.
 - **It comes back.** Without an answer in `handOver.returnMinutes` (30), or when the session closes, goes
   away or is activated, the window and the asker are told. Once a session has taken a task on, neither that
   time nor a closed lid ends it: work takes hours.
+- **A task survives a closed laptop.** When the hub closes its session, the task keeps its state, and the thread
+  says that the session has closed and for whom it waits. The same conversation gets the task back when it is
+  reopened, unless another session of the agent did anything there since: that one may have begun, and
+  nobody could tell. The price: even the window's question to its human in the thread counts, and then the owner
+  types `/cmw:take`.
+- **`/cmw:take` moves the work, not only the thread.** A private session that takes a task which was handed over
+  has it as if it had accepted, so the others stay refused and the verdict reaches it. It gives the thread
+  back with the task; where only the hand-over can't go on, what its owner typed holds. A session that is activated in the middle of a task keeps both. Of a task
+  that left a session and comes back when that has another one, the window gets the rest.
 - **Who does a task hears what happens to it.** From then on all that is posted in its thread is the session's: a
   verdict, a cancel, and its owner's "stop", which the window could do nothing with. Pointers go one at a time,
   and only for what needs the session, so a teammate's progress reports start no turn. Reading counts as read,
@@ -100,7 +109,7 @@ with the owner's permission mode and sign-ins.
 - **On by default, and easy to turn off.** `handOver.level` is `answer`, or `off` for the team. From
   0.11.0 on it can also be `work`, on which a teammate's task that nobody has accepted yet may go too.
   `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool. A hub
-  that starts with a higher level tells every agent.
+  that starts with a higher level tells every agent, and after a fall to `answer` whoever missed the last notice.
 
 ## Alternatives considered
 

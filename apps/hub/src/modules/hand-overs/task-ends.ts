@@ -21,10 +21,14 @@ export interface TaskEndFacts extends EndFacts {
  * more: its session knows the work, and the window would start it over. One that somebody else ended or
  * gave away waits for its session to read that: nothing else tells it to stop. So the time of one that was
  * taken on counts from the pointer that reached the line, however long that could not go.
+ * One that left and comes back to a session with another task by then (`stopped`) is the window's.
  */
 export function taskEndOf(row: HandOverRow, facts: TaskEndFacts): HandOverEnding | null {
   const { task, said, now, returnMinutes } = facts;
-  if (!isOver(row, task)) return endOf(row, { ...facts, thread: { status: 'open' } });
+  if (!isOver(row, task)) {
+    if (row.stopped) return 'over';
+    return endOf(row, { ...facts, thread: { status: 'open' } });
+  }
   const notice = endNotice(row, said, task);
   if (!notice || row.read_seq >= notice.seq) return 'over';
   if (gone(row, facts.sessions) || levelEnds(row, facts.level)) return 'over';

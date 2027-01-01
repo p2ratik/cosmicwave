@@ -4,13 +4,12 @@ import type { HubContext } from '../../context';
 import type { HandOvers, Said } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
-import { passedOn, type Side, taskPassedOn, tellAgent, tellEnded, tellOthers } from './endings';
+import { LETS_GO, passedOn, type Side, taskPassedOn, tellEnded, tellOthers } from './endings';
 import { type HandOverCall, handOverFacts } from './facts';
 import { FollowUps } from './follow-ups';
 import { type HandOverRow, HandOversRepo, type PassedBy } from './hand-overs.repo';
 import { messageOf, pointerOf } from './pointer';
 import { Pointers, type PointersDeps } from './pointers';
-import { effectOf } from './posted';
 import { noteRead, readerAnswersOnly } from './reader';
 import {
   chosenBefore,
@@ -26,7 +25,8 @@ import {
 import { Sweep } from './sweep';
 import { TaskRows } from './task-rows';
 import { offerable } from './task-rules';
-import { answeredUpTo } from './waiting';
+import { TaskSessions } from './task-sessions';
+import { noteWritten } from './written';
 
 export type HandOversDeps = PointersDeps;
 
@@ -44,6 +44,7 @@ export class HandOversService implements HandOvers {
   readonly #pointers: Pointers;
   readonly #followUps: FollowUps;
   readonly #tasks: TaskRows;
+  readonly #taskSessions: TaskSessions;
   readonly #sweep: Sweep;
 
   constructor(ctx: HubContext, deps: HandOversDeps) {
@@ -53,6 +54,12 @@ export class HandOversService implements HandOvers {
     const end = (row: HandOverRow, ended: HandOverEnding) => this.#end(row, ended);
     this.#sweep = new Sweep(ctx, deps, this.#repo, end);
     this.#tasks = new TaskRows(ctx, deps, this.#repo, this.#sweep, end);
+    this.#taskSessions = new TaskSessions(ctx, deps, this.#repo, {
+      insert: (...row) => this.#insert(...row),
+      takeOn: (row) => this.#tasks.takeOn(row),
+      end,
+      note: (row, phase) => this.#note(row, phase),
+    });
     // Nothing else tells a window that handed the thread over that its pointer did not go.
     this.#pointers = new Pointers(ctx, deps, this.#repo, (row) =>
       this.#end(row, 'refused', null, row.passed_by === 'window'),
@@ -110,31 +117,11 @@ export class HandOversService implements HandOvers {
   }
 
   posted(agentId: string, sessionId: string, threadId: number, messageId: string): void {
-    const rows = this.#repo.of(agentId, threadId);
-    const last = rows.at(-1);
-    if (!last) return;
-    const { messaging, sessions } = this.#deps;
-    const said = messaging.said(threadId, agentId);
-    const word = said.find((m) => m.id === messageId);
-    if (!word) return;
-    const { active } = sessions.verify(agentId, sessionId);
-    const owns = sessions.ownerOf(threadId, agentId) === sessionId;
-    const { ends, late, stops, takes } = effectOf(rows, { id: sessionId, active, owns }, word);
-    if (takes) this.#tasks.takeOn(last);
-    if (stops) this.#repo.stop(agentId, threadId);
-    if (late) this.#repo.answerLate(late.id, word.seq);
-    if (ends === 'answered') {
-      // Only what the session had read: anything newer still has to reach the window.
-      const upTo = Math.min(last.read_seq, word.seq);
-      const read = answeredUpTo(messaging, { agentId, threadId }, said, upTo);
-      if (read) messaging.markRead(agentId, [read.id]);
-      sessions.decided(agentId, threadId);
-    }
-    // The window may be answering that question itself by now.
-    const tell = late !== null && !owns && !this.#tasks.over(last);
-    // Nobody does a declined task until the window knows.
-    if (ends) this.#end(last, ends, word.seq, tell || last.task_id !== null);
-    else if (tell) tellAgent(this.#deps, { agentId, threadId });
+    const writer = {
+      ...{ deps: this.#deps, repo: this.#repo, tasks: this.#tasks },
+      end: (...row: [HandOverRow, HandOverEnding, number, boolean]) => this.#end(...row),
+    };
+    noteWritten(writer, { agentId, threadId }, sessionId, messageId);
   }
 
   mayAct(agentId: string, sessionId: string, threadId: number): string | null {
@@ -157,10 +144,20 @@ export class HandOversService implements HandOvers {
     return this.#tasks.underWay(agentId, sessionId, threadId);
   }
 
-  taken(agentId: string, threadId: number): void {
-    this.#repo.stop(agentId, threadId);
-    const row = this.#repo.open(agentId, threadId);
-    if (row) this.#end(row, 'taken');
+  doneBy(agentId: string): ReadonlyMap<number, string> {
+    return this.#tasks.doneBy(agentId);
+  }
+
+  taken({ agentId, threadId, sessionId, atMost }: Parameters<HandOvers['taken']>[0]): void {
+    this.#taskSessions.taken({ agentId, threadId }, sessionId, atMost);
+  }
+
+  activated(agentId: string, sessionId: string): number[] {
+    return this.#taskSessions.activated(agentId, sessionId);
+  }
+
+  acted(agentId: string, sessionId: string, threadId: number): void {
+    this.#taskSessions.acted(agentId, sessionId, threadId);
   }
 
   /** Ends what ran out; while paused the clock stands still. */
@@ -194,6 +191,7 @@ export class HandOversService implements HandOvers {
   }
 
   resumed(agentId: string, from: string, to: string): void {
+    this.#taskSessions.cameBack(agentId, from, to);
     // Moved while open, a row would go on with a session that has not been told.
     this.sessionsChanged();
     this.#repo.move(agentId, from, to);
@@ -206,7 +204,12 @@ export class HandOversService implements HandOvers {
   /** What waited for the session is routed again once the transaction is done. */
   #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null, tell = false) {
     if (!this.#repo.close(row.id, ended, this.#now().toISOString(), answerSeq)) return;
-    if (row.task_id !== null) this.#tasks.ended(row);
+    if (row.task_id !== null) {
+      if (LETS_GO.has(ended)) {
+        this.#deps.sessions.letGo(row.agent_id, row.session_id, row.thread_id);
+      }
+      this.#tasks.ended(row);
+    }
     if (!this.#tasks.over(row)) tellEnded(this.#ctx, this.#deps, row, ended, tell);
     this.#note(row, ended);
     this.#ctx.outbox.kick();
@@ -227,7 +230,12 @@ export class HandOversService implements HandOvers {
     return this.#passed(made, facts, false);
   }
 
-  #insert(side: Side, sessionId: string, message: Said, passedBy: PassedBy): HandOverRow | null {
+  #insert(
+    side: Side,
+    sessionId: string,
+    message: Pick<Said, 'seq'>,
+    passedBy: PassedBy,
+  ): HandOverRow | null {
     const now = this.#now();
     const at = now.toISOString();
     const row = this.#repo.insert({
@@ -242,6 +250,7 @@ export class HandOversService implements HandOvers {
     });
     // The window's plugin sends its own row's pointer itself, so none is owed.
     if (row && passedBy === 'window') this.#repo.setPointer(row.id, at);
+    if (row && row.task_id !== null) this.#taskSessions.setAside(row);
     return row;
   }
 

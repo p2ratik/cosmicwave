@@ -208,6 +208,21 @@ export class SessionsRepo {
     );
   }
 
+  /** The session neither owns the thread any more nor, if it closed, counts as who released it. */
+  letGo(threadId: number, agentId: string, sessionId: string): void {
+    this.#db.run(
+      `DELETE FROM thread_owners
+       WHERE thread_id = $threadId AND agent_id = $agentId AND session_id = $sessionId`,
+      { threadId, agentId, sessionId },
+    );
+    this.#db.run(
+      `UPDATE sessions SET released =
+         (SELECT json_group_array(value) FROM json_each(released) WHERE value <> $threadId)
+       WHERE id = $sessionId AND EXISTS (SELECT 1 FROM json_each(released) WHERE value = $threadId)`,
+      { threadId, sessionId },
+    );
+  }
+
   /** Deletes the session's ownerships, records them as its `released` and returns them. */
   releaseOwned(sessionId: string): number[] {
     const ids = this.ownedThreads(sessionId);

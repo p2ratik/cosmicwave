@@ -1,12 +1,14 @@
 import { MINUTE_MS } from '@cosmicwave/common';
 import type { RpcMethodName, RpcParams, RpcResult } from '@cosmicwave/protocol';
-import type { Actor, CallContext, RpcHandlerMap } from '../contracts';
+import type { Actor, CallContext, OpenInput, RpcHandlerMap } from '../contracts';
 import type { HandOversService } from '../modules/hand-overs/service';
 import { testTeamConfig } from './fixtures';
 import { createHandOverDispatch } from './hand-over-dispatch';
 import { agent, baseTask, human } from './tasks';
 
-const PR = 'https://github.com/acme/web/pull/9';
+/** The conversation of `p`, once `known` told the hub. */
+const CONVERSATION = '0b6c1a52-3e9f-4d2a-9c11-5f2e8a7d4b10';
+export const PR = 'https://github.com/acme/web/pull/9';
 
 /**
  * `createHandOverDispatch` on the level `work`, with plugins that know tasks and the real task module:
@@ -105,10 +107,25 @@ export function createWorkingHub(overrides: Record<string, unknown> = {}) {
   const counted = () => h.peek(h.p);
   const inboxOf = (session = h.p): RpcResult<'inbox.get'> => h.inbox(session);
   const service = h.handOvers as HandOversService;
+  /** What the hub said in the thread, in its own words. */
+  const lines = (t: number) =>
+    h.ctx.db
+      .all<{ body: string }>(
+        "SELECT body FROM messages WHERE thread_id = $t AND kind = 'system' ORDER BY seq",
+        { t },
+      )
+      .map((m) => m.body);
+  const hello = (more: Partial<OpenInput> = {}) =>
+    h.sessions.open('bob-agent', { clientVersion: '0.11.0', ...more }).session.id;
+  /** The hub learns which conversation `p` is. */
+  const known = () => hello({ previousSessionId: h.p, claudeSessionId: CONVERSATION });
+  /** A new process with the conversation of `p`; its session. */
+  const reopened = () => hello({ claudeSessionId: CONVERSATION });
   return {
     ...h,
     ...{ loaded, alice, act, byOther, review, task, offered, begun, inReview, unheld, after },
     ...{ heard, pointers, windowGot, counted, inboxOf, service },
+    ...{ lines, hello, known, reopened },
   };
 }
 

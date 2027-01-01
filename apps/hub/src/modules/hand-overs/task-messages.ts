@@ -8,7 +8,7 @@ import type { HandOverRow } from './hand-overs.repo';
 import { isOutside, overtakes } from './waiting';
 
 /** The task's part of the facts; null when there is no such task. */
-type TaskNow = Pick<TaskHandOverFacts, 'assignee' | 'terminal'> | null;
+export type TaskNow = Pick<TaskHandOverFacts, 'assignee' | 'terminal'> | null;
 
 /** The newest message whose pointer the window was given: at first the one it was handed over for. */
 export const pointedTo = (row: Pick<HandOverRow, 'pointer_seq' | 'message_seq'>): number =>

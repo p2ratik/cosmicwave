@@ -1,4 +1,5 @@
 /** The hand-overs module's contract (re-exported from `contracts.ts`). */
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type { SessionDelivery } from '@cosmicwave/protocol';
 
 /** The newest message under a page of a thread. */
@@ -43,8 +44,30 @@ export interface HandOvers {
    * another. In the transaction that moved it.
    */
   accepted(agentId: string, sessionId: string, taskId: number): void;
-  /** A session of the agent took the thread with `take`. In the transaction that moved it. */
-  taken(agentId: string, threadId: number): void;
+  /** The sessions of the agent that do a task now, by the task's id. */
+  doneBy(agentId: string): ReadonlyMap<number, string>;
+  /**
+   * A session of the agent takes the thread with `take`; `atMost` is the most its laptop allows, when
+   * it says. Ends what is handed over there. A task that was handed over before then goes on with the
+   * session, as if it had accepted, when that is a private one and tasks are allowed. In the
+   * transaction that moved the thread.
+   */
+  taken(by: {
+    agentId: string;
+    sessionId: string;
+    threadId: number;
+    atMost?: HandOverLevel | undefined;
+  }): void;
+  /**
+   * The session is active now: ends the hand-overs of the tasks it does, and returns their threads,
+   * which are to be its own. In the transaction that activated it, before `sessionsChanged`.
+   */
+  activated(agentId: string, sessionId: string): number[];
+  /**
+   * The session wrote in the thread or acted on its task. A task whose own session closed then no
+   * longer waits for that one. In the transaction that stored it.
+   */
+  acted(agentId: string, sessionId: string, threadId: number): void;
   /**
    * Sessions went away, closed or were activated, in the transaction that changed them: what was
    * handed to them ends now. At the next tick they could be back, and the messages of one thread
@@ -53,8 +76,9 @@ export interface HandOvers {
   sessionsChanged(): void;
   /**
    * The agent's private session `from` closed and is back as `to`, in the transaction that opened
-   * it: it knows the words it was given, so what was handed to it stays its own. Nothing more
-   * follows to it by that: the window chooses anew.
+   * it: it knows the words it was given, so what was handed to it stays its own. A task it had taken
+   * on goes on there, unless somebody else may have begun it since. Nothing more follows to it by
+   * the rest: the window chooses anew.
    */
   resumed(agentId: string, from: string, to: string): void;
   /**

@@ -1,4 +1,5 @@
 /** The sessions module's contract (re-exported from `contracts.ts`). */
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type {
   DeliveryMode,
   MeshMessage,
@@ -105,7 +106,15 @@ export interface SessionsService {
   decided(agentId: string, threadId: number): void;
   /** Tick: silent live sessions go away; away ones past the grace period close and release. */
   expire(now: Date): { away: number; closed: number };
-  take(agentId: string, sessionId: string, threadId: number): { previous: string | null };
+  /** `atMost`: the most the session's laptop allows to be handed over, when it says. */
+  take(
+    agentId: string,
+    sessionId: string,
+    threadId: number,
+    atMost?: HandOverLevel,
+  ): { previous: string | null };
+  /** The session's hand-over of a task ended, and with it its hold on the thread, if it took that. */
+  letGo(agentId: string, sessionId: string, threadId: number): void;
   /** After a successful RPC: the calling session owns what it acted on, unless another does. */
   recordClaims(call: CallContext, method: RpcMethodName, params: unknown, result: unknown): void;
   view(sessionId: string): SessionView;

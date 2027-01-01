@@ -94,6 +94,12 @@ export class TaskRows {
     return row.task_id !== null && isOver(row, this.#deps.taskFacts(row.task_id));
   }
 
+  /** `HandOvers.doneBy`. */
+  doneBy(agentId: string): ReadonlyMap<number, string> {
+    const rows = this.#repo.openTasks(agentId).filter((r) => r.taken_at !== null);
+    return new Map(rows.map((r) => [r.task_id ?? 0, r.session_id]));
+  }
+
   /** `HandOvers.handedTask`. Not once the task is somebody else's. */
   handed(agentId: string, sessionId: string, threadId: number): boolean {
     const row = this.#repo.open(agentId, threadId);

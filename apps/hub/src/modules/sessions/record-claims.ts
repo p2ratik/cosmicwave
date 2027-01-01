@@ -26,6 +26,8 @@ export function recordClaims(
   for (const target of claimTargets(method, params, result)) {
     const threadId = claimedThread(target, deps);
     if (threadId === null) continue;
+    // Reading an inbox claims, and does nothing.
+    if (method !== 'inbox.get') deps.handOvers?.()?.acted(call.caller.id, sessionId, threadId);
     if (inactive && !claimsWhenInactive(method, deps.messaging.thread(threadId).kind)) continue;
     claim(repo, deps, call, { agentId: call.caller.id, sessionId, threadId, at }, inactive);
   }

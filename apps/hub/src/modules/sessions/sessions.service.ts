@@ -27,7 +27,7 @@ import { type RelayTarget, relayFor } from './relay';
 import { releasedForRead, releasedMarker, routeInput, threadHolder } from './route-input';
 import { type Route, type RouteSession, routeDelivery } from './routing';
 import { type SessionRow, SessionsRepo } from './sessions.repo';
-import { takeThread } from './take';
+import { keepTasks, takeThread } from './take';
 import { type Adopted, adoptAwayWindows, logAdopted } from './takeover';
 
 export interface SessionsDeps {
@@ -40,8 +40,7 @@ export interface SessionsDeps {
 }
 
 /**
- * Sessions and thread ownership (spec §3). Session ids from callers are
- * trusted only after `verify` matched them to the calling agent.
+ * Sessions and thread ownership (spec §3). A caller's session id is trusted only after `verify`.
  */
 export class SessionsServiceImpl implements SessionsService {
   readonly repo: SessionsRepo;
@@ -74,8 +73,7 @@ export class SessionsServiceImpl implements SessionsService {
 
   /**
    * Stamps `activated_at` only when the session was inactive, so re-activating keeps its age.
-   * `delivery` replaces the previous mode. Kicks the outbox: messages waiting for an active
-   * session can go now.
+   * `delivery` replaces the previous mode. Kicks the outbox: what waited for a session goes now.
    */
   activate(
     agentId: string,
@@ -93,6 +91,7 @@ export class SessionsServiceImpl implements SessionsService {
         this.repo.setDelivery(sessionId, delivery);
         this.repo.setDescription(sessionId, redactSecrets(description));
         adopted = adoptAwayWindows(this.#ctx, this.repo, row, at);
+        keepTasks(this.repo, this.#deps, { agentId, sessionId, at });
       },
     );
     logAdopted(this.#ctx.logger, agentId, sessionId, adopted);
@@ -194,10 +193,10 @@ export class SessionsServiceImpl implements SessionsService {
     return this.#changing(() => expireSessions(this.#ctx, this.repo, now));
   }
 
-  take(agentId: string, sessionId: string, threadId: number): { previous: string | null } {
+  take(...[agentId, sessionId, threadId, atMost]: Parameters<SessionsService['take']>) {
     const previous = this.#ctx.db.transaction(() => {
       this.#row(agentId, sessionId);
-      const by = { agentId, sessionId, threadId, at: this.#now() };
+      const by = { agentId, sessionId, threadId, atMost, at: this.#now() };
       return takeThread(this.repo, this.#deps, by);
     });
     this.#ctx.logger.info(
@@ -206,6 +205,10 @@ export class SessionsServiceImpl implements SessionsService {
     );
     this.#ctx.outbox.kick();
     return { previous };
+  }
+
+  letGo(agentId: string, sessionId: string, threadId: number): void {
+    this.repo.letGo(threadId, agentId, sessionId);
   }
 
   /** Agent callers with a verified session only. Never moves work another open session owns. */

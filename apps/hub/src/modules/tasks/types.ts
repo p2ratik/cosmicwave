@@ -8,7 +8,7 @@ export interface TaskModuleDeps {
   /** Whether this session of the agent receives its team work; absent: every session does. */
   isActiveSessionOf?: (agentId: string, sessionId: string) => boolean;
   /** Tasks the mesh window handed to a private session; absent: none. */
-  handOvers?: Pick<HandOvers, 'mayAct' | 'taskMoved' | 'accepted' | 'handedTask'>;
+  handOvers?: Pick<HandOvers, 'mayAct' | 'taskMoved' | 'accepted' | 'handedTask' | 'doneBy'>;
 }
 
 /** A next step rendered for an agent: the action and the fields it still has to pass. */

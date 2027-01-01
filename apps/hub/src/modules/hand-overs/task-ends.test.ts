@@ -27,6 +27,16 @@ describe('taskEndOf()', () => {
     expect(end({}, handOver({ task_id: 7 }))).toBe('returned');
   });
 
+  it('one that left and came back to a session with another task: over, but not before', () => {
+    const aside = { ...TAKEN, stopped: 1 };
+    expect(end({}, aside)).toBe('over');
+    const left = {
+      task: { ...live, assignee: 'carol-agent' },
+      said: [{ ...notice, taskAction: 'assign' }],
+    };
+    expect(end(left, aside)).toBeNull();
+  });
+
   it('a closed thread ends nothing while the task goes on', () => {
     expect(end({ thread: { status: 'closed' } })).toBeNull();
   });

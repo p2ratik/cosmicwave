@@ -11,9 +11,9 @@ const start = async () => {
   open = await createTaskHub();
   return open;
 };
-const doing = (h: TaskHub, key: string) => ({
+const doing = (h: TaskHub, key: string, session = h.p) => ({
   code: 'forbidden',
-  message: `Your session ${h.p} is doing this task. /cmw:take ${key} moves it.`,
+  message: `Your session ${session} is doing this task. /cmw:take ${key} moves it.`,
 });
 const back = (key: string) => ({
   code: 'forbidden',
@@ -144,13 +144,18 @@ describe('after the hand-over ended', () => {
     expect((await h.act(key, 'submit', as, PR)).state).toBe('in_review');
   });
 
-  it('after take it may act', async () => {
+  it('after take it may act, and the one that had it may not', async () => {
     const h = await start();
     const { key, t } = await begun(h);
     const session = await h.session();
     await h.call('session.take', { threadId: `thr-${t}` }, { session });
-    await expect(h.act(key, 'submit', { session: h.p }, PR)).rejects.toMatchObject(back(key));
+    const refused = h.act(key, 'submit', { session: h.p }, PR);
+    await expect(refused).rejects.toMatchObject(doing(h, key, session));
     expect((await h.act(key, 'submit', { session }, PR)).state).toBe('in_review');
+    await h.say(session, t, 'declined');
+    for (const s of [h.p, session]) {
+      await expect(h.act(key, 'block', { session: s }, NOTE)).rejects.toMatchObject(back(key));
+    }
   });
 });
 

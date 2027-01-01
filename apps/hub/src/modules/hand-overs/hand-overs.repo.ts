@@ -22,7 +22,7 @@ export interface HandOverRow {
   answer_seq: number | null;
   ended_at: string | null;
   ended: HandOverEnding | null;
-  /** 1: nothing more follows this row to its session. */
+  /** 1: nothing more follows this row to its session, nor does its task come back to it. */
   stopped: number;
   /** 1: the window must still drop this row's pointer. */
   withdraw: number;
@@ -82,6 +82,14 @@ export class HandOversRepo {
     });
   }
 
+  /** The row as it is by now; null once it ended or went on with another session. */
+  still({ id, session_id: sessionId }: HandOverRow): HandOverRow | null {
+    return this.#one('id = $id AND session_id = $sessionId AND ended_at IS NULL', {
+      id,
+      sessionId,
+    });
+  }
+
   /** The thread's newest row, open or closed. */
   last(agentId: string, threadId: number): HandOverRow | null {
     return this.#one('agent_id = $agentId AND thread_id = $threadId ORDER BY id DESC LIMIT 1', {
@@ -103,6 +111,28 @@ export class HandOversRepo {
       `SELECT * FROM hand_overs INDEXED BY hand_overs_open
        WHERE agent_id = $agentId AND ended_at IS NULL AND task_id IS NOT NULL`,
       { agentId },
+    );
+  }
+
+  /** The rows of the tasks the session took on, open and closed, oldest first. */
+  takenOn(agentId: string, sessionId: string): HandOverRow[] {
+    return this.#db.all<HandOverRow>(
+      `SELECT * FROM hand_overs
+       WHERE agent_id = $agentId AND session_id = $sessionId AND taken_at IS NOT NULL ORDER BY id`,
+      { agentId, sessionId },
+    );
+  }
+
+  /**
+   * The row of a task under way is that session's, open again if it had closed. The window must drop
+   * the pointer to the former one before any other goes.
+   */
+  goOn(id: number, sessionId: string): void {
+    this.#db.run(
+      `UPDATE hand_overs SET session_id = $sessionId, ended = NULL, ended_at = NULL,
+         pointer_at = NULL, withdraw = 1
+       WHERE id = $id`,
+      { id, sessionId },
     );
   }
 
@@ -183,12 +213,21 @@ export class HandOversRepo {
     this.#db.run('UPDATE hand_overs SET resent = 1 WHERE id = $id', { id });
   }
 
-  /** Marks the thread's rows so far; a later row starts unmarked. */
+  /**
+   * Marks the thread's rows so far; a later row starts unmarked. Not an open one of a task: nothing
+   * follows that, and `setAside` marks it.
+   */
   stop(agentId: string, threadId: number): void {
     this.#db.run(
-      'UPDATE hand_overs SET stopped = 1 WHERE agent_id = $agentId AND thread_id = $threadId',
+      `UPDATE hand_overs SET stopped = 1 WHERE agent_id = $agentId AND thread_id = $threadId
+         AND (task_id IS NULL OR ended_at IS NOT NULL)`,
       { agentId, threadId },
     );
+  }
+
+  /** The open row of a task that left its session: it ends if the task comes back (`taskEndOf`). */
+  setAside(id: number): void {
+    this.#db.run('UPDATE hand_overs SET stopped = 1 WHERE id = $id', { id });
   }
 
   /** The closed rows of one session become another's, marked as by `stop`. */
@@ -200,7 +239,7 @@ export class HandOversRepo {
     );
   }
 
-  /** Closed rows whose pointer the window (of this agent, or of any) must still drop, oldest first. */
+  /** Rows whose pointer the window (of this agent, or of any) must still drop, oldest first. */
   toWithdraw(agentId: string | null = null): HandOverRow[] {
     return this.#db.all<HandOverRow>(
       `SELECT * FROM hand_overs INDEXED BY hand_overs_withdraw

@@ -268,8 +268,8 @@ export class Pointers {
   /** Null: no answer. The window may have the pointer all the same. */
   #settle(row: HandOverRow, answer: RelayAnswer | null): void {
     this.#ctx.db.transaction(() => {
-      const now = this.#repo.open(row.agent_id, row.thread_id);
-      const open = now?.id === row.id;
+      const now = this.#repo.still(row);
+      const open = now !== null;
       const working = row.taken_at !== null;
       if (open && (!answer || (working && answer.notNow))) {
         if (working) this.#nextTick.add(row.id);

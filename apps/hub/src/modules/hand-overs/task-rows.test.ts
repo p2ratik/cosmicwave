@@ -15,6 +15,7 @@ const start = async (overrides?: Record<string, unknown>) => {
 const HOUR_MS = 60 * MINUTE_MS;
 const PASSED = ["Bob's window passed this task on. Updates come here.", ['alice-agent']];
 const WAITS = ['This task waits for Bob now.', ['alice-agent']];
+const CLOSED = ['The session doing this has closed; this waits for Bob.', ['alice-agent']];
 const YOURS = ['This thread needs you again. Read it before you answer.', ['bob-agent']];
 
 describe('taking a task on', () => {
@@ -144,7 +145,7 @@ describe('while the session has it', () => {
     await h.act(key, 'accept', { session: h.p });
     h.sessions.close('bob-agent', h.p);
     expect(h.row().ended).toBe('gone');
-    expect(h.said(t)).toEqual([PASSED, YOURS, WAITS]);
+    expect(h.said(t)).toEqual([PASSED, YOURS, CLOSED]);
   });
 });
 

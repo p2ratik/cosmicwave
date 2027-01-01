@@ -188,8 +188,8 @@ export class MessagingServiceImpl implements MessagingService {
     }
   }
 
-  retire(messageId: string): void {
-    this.reads.advanceAll(messageId);
+  retire(messageId: string): string[] {
+    return this.reads.advanceAll(messageId);
   }
 
   /**

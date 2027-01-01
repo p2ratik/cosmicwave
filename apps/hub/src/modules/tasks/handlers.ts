@@ -1,4 +1,5 @@
 import { MeshError, redactSecrets } from '@cosmicwave/common';
+import type { Task, TaskDoneBy } from '@cosmicwave/protocol';
 import type { RpcHandlerMap } from '../../contracts';
 import { internalId } from '../../core/ids';
 import type { TaskServiceImpl } from './tasks.service';
@@ -24,6 +25,19 @@ export function taskHandlers(
   isActiveSessionOf?: TaskModuleDeps['isActiveSessionOf'],
   handOvers?: TaskModuleDeps['handOvers'],
 ): TaskHandlers {
+  /**
+   * Adds the session of this agent that does each task. Here and not in `TaskViews`: the feed takes its
+   * tasks from there, and nobody else may see it.
+   */
+  const withDoneBy = <T extends Task>(agentId: string, found: T[]): Array<T & TaskDoneBy> => {
+    const doneBy = handOvers?.doneBy(agentId);
+    return found.map((task) => {
+      const session = doneBy?.get(taskId(task.id));
+      // Its session may not have read yet that the task is over.
+      const mine = session !== undefined && !task.terminal && task.assignee === agentId;
+      return mine ? { ...task, doneBy: session } : task;
+    });
+  };
   return {
     'task.create': (params, call) =>
       tasks.create(
@@ -51,7 +65,8 @@ export function taskHandlers(
       ),
 
     'task.get': (params, { actor, session }) => {
-      const task = tasks.get(taskId(params.taskId), actor);
+      const found = tasks.get(taskId(params.taskId), actor);
+      const [task = found] = withDoneBy(actor.id, [found]);
       const threadId = internalId('thread', task.threadId);
       const handed = session !== null && handOvers?.handedTask(actor.id, session, threadId);
       return handed ? { ...task, handedTask: true } : task;
@@ -59,17 +74,16 @@ export function taskHandlers(
 
     'task.list': (params, call) => {
       const assignee = params.assignee === 'me' ? call.actor.id : params.assignee;
-      return {
-        tasks: tasks.list({
-          assignee: assignee && assignee !== 'unassigned' ? assignee : null,
-          unassigned: assignee === 'unassigned',
-          states: params.state ?? null,
-          area: params.area ?? null,
-          planId: params.planId ? internalId('plan', params.planId) : null,
-          includeTerminal: params.includeTerminal,
-          limit: params.limit,
-        }),
-      };
+      const found = tasks.list({
+        assignee: assignee && assignee !== 'unassigned' ? assignee : null,
+        unassigned: assignee === 'unassigned',
+        states: params.state ?? null,
+        area: params.area ?? null,
+        planId: params.planId ? internalId('plan', params.planId) : null,
+        includeTerminal: params.includeTerminal,
+        limit: params.limit,
+      });
+      return { tasks: withDoneBy(call.actor.id, found) };
     },
 
     /**

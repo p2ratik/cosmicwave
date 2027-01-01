@@ -30,9 +30,9 @@ export class TaskPointers {
       const last = messageOf(messaging, pointedTo(row)).id;
       if (!(await transport?.withdraw(agentId, windowId, [last]))) return 'later';
       this.#repo.setPointer(row.id, null);
-      // Meanwhile the session may have read, the row ended or the mesh been paused.
-      const now = this.#repo.open(agentId, threadId);
-      if (now?.id !== row.id) {
+      // Meanwhile the session may have read or come back as another, the row ended, the mesh been paused.
+      const now = this.#repo.still(row);
+      if (!now) {
         // The flush that follows has the window drop its pointers, then delivers what waits.
         this.#ctx.outbox.kick();
         return null;

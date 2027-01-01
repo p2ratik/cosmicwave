@@ -110,8 +110,11 @@ export interface MessagingService {
   unreadThreadCount(participantId: string): number;
   /** Advances the participant's read cursor past each message (unknown ids are skipped). */
   markRead(participantId: string, messageIds: string[]): void;
-  /** Out of date: whoever has not got the message yet no longer does. It stays in its thread. */
-  retire(messageId: string): void;
+  /**
+   * Out of date: whoever has not got the message yet no longer does. It stays in its thread. Returns
+   * those participants.
+   */
+  retire(messageId: string): string[];
   /** Whether the participant's read cursor is at or past the message (seen through inbox or thread). */
   isRead(participantId: string, messageId: string): boolean;
   /** Client-driven: marks read only the messages addressed to the agent; other ids are ignored. */
