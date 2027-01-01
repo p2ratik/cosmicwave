@@ -1,4 +1,4 @@
-import type { SessionRelay } from '@cosmicwave/protocol';
+import { SessionAck, type SessionRelay } from '@cosmicwave/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { harness, message, status } from './session-inbox.fixture';
 
@@ -31,6 +31,13 @@ describe('a relay on the session subject', () => {
     expect(later.delivered).toEqual([ID]);
     expect(h.pushed.map((e) => e.meta.thread_id)).toEqual(['thr-12']);
   });
+});
+
+it("the ack carries the window's `notNow`, and the hub can read it", async () => {
+  const answer = { forwarded: false, reason: 'not allowed on this laptop', notNow: true as const };
+  const ack = await harness(undefined, { onRelay: async () => answer }).send(RELAY).acked;
+  expect(ack).toEqual({ delivered: [], ...answer });
+  expect(SessionAck.parse(ack)).toEqual(ack);
 });
 
 describe('a withdrawal on the session subject', () => {

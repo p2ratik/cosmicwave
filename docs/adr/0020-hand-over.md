@@ -85,6 +85,11 @@ with the owner's permission mode and sign-ins.
   because there may be no reply. The session's own inbox counts the thread, so that a "stop" arrives with no
   window running too. When somebody else ends the task or gives it away, the hand-over waits until the session
   has read that.
+- **A session that can't be reached for a moment keeps its task.** The window tells the hub which it is. What
+  the owner decided ends the hand-over: the laptop's pin, set to `answer` or `off`, and the folder the window
+  was started in. Anything else (an old record, a mode that is not asked, a failed push) says "not now", and
+  the hub tries again at each tick. The price: the session's messages wait for as long as that lasts. Of a
+  task that is over they don't: they go to the window, and the session may not hear that it is over.
 - **A task that was handed over has one session at a time.** To everybody else the window and the session are
   one agent, and two would do the same work. So once a session has taken the task on, the hub
   refuses `task.act` to the agent's others, and a private session whose own hand-over has ended is refused
@@ -110,7 +115,8 @@ with the owner's permission mode and sign-ins.
   nothing refused. A pin file that is broken stops handing over but leaves the hold on.
 - **On by default, and easy to turn off.** `handOver.level` is `answer`, or `off` for the team. From
   0.11.0 on it can also be `work`, on which a teammate's task that nobody has accepted yet may go too.
-  `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool. A hub
+  `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool, and so does
+  `/cmw:hand-over answer`, which leaves tasks with the window. A hub
   that starts with a higher level tells every agent, and after a fall to `answer` whoever missed the last notice.
 
 ## Alternatives considered

@@ -207,7 +207,7 @@ describe('the guard on SendMessage', () => {
   it('a pinned hand-over never stops an ordinary pointer with the same text', () => {
     const claim = vi.fn<ForwardReader['claim']>(() => true);
     const read = () => [
-      { name: 'hand', fields: FIELDS, handOver: true as const },
+      { name: 'hand', fields: FIELDS, handOver: 'question' as const },
       { name: 'fwd', fields: FIELDS },
     ];
     expect(run(send(POINTER), { ...ctx, forwards: { read, claim }, pin: () => 'off' })).toEqual(

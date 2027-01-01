@@ -1,3 +1,4 @@
+import { allows, type HandOverKind } from '@cosmicwave/common/hand-over';
 import { meshHome } from '@cosmicwave/common/mesh-home';
 import { isAlive } from '../work/alive';
 import { acceptsMessages } from '../work/inbound';
@@ -7,6 +8,10 @@ import { readFactsOf, workPlace } from '../work/store';
 import { type Refusal, refusalOf } from '../work/target';
 import type { LocalSession } from './local-session';
 import type { WindowRelayDeps } from './window-relay';
+
+/** Whether this laptop's pin forbids to hand this over. */
+export const pinned = (kind: HandOverKind, home: string): boolean =>
+  !allows(readPin(meshHome(home)) ?? 'work', kind);
 
 /**
  * What only this laptop knows about a hand-over to the session of this fresh record: the pin, that

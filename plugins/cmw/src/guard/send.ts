@@ -1,5 +1,6 @@
 // Built-ins only: the worktree guard bundle (dist/guard.js) imports this. The one SendMessage the
 // mesh window may make: the reply pointer the plugin pushed, to the address it named, once.
+import { allows } from '@cosmicwave/common/hand-over';
 import type { ReasonCode } from '@cosmicwave/protocol/observe-codes';
 import { udsHex } from '../relay/address';
 import { claimForward, type ForwardCandidate, readForwards } from '../relay/forward-record';
@@ -93,7 +94,7 @@ function forward(
   for (const { name, fields, handOver } of forwards.read(hex, now)) {
     if (pointerText(fields) !== message) continue;
     // Before the claim: a pinned record is not used up. A guard given no pin counts it as off.
-    if (handOver && (!pin || pin() === 'off')) {
+    if (handOver && !allows(pin ? (pin() ?? 'work') : 'off', handOver)) {
       code = 'send.pinned';
     } else if (forwards.claim(name)) {
       // The ids come from the record's fields, which pointerText validated.

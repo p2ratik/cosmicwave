@@ -1,5 +1,7 @@
+import { join } from 'node:path';
 import { MeshError } from '@cosmicwave/common';
 import { describe, expect, it, vi } from 'vitest';
+import type { WindowRelayDeps } from '../relay/window-relay';
 import { fakeHub, text } from './fake-hub';
 import { callTool } from './registry';
 
@@ -111,6 +113,8 @@ describe('session tools', () => {
       'session.deactivate': view(false, 'billing v2'),
       'session.take': { threadId: 'thr-9', previousSession: 's-bbbbbbbbbbbb' },
     });
+    // `take` looks for this laptop's pin there.
+    deps.relay = () => ({ home: join(import.meta.dirname, 'no-home') }) as WindowRelayDeps;
     await callTool('describe_session', { description: 'billing v2' }, deps);
     expect(deps.activation.lastDescription).toBe('billing v2');
     deps.activation.renewedFrom = 'billing';

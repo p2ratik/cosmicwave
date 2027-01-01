@@ -347,10 +347,11 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
     offered, finished or somebody else's. It is for that agent only, and no part of `Task`, which the feed
     carries.
 
-  The hub reads these, and no plugin sends them yet:
+  A plugin on 0.11.0 or later sends these, and an older hub ignores them:
   - `notNow: true` on a relay's ack: the session can't be reached just now, and a task it has taken on stays
     its own;
-  - `atMost` in the params of `session.take`, a hand-over level as in `session.hand_over`.
+  - `atMost` in the params of `session.take`, a hand-over level as in `session.hand_over`, when the laptop
+    has a pin.
 - **A closed asker's thread** (see [Closed askers](#closed-askers)), read by an active 0.6.0 mesh
   window with `inbox.get` or `thread.get`, comes back with each message marked `released`, as its
   push would be, and claims nothing. The unread action items the read hands over count as that
@@ -464,7 +465,8 @@ Before it pushes one, the window's plugin also checks what only its laptop knows
 session is in or below the window's folder, that it is still there, and its permission mode
 ([security.md](security.md#reply-pointers-the-relay)). When any of that fails, or the pointer can't
 be written down or pushed, the reason is always `not allowed on this laptop`, so the hub learns
-nothing about the session. A window whose guard is older than 0.10.0 refuses every hand-over, saying
+nothing about the session. For a task the ack may say `notNow` beside it
+([below](#handing-a-task-over)). A window whose guard is older than 0.10.0 refuses every hand-over, saying
 so, and still forwards ordinary pointers.
 
 After the session answered, the hub passes a teammate's next messages in that thread to it as well
@@ -535,8 +537,15 @@ word, so that "stop" reaches the one doing the work.
   not read within `handOver.returnMinutes` (a pause doesn't count) goes again in the same way, except the one
   that says the task is over. The task is not taken away for it. One not read when the session goes away goes
   again, as it is, once the session is back.
-- `notNow: true` on the window's ack keeps the hand-over, and the next tick tries again. Any other refusal
-  ends it as `refused`.
+- A window that can't pass a pointer on gives one of two answers, with the same reason, `not allowed on this
+  laptop`. Without `notNow` it ends the hand-over as `refused`: this laptop's pin is `off` or `answer`, or
+  the session is not in or below the window's folder. With `notNow: true` the next tick tries again: whatever
+  else keeps the session from being reached now, such as an old record, a permission mode that is not asked
+  or not known yet, or a push that failed. What concerns the window itself (not the mesh window, not Windows,
+  an old guard) ends it, with a reason of its own.
+- `notNow` ends it as `refused` too while the task is only offered, and once the task is finished or somebody
+  else's: then the window gets what waits (unless the session owns the thread by `session.take`), and the
+  session is not told by a pointer that the task is over.
 - While the session is away its messages wait for it.
 - An external message ends the hand-over, and everything unread goes to the window in order.
 - A question asked under the task's thread is a thread of its own, and goes its usual way.

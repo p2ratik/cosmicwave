@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import type { HandOverKind } from '@cosmicwave/common/hand-over';
 import { makeStateDir } from '../pull/state';
 import { smallLine } from '../work/project';
 import { MESSAGE_ID, type PointerFields, pointerText } from './pointer';
@@ -51,15 +52,15 @@ const wholeMinutes = (v: unknown): v is number => Number.isInteger(v) && (v as n
 /**
  * The mesh window's note to its guard: it pushed this pointer, to forward to the address whose
  * 32-hex part names the file, until `expiresAt`. The guard passes one exact SendMessage per record.
- * `handOver` marks the pointer of a hand-over; its `expiresAt` is at most `returnMinutes` ahead, or
- * the guard refuses it.
+ * `handOver` marks the pointer of a hand-over, and `task` that of a task; its `expiresAt` is at most
+ * `returnMinutes` ahead, or the guard refuses it.
  */
 export function writeForward(
   dir: string,
   hex: string,
   fields: PointerFields,
   expiresAt: number,
-  handOver?: { returnMinutes: number },
+  handOver?: { returnMinutes: number; task?: true | undefined },
 ): void {
   const name = forwardFile(hex, fields.messageId, !!handOver);
   const badLife = handOver && !wholeMinutes(handOver.returnMinutes);
@@ -72,8 +73,9 @@ export function writeForward(
   const { from, threadId, messageId } = fields;
   // Write then rename, so the guard never reads half a file.
   const staged = `${file}.${process.pid}.tmp`;
-  const life = handOver && { returnMinutes: handOver.returnMinutes };
-  const record = { from, threadId, messageId, expiresAt, ...life };
+  const { returnMinutes, task } = handOver ?? {};
+  // JSON leaves out what is undefined.
+  const record = { from, threadId, messageId, expiresAt, returnMinutes, task };
   writeFileSync(staged, JSON.stringify(record), { mode: 0o600 });
   renameSync(staged, file);
 }
@@ -81,8 +83,8 @@ export function writeForward(
 export interface ForwardCandidate {
   name: string;
   fields: PointerFields;
-  /** The pointer of a hand-over: it goes only while this laptop's pin allows it. */
-  handOver?: true;
+  /** What a hand-over's pointer hands over: it goes only while this laptop's pin allows that. */
+  handOver?: HandOverKind;
 }
 
 interface StoredForward extends ForwardCandidate {
@@ -101,7 +103,7 @@ function readRecord(dir: string, name: string): StoredForward | null {
     // A hand-over's record is a small file of its own, never a link to another.
     const text = handOver ? (smallLine(file, MAX_BYTES) ?? '') : readFileSync(file, 'utf8');
     const v = JSON.parse(text) as Record<string, unknown>;
-    const { from, threadId, messageId, expiresAt, returnMinutes } = v;
+    const { from, threadId, messageId, expiresAt, returnMinutes, task } = v;
     const fields = { from, threadId, messageId } as PointerFields;
     const ok =
       typeof expiresAt === 'number' &&
@@ -109,9 +111,10 @@ function readRecord(dir: string, name: string): StoredForward | null {
       forwardFile(hex, fields.messageId, handOver) === name;
     if (!ok) return null;
     if (!handOver) return { name, fields, expiresAt, ttl: FORWARD_TTL_MS };
-    if (!wholeMinutes(returnMinutes)) return null;
+    if (!wholeMinutes(returnMinutes) || (task !== undefined && task !== true)) return null;
     const ttl = Math.min(returnMinutes * 60_000, FORWARD_TTL_MS);
-    return { name, fields, handOver, expiresAt, ttl };
+    // A plugin before 0.11.0 wrote no word for it, and got questions only.
+    return { name, fields, handOver: task ? 'task' : 'question', expiresAt, ttl };
   } catch {
     return null;
   }

@@ -1,10 +1,12 @@
 import { MeshError } from '@cosmicwave/common';
+import { meshHome } from '@cosmicwave/common/mesh-home';
 import { RESTART, START_COMMAND } from '@cosmicwave/common/window';
 import { z } from 'zod';
 import { activationRecorder, recordActivation } from '../telemetry/plugin-events';
 import type { MeshWindowContext } from '../window/context';
 import { freshGuardStamp } from '../window/guard-stamp';
 import { windowRules } from '../window/rules';
+import { readPin } from '../work/pin';
 import { type ActivationState, activateSession, endRenewal, tookOverLines } from './activation';
 import { defineTool, ToolRefusal } from './types';
 
@@ -162,10 +164,12 @@ export const sessionTools = [
         message: 'Pass exactly one of task_id and thread_id.',
       }),
     mutating: false,
-    run: async (args, { hub }) => {
+    run: async (args, { hub, relay }) => {
+      const pin = readPin(meshHome(relay().home));
       const r = await hub.call('session.take', {
         ...(args.task_id ? { taskId: args.task_id } : {}),
         ...(args.thread_id ? { threadId: args.thread_id } : {}),
+        ...(pin && { atMost: pin }),
       });
       return `Took ${r.threadId}${r.previousSession ? ` from session ${r.previousSession}` : ''}; its messages now come to this session.`;
     },

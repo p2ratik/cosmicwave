@@ -14,7 +14,7 @@ import { longestActive, type RouteSession } from '../sessions/routing';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import { messageOf, pointerOf } from './pointer';
 import { carries, reachable } from './rules';
-import { pointedTo } from './task-messages';
+import { isOver, pointedTo } from './task-messages';
 import { TaskPointers } from './task-pointers';
 
 /** The most messages one `withdraw` names. */
@@ -248,9 +248,9 @@ export class Pointers {
             'relay pointer failed; the next tick sends it again',
           );
         });
-      this.#settle(row, answer ?? null);
+      const again = this.#settle(row, answer ?? null);
       // Said again at each tick, it would fill the timeline.
-      if (!answer || (answer.notNow && row.taken_at !== null)) return;
+      if (!answer || again) return;
       this.#ctx.logger.info({ ...log, message, ...answer }, 'relay answered');
       const stage = answer.forwarded ? 'forwarded' : 'not_forwarded';
       this.#record(row.agent_id, windowId, { ...at, stage });
@@ -265,25 +265,34 @@ export class Pointers {
     }
   }
 
-  /** Null: no answer. The window may have the pointer all the same. */
-  #settle(row: HandOverRow, answer: RelayAnswer | null): void {
-    this.#ctx.db.transaction(() => {
+  /**
+   * Null: no answer. The window may have the pointer all the same. Whether this one is tried again:
+   * `notNow` keeps a task under way for its session, but not one that is over, whose messages would wait
+   * for as long as the session can't be reached.
+   */
+  #settle(row: HandOverRow, answer: RelayAnswer | null): boolean {
+    return this.#ctx.db.transaction(() => {
       const now = this.#repo.still(row);
       const open = now !== null;
       const working = row.taken_at !== null;
-      if (open && (!answer || (working && answer.notNow))) {
+      if (open && (!answer || (working && answer.notNow && !this.#isOver(row)))) {
         if (working) this.#nextTick.add(row.id);
-        return;
+        return true;
       }
       // A session that took the task on since got an earlier one: the row goes on without this.
       if (open && (answer?.forwarded || (now.taken_at !== null && !working))) {
         this.#repo.setPointer(row.id, this.#ctx.clock.now().toISOString());
-        return;
+        return false;
       }
       if (open) this.#refused(row);
       // However it ended, and even when this try was refused: an earlier one may have got there.
       this.#repo.oweWithdrawal(row.id);
       this.#ctx.outbox.kick();
+      return false;
     });
+  }
+
+  #isOver(row: HandOverRow): boolean {
+    return row.task_id !== null && isOver(row, this.#deps.taskFacts(row.task_id));
   }
 }
