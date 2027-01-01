@@ -94,6 +94,18 @@ describe.skipIf(!win32)(
       ['the pin cannot be read', () => l.pin('work')],
       ['the session is in another project', elsewhere],
       [
+        'the session is in another project, and has no facts',
+        () => {
+          elsewhere();
+          l.dropFacts();
+        },
+      ],
+      ['the session is in the home folder', () => l.writeRecord({ projectDir: l.home })],
+      [
+        "the session's folder is gone",
+        () => l.writeRecord({ projectDir: join(l.repo, 'gone', 'since') }),
+      ],
+      [
         'the pin is off and its record is stale',
         () => {
           l.pin('off');

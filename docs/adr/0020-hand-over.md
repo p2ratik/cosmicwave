@@ -88,8 +88,9 @@ with the owner's permission mode and sign-ins.
 - **A session that can't be reached for a moment keeps its task.** The window tells the hub which it is. What
   the owner decided ends the hand-over: the laptop's pin, set to `answer` or `off`, and the folder the window
   was started in. Anything else (an old record, a mode that is not asked, a failed push) says "not now", and
-  the hub tries again at each tick. The price: the session's messages wait for as long as that lasts. Of a
-  task that is over they don't: they go to the window, and the session may not hear that it is over.
+  the hub tries again at each tick. The price: the session's messages wait for as long as that lasts. When
+  the task is over, its session still has to hear that, or it works on; but after `handOver.returnMinutes` of
+  nothing but "not now" the messages go to the window, and the session may never hear it.
 - **A task that was handed over has one session at a time.** To everybody else the window and the session are
   one agent, and two would do the same work. So once a session has taken the task on, the hub
   refuses `task.act` to the agent's others, and a private session whose own hand-over has ended is refused

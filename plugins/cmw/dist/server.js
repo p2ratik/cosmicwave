@@ -50411,8 +50411,8 @@ function handOverRefusal(record2, deps) {
   const { claudeSessionId } = record2;
   const known = place && root && claudeSessionId;
   const facts = known ? readFactsOf(place, projectKey(root), claudeSessionId) : null;
-  if (!facts) return "facts";
   const project = projectOf(window.folder, paths);
+  if (!facts) return rootWithin(project, record2.projectDir, paths) ? "facts" : "project";
   return refusalOf(facts, record2, {
     within: (folder) => rootWithin(project, folder, paths),
     alive: isAlive(facts.claudePid),
@@ -50816,7 +50816,7 @@ var PINNED = "Handing over is turned off on this laptop, and only your human cha
 var NO_PROJECT = `This window's folder is too wide or can't be read (it is your home folder, one above it, a drive's root or a network folder), so no session counts as its own. Tell your human: Start the window inside a checkout, or in the folder that holds your team's repositories: cd there, then ${START_COMMAND}.`;
 var OLD_FOLDER = "This laptop's mesh folder still has its old name, so no session is known here. Restarting Claude Code renames the folder, unless both exist; the plugin's log then says what to do.";
 var NOBODY = "This laptop knows no other session of your human in or below this window's folder, so there is nobody to hand this to.";
-var NOT_LISTED = `That session is not among the sessions that can be asked now, so this call handed nothing over. First call hand_over with the thread_id alone, for a new list. Only when the session is not there either: ${INSTEAD}`;
+var NOT_LISTED = "That session is not among the sessions that can be asked now, so this call handed nothing over. First call hand_over with the thread_id alone, for a new list. Only when the session is not there either:";
 var OLD_HUB = `This hub cannot hand over yet. ${INSTEAD}`;
 var SILENT = `The hub did not answer, so nothing was handed over. ${INSTEAD}`;
 var UNREADABLE = `The hub's answer can't be read, so nothing was handed over. ${INSTEAD}`;
@@ -50833,8 +50833,13 @@ var next = (kind) => {
 };
 var ended = (kind) => `That hand-over has already ended, so this call sent no pointer. Read the thread: if ${kind === "task" ? "the task still waits for you, do it yourself as usual" : "the question still waits, answer it yourself"} or ask your human.`;
 var passedOn = (kind, minutes) => kind === "task" ? `That session does the task in the thread, so post nothing there and don't begin the task. If it has not taken the task on in ${minutes} minutes, the task comes back to you.` : `That session answers in the thread, so post nothing there. Without an answer in ${minutes} minutes the thread comes back to you.`;
+var tasks = /* @__PURE__ */ new Set();
+var kindOfThread = (threadId2, said) => {
+  if (said === "task") tasks.add(threadId2);
+  return tasks.has(threadId2) ? "task" : "question";
+};
 var kindOf = ({ handOver }) => handOver?.task ? "task" : "question";
-function laptop(relay, kind = "question") {
+function laptop(relay, kind) {
   const { window, platform: platform2, home, agentId, guardVersion } = relay;
   const refusal = (why) => new ToolRefusal(`${why} ${INSTEAD_OF[kind]}`);
   if (window.state !== "verified") throw new ToolRefusal(NOT_THE_WINDOW);
@@ -50893,7 +50898,8 @@ var handOverTools = [
     }),
     mutating: true,
     run: async ({ thread_id: threadId2, session }, { hub: hub2, relay, work }, key2) => {
-      const here = laptop(relay());
+      const known = kindOfThread(threadId2);
+      const here = laptop(relay(), known);
       const { pin } = here;
       const params = { threadId: threadId2, ...pin && { atMost: pin } };
       if (session === void 0) {
@@ -50902,7 +50908,7 @@ var handOverTools = [
         try {
           const answer = await hub2.call("session.hand_over", params, withKey(key2));
           may = answer.passed === null;
-          kind = answer.kind ?? "question";
+          kind = kindOfThread(threadId2, answer.kind);
         } catch (err) {
           throw failure2(err, SILENT) ?? new ToolRefusal(UNREADABLE);
         }
@@ -50911,7 +50917,7 @@ var handOverTools = [
         return listText(sessionsNow(now, work.conversation()), now, kind);
       }
       if (!sessionsNow(here, work.conversation()).some((s) => s.session === session)) {
-        throw new ToolRefusal(NOT_LISTED);
+        throw new ToolRefusal(`${NOT_LISTED} ${INSTEAD_OF[known]}`);
       }
       let passed;
       try {
@@ -51970,7 +51976,7 @@ var taskTools = [
     mutating: false,
     run: async (args, { hub: hub2 }) => {
       const assignee = args.assignee ?? "me";
-      const { tasks } = await hub2.call("task.list", {
+      const { tasks: tasks2 } = await hub2.call("task.list", {
         // The hub lists every task when the assignee is absent.
         ...assignee === "all" ? {} : { assignee },
         ...args.state ? { state: args.state } : {},
@@ -51978,7 +51984,7 @@ var taskTools = [
         ...args.plan_id ? { planId: args.plan_id } : {},
         includeTerminal: args.include_done ?? false
       });
-      return tasks.length > 0 ? tasks.map(formatTaskLine).join("\n") : "No matching tasks.";
+      return tasks2.length > 0 ? tasks2.map(formatTaskLine).join("\n") : "No matching tasks.";
     }
   }),
   defineTool({
@@ -52667,9 +52673,9 @@ var Protocol = class {
       });
       this.setRequestHandler(ListTasksRequestSchema, async (request, extra) => {
         try {
-          const { tasks, nextCursor } = await this._taskStore.listTasks(request.params?.cursor, extra.sessionId);
+          const { tasks: tasks2, nextCursor } = await this._taskStore.listTasks(request.params?.cursor, extra.sessionId);
           return {
-            tasks,
+            tasks: tasks2,
             nextCursor,
             _meta: {}
           };

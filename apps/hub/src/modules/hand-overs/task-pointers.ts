@@ -1,20 +1,60 @@
 /** The pointers for what happens to a task under way: one at a time. */
+import { MINUTE_MS } from '@cosmicwave/common';
 import type { HubContext } from '../../context';
 import { threadKey } from '../../core/ids';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import { messageOf } from './pointer';
 import type { PointersDeps } from './pointers';
-import { nextPointer, pointedTo } from './task-messages';
+import { isOver, nextPointer, pointedTo } from './task-messages';
+
+/** A row may go on with another session. */
+const keyOf = (row: HandOverRow) => `${row.id} ${row.session_id}`;
 
 export class TaskPointers {
   readonly #ctx: HubContext;
   readonly #deps: PointersDeps;
   readonly #repo: HandOversRepo;
+  /**
+   * When the window first said "not now" to the pointer of a task that is over, by row and session. In
+   * memory: after a hub restart the time is a full one again.
+   */
+  readonly #notNow = new Map<string, number>();
 
   constructor(ctx: HubContext, deps: PointersDeps, repo: HandOversRepo) {
     this.#ctx = ctx;
     this.#deps = deps;
     this.#repo = repo;
+  }
+
+  /**
+   * Whether a pointer that could not be passed on just now is tried again. While the task goes on,
+   * always. Once it is over, its session must still hear that, but not for ever: what waits there is
+   * then the window's.
+   */
+  again(row: HandOverRow): boolean {
+    if (!this.#isOver(row)) return true;
+    const now = this.#ctx.clock.now().getTime();
+    const since = this.#notNow.get(keyOf(row)) ?? now;
+    this.#notNow.set(keyOf(row), since);
+    return now < since + this.#ctx.loaded.config.handOver.returnMinutes * MINUTE_MS;
+  }
+
+  /** Its window or its session is away, or had the pointer: the next "not now" is a first one. */
+  forget(row: HandOverRow): void {
+    this.#notNow.delete(keyOf(row));
+  }
+
+  /** At each tick, with the open rows; with none during a pause, which doesn't count. */
+  forgetOthers(open: readonly HandOverRow[]): void {
+    for (const key of this.#notNow.keys()) {
+      const row = open.find((r) => keyOf(r) === key);
+      // It may have been given back to this agent since.
+      if (!row || !this.#isOver(row)) this.#notNow.delete(key);
+    }
+  }
+
+  #isOver(row: HandOverRow): boolean {
+    return row.task_id !== null && isOver(row, this.#deps.taskFacts(row.task_id));
   }
 
   /**

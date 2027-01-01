@@ -84,6 +84,22 @@ describe.skipIf(!win32)('hand_over for a task', () => {
     expect(inspect([w.calls, l.logged], { depth: null })).not.toMatch(/MARK|plan|login form/);
   });
 
+  it('a session that is not on the list: a new list, else do it yourself', async () => {
+    const w = handOverWindow(l, { [ASK]: MAY });
+    await w.ask();
+    const words = await w.give('s-bbbbbbbbbbbb');
+    expect(words).toContain(
+      `First call hand_over with the thread_id alone, for a new list. Only when the session is not there either: ${DO_IT}`,
+    );
+    expect(words).not.toMatch(OF_A_QUESTION);
+    expect(w.methods()).toEqual([ASK]);
+    // What the laptop refuses before the hub is asked again knows it too, and only of this thread.
+    l.pin('off');
+    expect(await w.ask()).toContain(DO_IT);
+    const { content } = await w.call({ thread_id: 'thr-13' });
+    expect(content[0]?.text).toMatch(OF_A_QUESTION);
+  });
+
   it('one that has ended already: do it yourself if it still waits', async () => {
     const words = await handOverWindow(l, { [ASK]: given({ open: false }) }).give();
     expect(words).toContain('has already ended, so this call sent no pointer');

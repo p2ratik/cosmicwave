@@ -1,5 +1,4 @@
 import { MINUTE_MS } from '@cosmicwave/common';
-import type { HubEvent } from '@cosmicwave/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { createWorkingHub, type WorkingHub } from '../../testing/hand-over-working';
 import { human } from '../../testing/tasks';
@@ -133,69 +132,6 @@ describe('a task that is over: the window is not told that the thread needs it',
     await h.after(MINUTE_MS);
     expect(h.row(t).ended).toBe('declined');
     expect(h.heard(t)).not.toContain(AGAIN);
-  });
-});
-
-describe('a task that is over, and a window that cannot reach its session now', () => {
-  const NOT_NOW = { ...NO, notNow: true } as const;
-  /** How often the timeline says that the window did not pass a pointer on. */
-  const notForwarded = (h: WorkingHub) =>
-    vi
-      .mocked(h.ctx.events.record)
-      .mock.calls.filter(
-        ([, e]) =>
-          (e as HubEvent).kind === 'relay' && (e as { stage?: string }).stage === 'not_forwarded',
-      ).length;
-
-  it.each<[string, (h: WorkingHub, id: number) => unknown, string]>([
-    ['cancelled', (h, id) => h.byOther(h.alice, id, 'cancel'), 'cancel'],
-    [
-      'given to somebody else',
-      (h, id) => h.byOther(alice, id, 'assign', { to: 'carol-agent' }),
-      'assign',
-    ],
-  ])('%s: it ends, and the window gets all that waited', async (_what, happens, notice) => {
-    const h = createWorkingHub();
-    const { id, t } = await begunByReply(h);
-    h.transport.sends.length = 0;
-    h.transport.relayAnswer = NOT_NOW;
-    const words = [h.reply(t), h.reply(t)];
-    await minutes(h, 2);
-    expect([h.row(t).ended, h.windowGot(t), notForwarded(h)]).toEqual([null, [], 0]);
-    happens(h, id);
-    await minutes(h, 2);
-    expect(h.row(t).ended).toBe('refused');
-    expect(h.windowGot(t)).toEqual([...words.map((m) => m.body), notice]);
-    expect([h.waiting(), notForwarded(h)]).toEqual([[], 1]);
-    expect(h.heard(t)).not.toContain(AGAIN);
-  });
-
-  it('held by `take`: the thread stays its own, as after any refusal, and nothing is lost', async () => {
-    const h = createWorkingHub();
-    const { id, t } = await h.begun();
-    h.sessions.take('bob-agent', h.p, t);
-    h.transport.relayAnswer = NOT_NOW;
-    const word = h.reply(t);
-    h.byOther(h.alice, id, 'cancel');
-    await minutes(h, 2);
-    expect([h.row(t).ended, h.windowGot(t), h.peek(h.p).threads]).toEqual(['refused', [], 1]);
-    h.sessions.close('bob-agent', h.p);
-    await minutes(h, 2);
-    expect(h.windowGot(t).slice(0, 2)).toEqual([word.body, 'cancel']);
-  });
-
-  it('over while the window was still answering: that answer ends it too', async () => {
-    const h = createWorkingHub();
-    const { id, t } = await h.begun();
-    const { promise, resolve } = Promise.withResolvers<typeof NOT_NOW>();
-    h.transport.relayAnswer = () => promise;
-    const word = h.reply(t);
-    await h.kicked();
-    h.byOther(h.alice, id, 'cancel');
-    resolve(NOT_NOW);
-    await h.kicked();
-    await h.kicked();
-    expect([h.row(t).ended, h.windowGot(t)]).toEqual(['refused', [word.body, 'cancel']]);
   });
 });
 

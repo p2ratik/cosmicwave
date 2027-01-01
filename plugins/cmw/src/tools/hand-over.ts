@@ -30,7 +30,8 @@ const OLD_FOLDER =
   "This laptop's mesh folder still has its old name, so no session is known here. Restarting Claude Code renames the folder, unless both exist; the plugin's log then says what to do.";
 const NOBODY =
   "This laptop knows no other session of your human in or below this window's folder, so there is nobody to hand this to.";
-const NOT_LISTED = `That session is not among the sessions that can be asked now, so this call handed nothing over. First call hand_over with the thread_id alone, for a new list. Only when the session is not there either: ${INSTEAD}`;
+const NOT_LISTED =
+  'That session is not among the sessions that can be asked now, so this call handed nothing over. First call hand_over with the thread_id alone, for a new list. Only when the session is not there either:';
 
 const OLD_HUB = `This hub cannot hand over yet. ${INSTEAD}`;
 const SILENT = `The hub did not answer, so nothing was handed over. ${INSTEAD}`;
@@ -60,6 +61,13 @@ const passedOn = (kind: HandOverKind, minutes: number | undefined) =>
     ? `That session does the task in the thread, so post nothing there and don't begin the task. If it has not taken the task on in ${minutes} minutes, the task comes back to you.`
     : `That session answers in the thread, so post nothing there. Without an answer in ${minutes} minutes the thread comes back to you.`;
 
+/** The threads the hub has said are a task's: what is refused before it is asked again fits them too. */
+const tasks = new Set<string>();
+const kindOfThread = (threadId: string, said?: HandOverKind): HandOverKind => {
+  if (said === 'task') tasks.add(threadId);
+  return tasks.has(threadId) ? 'task' : 'question';
+};
+
 /** What a pointer hands over. */
 const kindOf = ({ handOver }: SessionRelay): HandOverKind => (handOver?.task ? 'task' : 'question');
 
@@ -76,7 +84,7 @@ interface Laptop {
  * Throws the first reason why nothing can be handed over from here, whatever the thread. Until the hub
  * has said that it is a task, the advice is the one for a question.
  */
-function laptop(relay: WindowRelayDeps, kind: HandOverKind = 'question'): Laptop {
+function laptop(relay: WindowRelayDeps, kind: HandOverKind): Laptop {
   const { window, platform, home, agentId, guardVersion } = relay;
   const refusal = (why: string) => new ToolRefusal(`${why} ${INSTEAD_OF[kind]}`);
   if (window.state !== 'verified') throw new ToolRefusal(NOT_THE_WINDOW);
@@ -154,7 +162,8 @@ export const handOverTools = [
     }),
     mutating: true,
     run: async ({ thread_id: threadId, session }, { hub, relay, work }, key) => {
-      const here = laptop(relay());
+      const known = kindOfThread(threadId);
+      const here = laptop(relay(), known);
       const { pin } = here;
       const params = { threadId, ...(pin && { atMost: pin }) };
 
@@ -164,7 +173,7 @@ export const handOverTools = [
         try {
           const answer = await hub.call('session.hand_over', params, withKey(key));
           may = answer.passed === null;
-          kind = answer.kind ?? 'question';
+          kind = kindOfThread(threadId, answer.kind);
         } catch (err) {
           throw failure(err, SILENT) ?? new ToolRefusal(UNREADABLE);
         }
@@ -175,7 +184,7 @@ export const handOverTools = [
       }
 
       if (!sessionsNow(here, work.conversation()).some((s) => s.session === session)) {
-        throw new ToolRefusal(NOT_LISTED);
+        throw new ToolRefusal(`${NOT_LISTED} ${INSTEAD_OF[known]}`);
       }
       let passed: Passed | null;
       try {

@@ -539,13 +539,15 @@ word, so that "stop" reaches the one doing the work.
   again, as it is, once the session is back.
 - A window that can't pass a pointer on gives one of two answers, with the same reason, `not allowed on this
   laptop`. Without `notNow` it ends the hand-over as `refused`: this laptop's pin is `off` or `answer`, or
-  the session is not in or below the window's folder. With `notNow: true` the next tick tries again: whatever
-  else keeps the session from being reached now, such as an old record, a permission mode that is not asked
-  or not known yet, or a push that failed. What concerns the window itself (not the mesh window, not Windows,
-  an old guard) ends it, with a reason of its own.
-- `notNow` ends it as `refused` too while the task is only offered, and once the task is finished or somebody
-  else's: then the window gets what waits (unless the session owns the thread by `session.take`), and the
-  session is not told by a pointer that the task is over.
+  the session's folder is not in or below the window's, is the home folder, or is gone. With `notNow: true`
+  the next tick tries again: whatever else keeps the session from being reached now, such as an old record, a
+  permission mode that is not asked or not known yet, or a push that failed. What concerns the window itself
+  (not the mesh window, not Windows, an old guard) ends it, with a reason of its own.
+- `notNow` ends it as `refused` at once while the task is only offered. Once the task is finished or somebody
+  else's, the pointer that says so goes on being tried at each tick, until `handOver.returnMinutes` after the
+  first `notNow` since then. That time starts anew after a pause, a hub restart, or when the window or the
+  session was away. Then it ends as `refused`: the window gets what waits (unless the session owns the thread
+  by `session.take`), and no pointer tells the session that the task is over.
 - While the session is away its messages wait for it.
 - An external message ends the hand-over, and everything unread goes to the window in order.
 - A question asked under the task's thread is a thread of its own, and goes its usual way.

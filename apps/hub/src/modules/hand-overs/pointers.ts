@@ -14,7 +14,7 @@ import { longestActive, type RouteSession } from '../sessions/routing';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import { messageOf, pointerOf } from './pointer';
 import { carries, reachable } from './rules';
-import { isOver, pointedTo } from './task-messages';
+import { pointedTo } from './task-messages';
 import { TaskPointers } from './task-pointers';
 
 /** The most messages one `withdraw` names. */
@@ -85,8 +85,9 @@ export class Pointers {
         if (dropped) this.#ctx.outbox.kick();
       });
     }
-    if (this.#deps.control.isPaused()) return;
-    for (const row of this.#repo.allOpen()) {
+    const open = this.#deps.control.isPaused() ? [] : this.#repo.allOpen();
+    this.#tasks.forgetOthers(open);
+    for (const row of open) {
       if (row.pointer_at === null || row.taken_at !== null) this.send(row);
     }
   }
@@ -202,10 +203,14 @@ export class Pointers {
       // The laptop may have slept with the pointer unsent: owed again, it goes once more as it is, and a
       // window that did pass it on says so.
       if (row.taken_at !== null) this.#repo.setPointer(row.id, null);
+      this.#tasks.forget(row);
       return;
     }
     const window = this.#window(agentId);
-    if (!window) return;
+    if (!window) {
+      this.#tasks.forget(row);
+      return;
+    }
     // An older window would pass a task on as a question.
     if (row.task_id !== null && !isAtLeast(window.clientVersion, TASK_HAND_OVER_MIN_VERSION))
       return;
@@ -265,20 +270,17 @@ export class Pointers {
     }
   }
 
-  /**
-   * Null: no answer. The window may have the pointer all the same. Whether this one is tried again:
-   * `notNow` keeps a task under way for its session, but not one that is over, whose messages would wait
-   * for as long as the session can't be reached.
-   */
+  /** Null: no answer. The window may have the pointer all the same. Whether this one is tried again. */
   #settle(row: HandOverRow, answer: RelayAnswer | null): boolean {
     return this.#ctx.db.transaction(() => {
       const now = this.#repo.still(row);
       const open = now !== null;
       const working = row.taken_at !== null;
-      if (open && (!answer || (working && answer.notNow && !this.#isOver(row)))) {
+      if (open && (!answer || (working && answer.notNow && this.#tasks.again(row)))) {
         if (working) this.#nextTick.add(row.id);
         return true;
       }
+      this.#tasks.forget(row);
       // A session that took the task on since got an earlier one: the row goes on without this.
       if (open && (answer?.forwarded || (now.taken_at !== null && !working))) {
         this.#repo.setPointer(row.id, this.#ctx.clock.now().toISOString());
@@ -290,9 +292,5 @@ export class Pointers {
       this.#ctx.outbox.kick();
       return false;
     });
-  }
-
-  #isOver(row: HandOverRow): boolean {
-    return row.task_id !== null && isOver(row, this.#deps.taskFacts(row.task_id));
   }
 }

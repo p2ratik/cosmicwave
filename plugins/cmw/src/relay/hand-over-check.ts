@@ -30,8 +30,9 @@ export function handOverRefusal(
   const { claudeSessionId } = record;
   const known = place && root && claudeSessionId;
   const facts = known ? readFactsOf(place, projectKey(root), claudeSessionId) : null;
-  if (!facts) return 'facts';
   const project = projectOf(window.folder, paths);
+  // Facts that come later change nothing for a folder that doesn't count, or is none.
+  if (!facts) return rootWithin(project, record.projectDir, paths) ? 'facts' : 'project';
   return refusalOf(facts, record, {
     within: (folder) => rootWithin(project, folder, paths),
     alive: isAlive(facts.claudePid),
