@@ -136,10 +136,15 @@ with the owner's permission mode and sign-ins.
 ## Open
 
 - Windows only, as for reply pointers.
-- Not yet seen in live sessions: the list, the pointer and the answer; that Claude Code stops each held
-  tool in each mode, and a skill's own commands as it loads; what a channel push or a background report
-  looks like to the prompt hook; and, outside `claude -p`, what a subagent's report looks like to it and
-  whether it runs for a pointer that arrives in the middle of a turn.
+- Seen in live sessions in the terminal (Windows, Claude Code 2.1.358): the list, the pointer, the answer and
+  the follow-ups; `/cmw:hand-over off` and back; a session found again after `/clear` followed by `/resume`
+  (not tried after `/clear` alone); one resumed in bypass mode and not asked before its first prompt; and a
+  question that came back to the window 67 s after its session (`claude -p`) was stopped. There and in the
+  desktop app: the hold's refusals in bypass mode, a skill's own commands refused as it loads, and the prompt
+  hook running for a pointer in the middle of a turn (in the app, one sent by another session).
+- Not yet seen: a command the owner asks for while a hold is on, in a real terminal; a pointer from a real mesh
+  window to a session in the desktop app; each held tool in each mode; and what a channel push or a background
+  task's report looks like to the prompt hook. [The whole list](../security.md#the-answer-hold).
 - Some of what teammates write reaches a private session without the mark, and so without the hold
   ([the list](../security.md#words-that-come-without-the-mark)).
 - When the window answers one question and hasn't noticed the next, the hub counts both as answered: it

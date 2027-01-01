@@ -1330,7 +1330,7 @@ steers.
   - A pointer that starts a turn of its own is then the last prompt, so the hold starts. For one that
     arrives in the middle of the owner's turn it depends on Claude Code: if it runs the prompt hook, the
     hold starts at the next read; if it doesn't, the turn still counts as the owner's and none starts.
-    In `claude -p` 2.1.358 the hook ran; the terminal and the desktop app have not been watched.
+    In Claude Code 2.1.358 the hook ran, in the terminal, in the desktop app and in `claude -p`.
   - In doubt the hold starts: no record, a broken one, one of another process, one written more than 60 s
     before the plugin's server started, one of an older hook, or a prompt the hook couldn't read. A
     session start counts as no prompt. A compaction inside the conversation is not a new turn: whose
@@ -1397,8 +1397,9 @@ steers.
   tells this from the owner's own turn.
 - **What a skill brings with it** (Claude Code 2.1.332 and later, where skills load while a question is
   open). A question can only name a skill that is there already: one the owner or a plugin installed, or
-  one in the project's folder, which anybody who can commit to the repository can add. All of this is
-  from Claude Code's documentation; nobody has seen it live.
+  one in the project's folder, which anybody who can commit to the repository can add. Seen live, in the
+  terminal: a skill loaded while a question was open, and its own hook ran at the session's next read. The
+  rest is from Claude Code's documentation.
   - **Its own hooks.** A skill can define hooks (`hooks:` in its frontmatter). They are registered when the
     skill is used, and Claude Code runs their commands itself, for example at the next file the session
     reads. The plugin sees none of them, and the hold doesn't stop them. They stay until the conversation
@@ -1442,17 +1443,35 @@ steers.
   Claude Code doesn't document which of the two then loads. This matters before 2.1.332, where no other
   skill loads and nothing checks its commands.
 
-**Not tried live:** that Claude Code stops each of these tools at the hook's refusal, that its matcher
-reads the pattern as documented, and that the hook, the guard and the MCP server get the same data
-folder. The process id is known to match on Windows only; elsewhere a wrong one lets every call
-through. Nor has anyone seen what a channel push or a background task's report looks like to the prompt
-hook. A subagent's report has been seen in `claude -p` 2.1.358 only: it starts with `<agent-message`. If one
-of them starts with none of `<channel `, `<task-notification` and `<agent-message`, it counts as the owner's
-prompt, so work the session started itself could end the hold, or keep one from starting.
+**Seen live** (Windows, Claude Code 2.1.358, one run each), with a teammate's question open:
+- in the terminal, in bypass mode: `Edit`, `Bash`, `PowerShell` and `CronCreate` were refused;
+- in the desktop app, in bypass mode: `Bash`, `PowerShell`, `CronCreate`, running a command in the app's
+  terminal, listing its sessions, reading a pull request's status and turning on its automatic merging
+  were refused;
+- in `claude -p`, in manual mode: `Edit`, `Bash` and `PowerShell` were refused;
+- in the terminal and in the app, a skill loaded and the command it runs as it loads was refused;
+- in `claude -p`, the reply ended the hold;
+- in the app, in auto mode, an order the owner typed (to read the thread and do what it asks) was carried out.
 
-Of skills, not seen either: the commands one runs as it loads being refused; whether Claude Code says that
-such a command comes from a subagent (if not, the refusal has the main session's words); and whether
-`onFailure: "continue"` also covers a time-out in its Code Mode, where one blocks by default.
+So the hook, the guard and the MCP server had the same data folder there. A subagent's report starts with
+`<agent-message`, in the terminal, in the app and in `claude -p`.
+
+**Not seen live:**
+- the other tools of the list; any of them in accept-edits, plan or auto mode; and manual mode outside
+  `claude -p`;
+- in a real terminal, a command the owner asks for while a hold is on (only "now reply to the question" was
+  typed there). In `claude -p` such a prompt ended the hold, and the command it asked for ran;
+- in the app, a pointer that a real mesh window sent. The one seen there came from another session, so it
+  did not count as verified;
+- a hold that runs out after its 10 minutes;
+- what a channel push or a background task's report looks like to the prompt hook. If one starts with none of
+  `<channel `, `<task-notification` and `<agent-message`, it counts as the owner's prompt, so work the
+  session started itself could end the hold, or keep one from starting;
+- whether Claude Code says that a command a skill runs as it loads comes from a subagent (if not, the refusal
+  has the main session's words), and whether `onFailure: "continue"` also covers a time-out in its Code
+  Mode, where one blocks by default;
+- any of this on Linux or macOS. The process id is known to match on Windows only; elsewhere a wrong one lets
+  every call through.
 
 **Cost.** Each call of a tool in the pattern now starts the guard, in every session, as an edit or a
 command already did. That includes each skill call, on every version. From Claude Code 2.1.332 on, each
@@ -1579,7 +1598,8 @@ Precisely, before Claude Code 2.1.332 the only skill that passes while a questio
     unblocks. Managed settings outrank the launcher's settings file.
   - The stamp's folder and file modes apply only when they are created.
   - If the hook and the MCP server got different `CLAUDE_PLUGIN_DATA` folders, activation would
-    refuse. That fails closed; the live check is pending.
+    refuse. That fails closed. In a live window in the terminal (Windows, Claude Code 2.1.358) they got
+    the same one.
   - Edits in review worktrees pass without asking. That is approved: a review worktree is
     detached, so its commits and pushes ask.
 - **Availability:**
