@@ -2,7 +2,9 @@
 import type { MeshMessage } from '@cosmicwave/protocol';
 import type { MessagingService, Said } from '../../contracts';
 import type { Side } from './endings';
-import { isOutside } from './task-messages';
+
+/** Outside text goes to the window, and so does all that waits behind it. */
+export const isOutside = (m: Pick<MeshMessage, 'trust'>): boolean => m.trust === 'external';
 
 /**
  * How a message ends the hand-over of its thread; null when it does not. By the marks it was stored

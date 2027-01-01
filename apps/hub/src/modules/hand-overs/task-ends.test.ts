@@ -46,10 +46,23 @@ describe('taskEndOf()', () => {
     expect(end(cancelled, { ...TAKEN, read_seq: 9 })).toBe('over');
   });
 
-  it('cancelled and not read: until returnMinutes after the notice', () => {
+  it('cancelled and not read: until returnMinutes after the pointer to the notice went, never before', () => {
     const cancelled = { task: over, said: [notice] };
-    expect(end({ ...cancelled, now: minute(129) })).toBeNull();
-    expect(end({ ...cancelled, now: minute(130) })).toBe('over');
+    const later = (n: number, row: Partial<typeof TAKEN>) =>
+      end({ ...cancelled, now: minute(n) }, { ...TAKEN, ...row });
+    expect(later(999, { pointer_seq: 8, pointer_at: minute(100) })).toBeNull();
+    expect(later(999, { pointer_seq: 9, pointer_at: null })).toBeNull();
+    for (const pointer_seq of [9, 10]) {
+      expect(later(149, { pointer_seq, pointer_at: minute(120) })).toBeNull();
+      expect(later(150, { pointer_seq, pointer_at: minute(120) })).toBe('over');
+    }
+  });
+
+  it('only offered, cancelled and not read: until returnMinutes after the notice', () => {
+    const offered = handOver({ task_id: 7 });
+    const cancelled = { task: over, said: [notice] };
+    expect(end({ ...cancelled, now: minute(129) }, offered)).toBeNull();
+    expect(end({ ...cancelled, now: minute(130) }, offered)).toBe('over');
   });
 
   it('cancelled, and the session can no longer read or the level has no tasks: over', () => {
@@ -74,7 +87,8 @@ describe('taskEndOf()', () => {
     ]) {
       expect(end(facts)).toBeNull();
       expect(end(facts, { ...TAKEN, read_seq: 9 })).toBe('over');
-      expect(end({ ...facts, now: minute(130) })).toBe('over');
+      const pointed = { ...TAKEN, pointer_seq: 9, pointer_at: minute(100) };
+      expect(end({ ...facts, now: minute(130) }, pointed)).toBe('over');
     }
   });
 });

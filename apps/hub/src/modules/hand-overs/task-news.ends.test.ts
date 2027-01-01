@@ -59,22 +59,34 @@ describe('a task that somebody else moved', () => {
     expect([h.windowGot(t), h.waiting()]).toEqual([[], []]);
   });
 
-  it('completed, and the session never reads: the window gets the last word only', async () => {
+  it('ended by a person, and the session never reads: the window gets the last word, no old notice', async () => {
     const h = createWorkingHub();
-    const { id, t } = await approved(h);
-    h.byOther(alice, id, 'complete');
+    const { id, t } = await h.unheld();
+    h.byOther(alice, id, 'cancel');
+    await h.after(MINUTE_MS);
     await h.after(RETURN_MS);
     expect(h.row(t).ended).toBe('over');
-    expect(h.windowGot(t)).toEqual(['complete']);
+    expect(h.windowGot(t)).toEqual(['cancel']);
   });
 
-  it('completed by the session itself before it read the approval: over, and nobody is told to merge', async () => {
+  it('handed off by the session itself before it read a notice: over, and the window gets none', async () => {
     const h = createWorkingHub();
-    const { id, t } = await approved(h);
-    h.act(h.p, id, 'complete');
+    const { id, t } = await h.unheld();
+    h.act(h.p, id, 'handoff', { to: 'carol-agent', note: 'yours' });
     expect(h.row(t).ended).toBe('over');
     await h.after(MINUTE_MS);
     expect([h.windowGot(t), h.waiting()]).toEqual([[], []]);
+  });
+
+  it("completed before the session read a reviewer's comment: the window gets that", async () => {
+    const h = createWorkingHub();
+    const { id, t } = await h.inReview();
+    h.review(id, 'comment');
+    h.byOther(alice, id, 'cancel');
+    h.sessions.close('bob-agent', h.p);
+    await h.after(MINUTE_MS);
+    expect(h.row(t).ended).toBe('over');
+    expect(h.windowGot(t)).toEqual(['review_submitted', 'cancel']);
   });
 
   it("completed, with a teammate's word unread: that is not skipped", async () => {
@@ -82,6 +94,7 @@ describe('a task that somebody else moved', () => {
     const { id, t } = await h.begun();
     const word = h.reply(t);
     h.byOther(alice, id, 'cancel');
+    await h.after(RETURN_MS);
     await h.after(RETURN_MS);
     expect(h.windowGot(t)).toEqual([word.body, 'cancel']);
   });
@@ -135,7 +148,7 @@ describe('no message is lost or given to both', () => {
     const unread = [h.reply(t), h.reply(t)];
     await end(h, made);
     await h.kicked();
-    for (let m = 0; m < 31; m += 1) await h.after(MINUTE_MS);
+    for (let m = 0; m < 62; m += 1) await h.after(MINUTE_MS);
     expect(h.row(t).ended).toBe(ended);
     const got = h.pushedTo(h.w);
     expect(got).not.toContain(read.id);

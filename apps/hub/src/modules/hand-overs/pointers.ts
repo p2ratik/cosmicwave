@@ -196,13 +196,19 @@ export class Pointers {
   send(row: HandOverRow): void {
     const { agent_id: agentId, thread_id: threadId } = row;
     const { sessions, taskFacts } = this.#deps;
+    if (this.#sending.has(row.id)) return;
+    // Just after a start the session may not be heard yet, and the window would refuse.
+    if (!reachable(row, sessions.openSessions(agentId))) {
+      // The laptop may have slept with the pointer unsent: owed again, it goes once more as it is, and a
+      // window that did pass it on says so.
+      if (row.taken_at !== null) this.#repo.setPointer(row.id, null);
+      return;
+    }
     const window = this.#window(agentId);
-    if (!window || this.#sending.has(row.id)) return;
+    if (!window) return;
     // An older window would pass a task on as a question.
     if (row.task_id !== null && !isAtLeast(window.clientVersion, TASK_HAND_OVER_MIN_VERSION))
       return;
-    // Just after a start the session may not be heard yet, and the window would refuse.
-    if (!reachable(row, sessions.openSessions(agentId))) return;
     // A withdrawal names a message, perhaps this one: it would drop the new pointer too.
     if (this.#repo.toWithdraw(agentId).some((r) => r.thread_id === threadId)) return;
     if (row.taken_at !== null) {
@@ -225,30 +231,35 @@ export class Pointers {
 
   /** Never rejects. */
   async #relay(row: HandOverRow, windowId: string): Promise<void> {
-    const { returnMinutes } = this.#ctx.loaded.config.handOver;
-    const relay = pointerOf(this.#deps, row, returnMinutes);
-    const { messageId: message, threadId: thread } = relay;
-    const log = { agent: row.agent_id, window: windowId, thread, message };
-    const at = { kind: 'relay', message, thread } as const;
+    const thread = threadKey(row.thread_id);
+    const log = { agent: row.agent_id, window: windowId, thread };
     this.#sending.add(row.id);
     try {
+      const { returnMinutes } = this.#ctx.loaded.config.handOver;
+      const relay = pointerOf(this.#deps, row, returnMinutes);
+      const { messageId: message } = relay;
+      const at = { kind: 'relay', message, thread } as const;
       this.#record(row.agent_id, windowId, { ...at, stage: 'sent' });
       const answer = await this.#deps.transport
         ?.relay(row.agent_id, windowId, relay)
         .catch((err) => {
           this.#ctx.logger.warn(
-            { ...log, err },
+            { ...log, message, err },
             'relay pointer failed; the next tick sends it again',
           );
         });
       this.#settle(row, answer ?? null);
       // Said again at each tick, it would fill the timeline.
       if (!answer || (answer.notNow && row.taken_at !== null)) return;
-      this.#ctx.logger.info({ ...log, ...answer }, 'relay answered');
+      this.#ctx.logger.info({ ...log, message, ...answer }, 'relay answered');
       const stage = answer.forwarded ? 'forwarded' : 'not_forwarded';
       this.#record(row.agent_id, windowId, { ...at, stage });
     } catch (err) {
-      this.#ctx.logger.error({ ...log, err }, "a relay's answer could not be noted");
+      if (row.taken_at !== null) this.#nextTick.add(row.id);
+      this.#ctx.logger.error(
+        { ...log, err },
+        'a pointer could not be made or its answer not noted',
+      );
     } finally {
       this.#sending.delete(row.id);
     }

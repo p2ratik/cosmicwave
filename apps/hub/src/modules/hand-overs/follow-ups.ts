@@ -9,8 +9,7 @@ import type { Side } from './endings';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import type { Pointers, PointersDeps } from './pointers';
 import { followUp } from './rules';
-import { isOutside } from './task-messages';
-import { overtakes } from './waiting';
+import { isOutside, overtakes } from './waiting';
 
 /** What the single writer of the rows does for this class, each in the caller's transaction. */
 export interface Rows {

@@ -310,7 +310,8 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
   goes away or closes it reaches the mesh window.
 - **The thread of a task a private session has taken on** (see [Handing a task over](#handing-a-task-over))
   is counted in that session's `inbox.peek` and returned by its `inbox.get`, unless something external waits
-  there. Reading it, with `thread.get` or `inbox.get`, marks read what the session was shown, up to the
+  there: then, with no window running, they also leave out an owner's later "stop", which only `thread.get`
+  shows. Reading it, with `thread.get` or `inbox.get`, marks read what the session was shown, up to the
   first external message: there may be no reply to mark it by. A read that leaves unread messages out (a
   short page, or more than `perThread` of them) marks nothing. Any other thread handed to a session, a task
   that is only offered included, is in nobody's inbox, and no read marks it.
@@ -527,9 +528,11 @@ word, so that "stop" reaches the one doing the work.
 - A pointer goes for action messages only, one at a time: when the session has read up to the last one, the
   next goes for the newest it has not read. Its `from` is who wrote that message, the hub itself for its own
   notice, or the task's creator where `hub.serviceId` is no valid participant id.
+- A newer word of the agent's owner (`refs.decidesFor`) doesn't wait for the last pointer to be read: the next
+  goes at once, one for each such word.
 - Before each new one the hub has the window drop the last, so never two are on their way. A pointer that is
   not read within `handOver.returnMinutes` (a pause doesn't count) goes again in the same way. The task is not
-  taken away for it.
+  taken away for it. One not read when the session goes away goes again, as it is, once the session is back.
 - `notNow: true` on the window's ack keeps the hand-over, and the next tick tries again. Any other refusal
   ends it as `refused`.
 - While the session is away its messages wait for it. The hand-over ends when the hub closes the session, or
@@ -544,12 +547,16 @@ The hand-over ends as `over` in the same transaction as the move that finishes t
 agent: completed, handed off, assigned anew, declined back to the board. Nobody is told that
 it waits. When somebody else finished a task the session had taken on, or gave it to another agent, the
 session must hear that: a pointer goes for the line that says so, also for one that is only a status, and the
-hand-over ends at the tick after the session has read it, at most `handOver.returnMinutes` after the line. What
-the session has read is not delivered to the window then, nor are older notices of the task ("approved,
-merge"), unless something else waits before them. A task that its workflow sends back to a state where it can be accepted stays with its session, and a
-closed thread ends nothing while the task goes on. After the
+hand-over ends at the tick after the session has read it, or `handOver.returnMinutes` after that pointer went to
+the window, however long it could not go; when the hub closes the session, at once. What
+the session has read is not delivered to the window then, nor are the hub's older notices of the task ("all
+dependencies are done"), unless something else waits before them. What people and agents wrote, a review
+included, always is, and so is a notice behind it: an "approved" follows its review. The window is not told
+that the thread of a task that is over needs it. A task that its workflow sends back to a state where it can
+be accepted stays with its session, and a closed thread ends nothing while the task goes on. After the
 `cancel` of a task that was only offered the hand-over waits in the same way for the session to read the
-hub's notice, without a new pointer; where the workflow sends its assignee none (`notify_assignee`), it ends at once.
+hub's notice, at most `handOver.returnMinutes` after it and without a new pointer; where the workflow sends its
+assignee none (`notify_assignee`), it ends at once.
 
 #### When a hand-over ends
 

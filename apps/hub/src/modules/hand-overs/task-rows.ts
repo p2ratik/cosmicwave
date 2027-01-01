@@ -6,7 +6,8 @@ import { mayAct } from './may-act';
 import type { PointersDeps } from './pointers';
 import { markShown } from './reader';
 import type { Sweep } from './sweep';
-import { endNotice, isOutside, isOver, outOfDate } from './task-messages';
+import { endNotice, isOver, outOfDate } from './task-messages';
+import { isOutside } from './waiting';
 
 /** Each call in the caller's transaction. */
 export class TaskRows {
@@ -86,6 +87,11 @@ export class TaskRows {
     if (!taken || !isOver(row, task)) return;
     const old = outOfDate(messaging.unread(threadId, agentId), notice?.id ?? null);
     if (old) messaging.markRead(agentId, [old.id]);
+  }
+
+  /** Whether the row's task is finished or somebody else's, so that nobody of this agent need see to it. */
+  over(row: HandOverRow): boolean {
+    return row.task_id !== null && isOver(row, this.#deps.taskFacts(row.task_id));
   }
 
   /** `HandOvers.handedTask`. Not once the task is somebody else's. */

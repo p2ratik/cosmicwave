@@ -6,7 +6,7 @@ import { testTeamConfig } from './fixtures';
 import { createHandOverDispatch } from './hand-over-dispatch';
 import { agent, baseTask, human } from './tasks';
 
-export const PR = 'https://github.com/acme/web/pull/9';
+const PR = 'https://github.com/acme/web/pull/9';
 
 /**
  * `createHandOverDispatch` on the level `work`, with plugins that know tasks and the real task module:
@@ -73,6 +73,17 @@ export function createWorkingHub(overrides: Record<string, unknown> = {}) {
     await h.kicked();
     return made;
   };
+  /** A task of `p` whose dependency carol-agent then finished: the hub's notice of that is unread. */
+  const unheld = async () => {
+    const carol = agent('carol-agent');
+    const first = await task({ assignee: carol.id });
+    const made = await begun({ dependsOn: [first.id] });
+    byOther(carol, first.id, 'accept');
+    byOther(carol, first.id, 'submit', { prUrl: PR });
+    review(first.id, 'approve');
+    byOther(human('alice'), first.id, 'complete');
+    return made;
+  };
   /** Time passes, and these sessions of bob-agent stay connected. */
   const after = async (ms: number, connected = [h.w, h.p]) => {
     h.clock.advance(ms);
@@ -96,7 +107,7 @@ export function createWorkingHub(overrides: Record<string, unknown> = {}) {
   const service = h.handOvers as HandOversService;
   return {
     ...h,
-    ...{ loaded, alice, act, byOther, review, task, offered, begun, inReview, after },
+    ...{ loaded, alice, act, byOther, review, task, offered, begun, inReview, unheld, after },
     ...{ heard, pointers, windowGot, counted, inboxOf, service },
   };
 }

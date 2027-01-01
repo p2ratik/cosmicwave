@@ -1,7 +1,7 @@
 import { MINUTE_MS } from '@cosmicwave/common';
 import { describe, expect, it } from 'vitest';
-import { createWorkingHub, PR, RETURN_MS, type WorkingHub } from '../../testing/hand-over-working';
-import { agent, human } from '../../testing/tasks';
+import { createWorkingHub, RETURN_MS, type WorkingHub } from '../../testing/hand-over-working';
+import { human } from '../../testing/tasks';
 
 const HOUR_MS = 60 * MINUTE_MS;
 const texts = (h: WorkingHub, session = h.p) =>
@@ -42,18 +42,7 @@ describe('what happens to a task reaches the session that took it on', () => {
         return made;
       },
     ],
-    [
-      'dependencies_done',
-      async (h) => {
-        const first = await h.task({ assignee: 'carol-agent' });
-        const made = await h.begun({ dependsOn: [first.id] });
-        h.byOther(agent('carol-agent'), first.id, 'accept');
-        h.byOther(agent('carol-agent'), first.id, 'submit', { prUrl: PR });
-        h.review(first.id, 'approve');
-        h.byOther(human('alice'), first.id, 'complete');
-        return made;
-      },
-    ],
+    ['dependencies_done', (h) => h.unheld()],
   ])('%s', async (action, happens) => {
     const h = createWorkingHub();
     const { t } = await happens(h);

@@ -4,7 +4,7 @@ import type { HandOverEnding } from '@cosmicwave/protocol';
 import type { Said, TaskHandOverFacts } from '../../contracts';
 import type { HandOverRow } from './hand-overs.repo';
 import { type EndFacts, endOf, gone, levelEnds } from './rules';
-import { endNotice, isOver } from './task-messages';
+import { endNotice, isOver, pointedTo } from './task-messages';
 
 export interface TaskEndFacts extends EndFacts {
   /** Null when there is no such task. */
@@ -19,7 +19,8 @@ export interface TaskEndFacts extends EndFacts {
  * the end, and anybody in it may close it while the work goes on.
  * While the task goes on and stays this agent's, the row does too, even where it can be accepted once
  * more: its session knows the work, and the window would start it over. One that somebody else ended or
- * gave away waits for its session to read that: nothing else tells it to stop.
+ * gave away waits for its session to read that: nothing else tells it to stop. So the time of one that was
+ * taken on counts from the pointer that reached the line, however long that could not go.
  */
 export function taskEndOf(row: HandOverRow, facts: TaskEndFacts): HandOverEnding | null {
   const { task, said, now, returnMinutes } = facts;
@@ -27,5 +28,8 @@ export function taskEndOf(row: HandOverRow, facts: TaskEndFacts): HandOverEnding
   const notice = endNotice(row, said, task);
   if (!notice || row.read_seq >= notice.seq) return 'over';
   if (gone(row, facts.sessions) || levelEnds(row, facts.level)) return 'over';
-  return Date.parse(now) >= Date.parse(notice.at) + returnMinutes * MINUTE_MS ? 'over' : null;
+  const told = pointedTo(row) >= notice.seq ? row.pointer_at : null;
+  const since = row.taken_at === null ? notice.at : told;
+  if (since === null) return null;
+  return Date.parse(now) >= Date.parse(since) + returnMinutes * MINUTE_MS ? 'over' : null;
 }

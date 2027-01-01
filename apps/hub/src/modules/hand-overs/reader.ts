@@ -5,8 +5,7 @@ import { answerOnly, isBound } from './answer-only';
 import type { Side } from './endings';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import { leavesNoGap } from './pages';
-import { isOutside } from './task-messages';
-import { answeredUpTo, overtakes } from './waiting';
+import { answeredUpTo, isOutside, overtakes } from './waiting';
 
 interface Deps {
   messaging: MessagingService;

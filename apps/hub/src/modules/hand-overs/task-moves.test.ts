@@ -170,10 +170,10 @@ describe('cancelled', () => {
     await isOver(h, t);
   });
 
-  it('never read: it ends after the time', async () => {
+  it('only offered and never read: it ends after the time', async () => {
     const h = await start();
-    const { key, t } = await handed(h);
-    await h.after(60 * MINUTE_MS);
+    const { key, t } = await handed(h, { offered: true });
+    await h.after(MINUTE_MS);
     await h.act(key, 'cancel', h.asAlice);
     await h.after(30 * MINUTE_MS - 1);
     expect(h.row().ended).toBeNull();

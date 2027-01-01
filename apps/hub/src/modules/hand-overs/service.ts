@@ -131,7 +131,7 @@ export class HandOversService implements HandOvers {
       sessions.decided(agentId, threadId);
     }
     // The window may be answering that question itself by now.
-    const tell = late !== null && !owns;
+    const tell = late !== null && !owns && !this.#tasks.over(last);
     // Nobody does a declined task until the window knows.
     if (ends) this.#end(last, ends, word.seq, tell || last.task_id !== null);
     else if (tell) tellAgent(this.#deps, { agentId, threadId });
@@ -207,7 +207,7 @@ export class HandOversService implements HandOvers {
   #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null, tell = false) {
     if (!this.#repo.close(row.id, ended, this.#now().toISOString(), answerSeq)) return;
     if (row.task_id !== null) this.#tasks.ended(row);
-    tellEnded(this.#ctx, this.#deps, row, ended, tell);
+    if (!this.#tasks.over(row)) tellEnded(this.#ctx, this.#deps, row, ended, tell);
     this.#note(row, ended);
     this.#ctx.outbox.kick();
   }

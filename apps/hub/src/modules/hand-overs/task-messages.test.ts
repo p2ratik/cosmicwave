@@ -17,7 +17,11 @@ describe('nextPointer()', () => {
   const next = (said: Said[], row = taken, more: Partial<PointerFacts> = {}) => {
     const step = nextPointer(row, {
       said,
-      unread: said.map((m) => ({ id: m.id, trust: m.external ? 'external' : 'team' })),
+      unread: said.map((m) => ({
+        id: m.id,
+        trust: m.external ? ('external' as const) : ('team' as const),
+        refs: m.from === 'bob' ? { decidesFor: ['bob-agent'] } : {},
+      })),
       ...{ task: MINE, now: minute(20), returnMinutes: 30 },
       ...more,
     });
@@ -43,6 +47,16 @@ describe('nextPointer()', () => {
     expect(next(said, { ...out, read_seq: 5 })).toEqual([7, true]);
   });
 
+  it("a newer word of the owner's does not wait for the last to be read", () => {
+    const stop = (seq: number, more: Partial<Said> = {}) =>
+      theirs(seq, { from: 'bob', kind: 'human', ...more });
+    expect(next([theirs(5), stop(6)], out)).toEqual([6, true]);
+    expect(next([theirs(5), stop(6), theirs(7)], out)).toEqual([7, true]);
+    expect(next([theirs(5), stop(6, { action: false })], out)).toBeNull();
+    // Once: the one that goes reaches it.
+    expect(next([stop(5), theirs(6)], out)).toBeNull();
+  });
+
   it('not read in the time: the last is dropped, and one goes again', () => {
     expect(next([theirs(5)], out, { now: minute(39) })).toBeNull();
     expect(next([theirs(5)], out, { now: minute(40) })).toEqual([5, true]);
@@ -63,6 +77,8 @@ describe('nextPointer()', () => {
     const over = [notice(5, 'complete', { action: false })];
     expect(next(over)).toBeNull();
     expect(next(over, taken, { task: DONE })).toEqual([5, true]);
+    // Not again: its time ends the hand-over.
+    expect(next(over, out, { task: DONE, now: minute(99) })).toBeNull();
   });
 });
 
@@ -107,12 +123,20 @@ it('a withdrawal stands in the way of the message it names: the last one pointed
 });
 
 describe('outOfDate()', () => {
+  const from = (kind: 'service' | 'human') => ({ id: 'x', kind, displayName: 'x' });
   const m = (id: string, kind: MeshMessage['kind'], trust: MeshMessage['trust'] = 'team') => ({
-    ...{ id, kind, trust },
+    ...{ id, kind, trust, from: from('service') },
   });
 
-  it('what was said of a task before its last word, up to the first thing that is not', () => {
-    const lines = [m('a', 'review'), m('b', 'task'), m('end', 'task')];
+  it("a reviewer's comment never is, nor what a person wrote to a move", () => {
+    expect(outOfDate([m('a', 'review'), m('b', 'task')], null)).toBeUndefined();
+    expect(outOfDate([m('a', 'task'), m('b', 'review')], null)?.id).toBe('a');
+    const theirs = { ...m('b', 'task'), from: from('human') };
+    expect(outOfDate([m('a', 'task'), theirs], null)?.id).toBe('a');
+  });
+
+  it("the hub's lines about a task before its last word, up to the first thing that is none", () => {
+    const lines = [m('a', 'task'), m('b', 'task'), m('end', 'task')];
     expect(outOfDate(lines, 'end')?.id).toBe('b');
     expect(outOfDate(lines, null)?.id).toBe('end');
     expect(outOfDate([m('a', 'task'), m('word', 'reply'), m('b', 'task')], null)?.id).toBe('a');

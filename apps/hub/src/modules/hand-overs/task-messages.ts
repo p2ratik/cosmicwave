@@ -5,6 +5,7 @@ import type { Said, TaskHandOverFacts } from '../../contracts';
 import { ASSIGNING_ACTIONS } from '../tasks/workflow/conventions';
 import { cancelNotice } from './answers';
 import type { HandOverRow } from './hand-overs.repo';
+import { isOutside, overtakes } from './waiting';
 
 /** The task's part of the facts; null when there is no such task. */
 type TaskNow = Pick<TaskHandOverFacts, 'assignee' | 'terminal'> | null;
@@ -37,14 +38,11 @@ export function endNotice(row: HandOverRow, said: readonly Said[], task: TaskNow
   return said.findLast((m) => told(m) && m.taskAction === last?.taskAction);
 }
 
-/** Outside text goes to the window, and so does all that waits behind it. */
-export const isOutside = (m: Pick<MeshMessage, 'trust'>): boolean => m.trust === 'external';
-
 export interface PointerFacts {
   /** The thread as this agent sees it, oldest first. */
   said: readonly Said[];
   /** What waits for this agent there, however far back. */
-  unread: readonly Pick<MeshMessage, 'id' | 'trust'>[];
+  unread: readonly Pick<MeshMessage, 'id' | 'trust' | 'refs'>[];
   task: TaskNow;
   now: string;
   returnMinutes: number;
@@ -55,7 +53,8 @@ export interface PointerFacts {
  * asks something of the session starts a turn there, and the line that says the task is over: nothing
  * else tells it to stop. `drop`: the window must first drop the last pointer, or two could be on their
  * way, and its plugin takes a repeat for one it has passed on already. Without an answer to the last
- * one that is just what is wanted.
+ * one that is just what is wanted. A newer word of the owner's ("stop") does not wait for the last to be
+ * read; once, because the pointer that goes then reaches it.
  */
 export function nextPointer(
   row: HandOverRow,
@@ -72,20 +71,27 @@ export function nextPointer(
   if (!message) return null;
   const last = pointedTo(row);
   if (row.pointer_at === null) return { message, drop: last !== message.seq };
-  const again = Date.parse(row.pointer_at) + returnMinutes * MINUTE_MS;
-  return last <= read || Date.parse(now) >= again ? { message, drop: true } : null;
+  const due = Date.parse(now) >= Date.parse(row.pointer_at) + returnMinutes * MINUTE_MS;
+  // Once it was pointed to the end of its task, that time ends the row instead (`taskEndOf`).
+  const again = due && !(over && last >= over.seq);
+  const owners = new Set(
+    unread.filter((m) => overtakes(m, row.agent_id) === 'owner').map((m) => m.id),
+  );
+  const replaces = said.some((m) => m.action && m.seq > last && owners.has(m.id));
+  return last <= read || replaces || again ? { message, drop: true } : null;
 }
 
 /**
- * The last of the lines about a task that is over which nobody needs any more ("approved, merge"): all
- * that wait, up to its last word (`notice`) or to anything else.
+ * The last of the hub's lines about a task that is over which nobody needs any more ("all dependencies are
+ * done"): all that wait, up to its last word (`notice`) or to anything else. What a person or an agent
+ * wrote is never among them, nor is a review.
  */
-export function outOfDate<M extends Pick<MeshMessage, 'id' | 'kind' | 'trust'>>(
+export function outOfDate<M extends Pick<MeshMessage, 'id' | 'kind' | 'trust' | 'from'>>(
   unread: readonly M[],
   notice: string | null,
 ): M | undefined {
   const stays = (m: M) =>
-    m.id === notice || isOutside(m) || (m.kind !== 'task' && m.kind !== 'review');
+    m.id === notice || isOutside(m) || m.kind !== 'task' || m.from.kind !== 'service';
   const end = unread.findIndex(stays);
   return end < 0 ? unread.at(-1) : unread[end - 1];
 }
