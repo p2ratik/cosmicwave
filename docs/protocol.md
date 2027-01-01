@@ -544,10 +544,10 @@ word, so that "stop" reaches the one doing the work.
   permission mode that is not asked or not known yet, or a push that failed. What concerns the window itself
   (not the mesh window, not Windows, an old guard) ends it, with a reason of its own.
 - `notNow` ends it as `refused` at once while the task is only offered. Once the task is finished or somebody
-  else's, the pointer that says so goes on being tried at each tick, until `handOver.returnMinutes` after the
-  first `notNow` since then. That time starts anew after a pause, a hub restart, or when the window or the
-  session was away. Then it ends as `refused`: the window gets what waits (unless the session owns the thread
-  by `session.take`), and no pointer tells the session that the task is over.
+  else's, the pointer that says so goes on being tried at each tick, until the window has said `notNow` for
+  `handOver.returnMinutes`. While the window or the session is away that time stands still; after a pause or a
+  hub restart it starts anew. Then it ends as `refused`: the window gets what waits (unless the session owns
+  the thread by `session.take`), and no pointer tells the session that the task is over.
 - While the session is away its messages wait for it.
 - An external message ends the hand-over, and everything unread goes to the window in order.
 - A question asked under the task's thread is a thread of its own, and goes its usual way.

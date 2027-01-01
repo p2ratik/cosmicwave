@@ -157,17 +157,42 @@ describe('time that does not count', () => {
     await hears(h, t, 'cancel');
   });
 
-  it.each<[string, (h: WorkingHub) => string[]]>([
+  const AWAY: Array<[string, (h: WorkingHub) => string[]]> = [
     ['the session', (h) => [h.w]],
     ['the window', (h) => [h.p]],
     ['the whole laptop', () => []],
-  ])('%s goes away in between', async (_who, connected) => {
-    const { h, t } = await cancelled();
-    await minutes(h, 20);
-    await minutes(h, 40, connected(h));
-    await minutes(h, 25);
-    await hears(h, t, 'cancel');
-  });
+  ];
+
+  it.each(AWAY)(
+    '%s sleeps for long in between: not over at the first answer',
+    async (_who, connected) => {
+      const { h, t } = await cancelled();
+      await minutes(h, 20);
+      await minutes(h, 40, connected(h));
+      await minutes(h, 5);
+      await hears(h, t, 'cancel');
+    },
+  );
+
+  it.each(AWAY)(
+    '%s naps again and again: it ends by the time it was there',
+    async (_who, connected) => {
+      const h = createWorkingHub();
+      const { id, t } = await begunByReply(h);
+      h.transport.relayAnswer = NOT_NOW;
+      end(h, id, 'assign');
+      const words = [h.owner(t), h.reply(t)];
+      await h.kicked();
+      await minutes(h, 20);
+      await minutes(h, 3, connected(h));
+      expect([h.row(t).ended, h.windowGot(t)]).toEqual([null, []]);
+      await minutes(h, 15);
+      expect(h.row(t).ended).toBe('refused');
+      await minutes(h, 5);
+      expect(h.windowGot(t)).toEqual(['assign', ...words.map((m) => m.body)]);
+      expect(h.waiting()).toEqual([]);
+    },
+  );
 
   it('before a pointer that did go: for a later word it is a first one again', async () => {
     const h = createWorkingHub();

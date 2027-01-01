@@ -15,10 +15,11 @@ export class TaskPointers {
   readonly #deps: PointersDeps;
   readonly #repo: HandOversRepo;
   /**
-   * When the window first said "not now" to the pointer of a task that is over, by row and session. In
-   * memory: after a hub restart the time is a full one again.
+   * For how long the window has said "not now" to the pointer of a task that is over, and when it last
+   * did (null once it or the session was away since), by row and session. In memory: after a hub
+   * restart the time is a full one again.
    */
-  readonly #notNow = new Map<string, number>();
+  readonly #notNow = new Map<string, { spent: number; last: number | null }>();
 
   constructor(ctx: HubContext, deps: PointersDeps, repo: HandOversRepo) {
     this.#ctx = ctx;
@@ -34,12 +35,19 @@ export class TaskPointers {
   again(row: HandOverRow): boolean {
     if (!this.#isOver(row)) return true;
     const now = this.#ctx.clock.now().getTime();
-    const since = this.#notNow.get(keyOf(row)) ?? now;
-    this.#notNow.set(keyOf(row), since);
-    return now < since + this.#ctx.loaded.config.handOver.returnMinutes * MINUTE_MS;
+    const before = this.#notNow.get(keyOf(row));
+    const spent = (before?.spent ?? 0) + (now - (before?.last ?? now));
+    this.#notNow.set(keyOf(row), { spent, last: now });
+    return spent < this.#ctx.loaded.config.handOver.returnMinutes * MINUTE_MS;
   }
 
-  /** Its window or its session is away, or had the pointer: the next "not now" is a first one. */
+  /** Its window or its session is away: that time doesn't count, and what was counted stays. */
+  away(row: HandOverRow): void {
+    const before = this.#notNow.get(keyOf(row));
+    if (before) before.last = null;
+  }
+
+  /** The pointer went, or the row ended: the next "not now" is a first one. */
   forget(row: HandOverRow): void {
     this.#notNow.delete(keyOf(row));
   }

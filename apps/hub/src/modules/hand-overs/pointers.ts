@@ -203,12 +203,12 @@ export class Pointers {
       // The laptop may have slept with the pointer unsent: owed again, it goes once more as it is, and a
       // window that did pass it on says so.
       if (row.taken_at !== null) this.#repo.setPointer(row.id, null);
-      this.#tasks.forget(row);
+      this.#tasks.away(row);
       return;
     }
     const window = this.#window(agentId);
     if (!window) {
-      this.#tasks.forget(row);
+      this.#tasks.away(row);
       return;
     }
     // An older window would pass a task on as a question.
