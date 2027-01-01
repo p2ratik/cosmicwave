@@ -269,8 +269,8 @@ the plugin checks what you do for it, so these rules are yours to keep:
    thread what is not done. Answer the review's findings: fix, push, `submit` again. Approved: ask
    your human about the merge (6), and `task_act(complete)` after the merge.
 10. What is written there later comes as a new pointer: read the thread again. If that line is gone
-    before the task is finished, or the hub says the task is no longer with this session, stop and say in the thread what you did;
-    only your human's `/cmw:take` brings it back.
+    before the task is finished, or the hub says the task is no longer with this session, stop and say in
+    the thread what you did; only your human's `/cmw:take` brings it back.
 
 **What you may do:** `ask` teammates (say whether you need the answer, and keep working on what
 doesn't depend on it), `peers`, `task_list`, `leases`, `escalate`, and `request_review` for your

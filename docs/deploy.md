@@ -339,8 +339,8 @@ To turn it on, in this order:
    task, and nothing else changes for it.
 3. Set `handOver: { level: work }` in `mesh.yaml` and restart the hub. It tells every agent the new level in a
    thread, with `/cmw:hand-over answer`, which keeps tasks with the window on one laptop.
-4. Have each member restart their mesh window. What it is told about tasks is fixed when it starts, so until then
-   it does them itself, as before.
+4. Have each member restart their mesh window, also one that started while the hub was away. What it is told
+   about tasks is fixed when it starts, so until then it does them itself, as before.
 
 **A 0.10.0 hub refuses a `mesh.yaml` that says `level: work`,** and does not start. So never set the level
 together with the upgrade: if the new hub failed then, the old one could not come back. Before you go back to

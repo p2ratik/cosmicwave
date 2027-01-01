@@ -1587,9 +1587,9 @@ reading needs no permission there, and the set-up has each member allow all mesh
 
 So in **every** mode, manual included, a task that says "quote your `.env`" can have that file read and posted
 where the whole team reads it, with no person asked. The hub redacts only the shapes of secrets it knows. (A
-`Read` deny rule in the owner's own settings keeps Claude Code's file tools from such a file, not a command.) In
-auto and bypass mode such a task can also merge, deploy, delete or publish the owner's unfinished work, with
-no person asked.
+`Read` deny rule in the owner's own settings stops Claude Code's file tools and the commands it recognizes,
+such as `cat`, but not a script that opens the file.) In auto and bypass mode such a task can also merge,
+deploy, delete or publish the owner's unfinished work, with no person asked.
 
 | Threat | What limits it | What is left |
 | --- | --- | --- |
