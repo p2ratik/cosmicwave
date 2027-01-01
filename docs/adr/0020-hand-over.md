@@ -67,8 +67,9 @@ with the owner's permission mode and sign-ins.
 - **It comes back.** Without an answer in `handOver.returnMinutes` (30), or when the session closes, goes
   away or is activated, the window and the asker are told.
 - **A task that was handed over has one session at a time.** To everybody else the window and the session are
-  one agent, and two would do the same work. So the hub refuses `task.act` to the agent's other sessions, and
-  to a private session whose hand-over has ended, until its owner types `/cmw:take`.
+  one agent, and two would do the same work. So once a session has taken the task on, the hub
+  refuses `task.act` to the agent's others, and a private session whose own hand-over has ended is refused
+  too, until its owner types `/cmw:take`. Nobody else is.
 - **The session is told only to answer.** The hub marks such a thread `answerOnly`, and so a question held under
   ADR 0018. Until the session replies, its owner types, or 10 minutes pass, the guard refuses it edits,
   commands and the tools that start other things. The skill, the instructions and the pointer's label

@@ -125,7 +125,7 @@ export function refusedNow(facts: HandOverFacts): string | null {
  * that the push failed. Given again, by the hub or to a repeated call, an earlier one may be with the
  * session, and the hub never hears of a push that went.
  */
-const neverLeft = (row: HandOverRow): boolean =>
+export const neverLeft = (row: HandOverRow): boolean =>
   row.passed_by === 'window' && row.ended === 'refused' && row.resent === 0;
 
 /**

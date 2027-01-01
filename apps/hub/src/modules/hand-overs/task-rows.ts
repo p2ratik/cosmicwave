@@ -30,15 +30,17 @@ export class TaskRows {
 
   /** `HandOvers.mayAct`. */
   mayAct(agentId: string, sessionId: string, threadId: number): string | null {
-    const last = this.#repo.last(agentId, threadId);
-    if (!last || last.task_id === null) return null;
-    const { sessions, taskFacts } = this.#deps;
+    const rows = this.#repo.of(agentId, threadId);
+    const taskId = rows.at(-1)?.task_id ?? null;
+    if (taskId === null) return null;
+    const { messaging, sessions, taskFacts } = this.#deps;
     const session = sessions.openSessions(agentId).find((s) => s.id === sessionId);
-    const task = taskFacts(last.task_id);
+    const task = taskFacts(taskId);
     if (!session || !task) return null;
     const owns = sessions.ownerOf(threadId, agentId) === sessionId;
     const { level } = this.#ctx.loaded.config.handOver;
-    return mayAct({ agentId, session, owns, task, last, level });
+    const said = messaging.said(threadId, agentId);
+    return mayAct({ agentId, session, owns, task, rows, said, level });
   }
 
   /** `HandOvers.accepted`. */

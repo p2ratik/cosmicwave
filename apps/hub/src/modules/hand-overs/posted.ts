@@ -26,6 +26,10 @@ const WITHOUT_ANSWER: ReadonlySet<HandOverEnding | null> = new Set<HandOverEndin
   'taken',
 ]);
 
+/** Who accepted a task that was only offered to the session may not know what that had begun. */
+const withoutAnswer = ({ ended, task_id }: HandOverRow): boolean =>
+  WITHOUT_ANSWER.has(ended) || (ended === 'window' && task_id !== null);
+
 /** The session that posted. */
 export interface Writer {
   id: string;
@@ -45,7 +49,7 @@ function lateRow(rows: readonly HandOverRow[], writer: Writer): HandOverRow | nu
   const since = own.findLastIndex((r) => r.answer_seq !== null) + 1;
   const without = own
     .slice(since)
-    .filter((r) => WITHOUT_ANSWER.has(r.ended) && !(r.ended === 'taken' && writer.owns));
+    .filter((r) => withoutAnswer(r) && !(r.ended === 'taken' && writer.owns));
   return without.findLast(hasRead) ?? without.at(-1) ?? null;
 }
 

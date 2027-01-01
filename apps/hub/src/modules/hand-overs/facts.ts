@@ -29,7 +29,11 @@ function taskToOffer(
   if (taskId === null || !levels.every((level) => allows(level, 'task'))) return null;
   const facts = taskFacts(taskId);
   if (!facts) return null;
-  const busy = repo.openTasks(agentId).map((r) => r.session_id);
+  // A cancelled task's row stays open until its session has read that; it has nothing to do there.
+  const busy = repo
+    .openTasks(agentId)
+    .filter((r) => r.task_id !== null && !taskFacts(r.task_id)?.terminal)
+    .map((r) => r.session_id);
   // The config doesn't know the hub itself.
   const byHub = facts.createdBy === messaging.hubId;
   return { ...facts, maker: byHub ? 'service' : index.kindOf(facts.createdBy), busy };

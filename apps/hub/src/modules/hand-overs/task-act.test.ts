@@ -17,7 +17,7 @@ const doing = (h: TaskHub, key: string) => ({
 });
 const back = (key: string) => ({
   code: 'forbidden',
-  message: `This task went back to your mesh window. Say in its thread what you did; /cmw:take ${key} brings it back.`,
+  message: `This task is no longer with this session. Say in its thread what you did; /cmw:take ${key} brings it back.`,
 });
 const PR = { prUrl: 'https://github.com/acme/web/pull/9' };
 const NOTE = { note: 'a key is missing' };
@@ -75,12 +75,44 @@ describe('while a task is only offered', () => {
     expect((await h.act(key, 'submit', {}, PR)).state).toBe('in_review');
   });
 
-  it('another private session is refused: the one it was offered to may have begun', async () => {
+  it('another private session accepts it: the offer ends, and that session may go on', async () => {
     const h = await start();
     const { key } = await h.handed();
     const session = await h.session();
-    await expect(h.act(key, 'accept', { session })).rejects.toMatchObject(doing(h, key));
+    expect((await h.act(key, 'accept', { session })).state).toBe('in_progress');
+    expect(h.row()).toMatchObject({ ended: 'window', taken_at: null });
+    await expect(h.act(key, 'accept', { session: h.p })).rejects.toMatchObject(back(key));
+    expect((await h.act(key, 'submit', { session }, PR)).state).toBe('in_review');
+  });
+
+  it('a late word of the session it was offered to reaches whoever accepted it', async () => {
+    const h = await start();
+    const { key, t } = await h.handed();
+    await h.act(key, 'accept');
+    await h.say(h.p, t, 'working');
+    expect(h.said(t)).toHaveLength(1);
+    await h.say(h.p, t, 'done');
+    expect(h.said(t).slice(1)).toEqual([
+      ['This thread needs you again. Read it before you answer.', ['bob-agent']],
+    ]);
+    expect(h.sessions.effectiveOwner(t, 'bob-agent')).toBe(h.w);
+  });
+
+  it('the session took it on by a reply: the window may no longer accept it', async () => {
+    const h = await start();
+    const { key, t } = await h.handed();
+    await h.say(h.p, t);
+    await expect(h.act(key, 'accept')).rejects.toMatchObject(doing(h, key));
     expect((await h.act(key, 'accept', { session: h.p })).state).toBe('in_progress');
+  });
+
+  it('the session accepts after the due time but before the tick: it has the task', async () => {
+    const h = await start();
+    const { key } = await h.handed();
+    h.clock.advance(31 * MINUTE_MS);
+    expect((await h.act(key, 'accept', { session: h.p })).state).toBe('in_progress');
+    await h.after(0);
+    expect(h.row()).toMatchObject({ ended: null, taken_at: h.clock.now().toISOString() });
   });
 });
 
@@ -99,6 +131,17 @@ describe('after the hand-over ended', () => {
     const { key, t } = await begun(h);
     await h.say(h.p, t, 'declined');
     await expect(h.act(key, 'submit', { session: h.p }, PR)).rejects.toMatchObject(back(key));
+  });
+
+  it('back on the board: the session that had it may claim it, accept it and go on', async () => {
+    const h = await start();
+    const { key } = await h.handed();
+    await h.act(key, 'decline', {}, { note: 'no time' });
+    h.clock.advance(MINUTE_MS);
+    const as = { session: h.p };
+    expect((await h.act(key, 'claim', as)).assignee).toBe('bob-agent');
+    expect((await h.act(key, 'accept', as)).state).toBe('in_progress');
+    expect((await h.act(key, 'submit', as, PR)).state).toBe('in_review');
   });
 
   it('after take it may act', async () => {

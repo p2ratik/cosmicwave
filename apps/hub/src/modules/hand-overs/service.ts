@@ -196,7 +196,7 @@ export class HandOversService implements HandOvers {
     return this.#followUps.prepare(agentId, waiting);
   }
 
-  /** Last in its transaction, for `#note`. What waited for the session is routed again after it. */
+  /** What waited for the session is routed again once the transaction is done. */
   #end(row: HandOverRow, ended: HandOverEnding, answerSeq: number | null = null, tell = false) {
     if (!this.#repo.close(row.id, ended, this.#now().toISOString(), answerSeq)) return;
     tellEnded(this.#ctx, this.#deps, row, ended, tell);
@@ -254,15 +254,15 @@ export class HandOversService implements HandOvers {
     };
   }
 
-  /** Last in its transaction: the event store has its own, and a call that failed records nothing. */
+  /** Once all is committed: the event store has its own transaction, and a call that failed records nothing. */
   #note(row: HandOverRow, phase: 'passed' | HandOverEnding): void {
-    recordHub(this.#ctx, row.agent_id, row.session_id, {
-      kind: 'hand_over',
-      thread: threadKey(row.thread_id),
-      message: messageOf(this.#deps.messaging, row).id,
-      by: row.passed_by,
-      phase,
-    });
+    const message = messageOf(this.#deps.messaging, row).id;
+    const thread = threadKey(row.thread_id);
+    this.#ctx.db.afterCommit(() =>
+      recordHub(this.#ctx, row.agent_id, row.session_id, {
+        ...{ kind: 'hand_over', thread, message, by: row.passed_by, phase },
+      }),
+    );
   }
 
   #due(from: Date): string {

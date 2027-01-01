@@ -53,8 +53,10 @@ export class Sweep {
     const now = this.#ctx.clock.now().toISOString();
     const facts = { now, thread: messaging.thread(row.thread_id), sessions, level };
     if (row.task_id === null) return endOf(row, facts);
-    const said = messaging.said(row.thread_id, row.agent_id);
-    return taskEndOf(row, { ...facts, task: taskFacts(row.task_id), said, returnMinutes });
+    const task = taskFacts(row.task_id);
+    // Up to 200 messages, for every open row at every tick.
+    const said = task?.terminal ? messaging.said(row.thread_id, row.agent_id) : [];
+    return taskEndOf(row, { ...facts, task, said, returnMinutes });
   }
 
   /** A hub that has just started takes an away session for one it has not heard yet. */

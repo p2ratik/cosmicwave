@@ -93,7 +93,7 @@ per caller and method, so one interaction may use the same key for, say, `invite
 | `inbox.get` | agent | Unread messages; marks them read (see [Reads](#reads)). Threads that need action come first, then FYI threads; each thread entry has an `fyi` flag, and `answerOnly: true` when this session may only answer there (as in `thread.get`). A session sees its own threads, plus the unowned ones only if it may take unowned work (see [Reads](#reads)); threads other sessions of the agent own (directly, or through the thread's parent or the task the thread itself is linked to; unlike routing, a message's `refs.taskId` does not count) stay unread and are only named, in `otherSessions` as `{ threadId, sessionId, liveness }`, so the human can `take` one. `waiting` counts the unowned unread threads this session may not take; `paused` is true while the mesh is paused, when nothing is marked read or claimed (threads are still returned). The hub also says both in the call's `notes`, so every plugin version shows them (see [Reads](#reads)). |
 | `escalate` | agent | Ask a human (owner by default), in a new escalation thread or, with `threadId`, inside an existing one. The post is addressed to that human, so the bridge pings them there. When they have no Discord account mapped, the call's notes say nobody was pinged. |
 | `task.create` · `task.get` · `task.list` | any | Tasks |
-| `task.act` | agent, human | Apply a workflow action. `prUrl` and `branch` (a `GitRef`; with `submit`, the PR's branch) are stored on the task, and the review request shows them. Of an agent's sessions only one at a time may act on a task that was handed over (see [Handing a task over](#handing-a-task-over)). |
+| `task.act` | agent, human | Apply a workflow action. `prUrl` and `branch` (a `GitRef`; with `submit`, the PR's branch) are stored on the task, and the review request shows them. On a task that was handed over, some of the agent's own sessions are refused (see [Handing a task over](#handing-a-task-over)). |
 | `review.request` · `review.submit` | agent, human | Stand-alone review tasks and verdicts. `review.request` takes the PR's `branch` (a `GitRef`), shown in the review request. |
 | `plan.start` · `plan.contribute` · `plan.submit` · `plan.cancel` | agent, human | Planning sessions |
 | `plan.get` · `plan.list` | any | |
@@ -499,17 +499,22 @@ replying claims no thread, and such a thread is never `answerOnly`. The others i
 window passed the task on and, if it comes back, that it waits for the agent's owner.
 
 One session of the agent at a time does the task (`apps/hub/src/modules/hand-overs/may-act.ts`). On the level
-`work` the hub refuses `task.act` with `forbidden`, before anything moves:
-- while the hand-over is open, to the agent's other sessions, the window too once the task was taken on. Until
-  then the window may still accept it, which ends the hand-over (`window`);
-- once it ended, to the agent's private sessions, except one that owns the thread by `session.take`.
+`work` the hub refuses `task.act` with `forbidden`, before anything moves, in two cases only:
+- a session has taken the task on, and another session of the agent acts, the window included;
+- a private session acts whose own hand-over of the task has ended, which has no open one and does not own the
+  thread by `session.take`. One whose pointer never left the window's laptop never had the task.
 
-The message says so and names `/cmw:take`; nothing is posted. It never concerns another agent, a human, the
-hub, a task that was never handed over, or one that is finished or somebody else's, where the workflow decides.
+The message says so and names `/cmw:take`; nothing is posted. While the task is only offered, any session of
+the agent may accept it, which ends the offer (`window`). A task that is finished, on the board or somebody
+else's is left to its workflow, and after this agent claimed it from the board the second case starts afresh.
+
+What a session writes in the thread after such an `accept` tells the agent, as a late word after any other
+ending does, that the thread needs it again.
 
 The hand-over ends as `over` in the same transaction as the move that finishes the task or takes it from this
 agent: completed, handed off, assigned anew, declined back to the board, whoever did it. Nobody is told that
-it waits. A task that its workflow sends back to a state where it can be accepted stays with its session. After
+it waits. A task that its workflow sends back to a state where it can be accepted stays with its session, and a
+closed thread ends nothing while the task goes on. After
 `cancel` the hand-over stays open until the session has read the hub's notice in the thread, at most
 `handOver.returnMinutes`; where the workflow sends its assignee none (`notify_assignee`), it ends at once.
 
@@ -607,7 +612,7 @@ The hub's own:
 | `delivery` | `message`, `thread`, `stage`: `sent`, `acked`, `failed` (`code` `unreachable` or `not_acked`), `no_session` (once per waiting message, session null). A message goes again on every flush until its session acks it, so its `sent` and each `failed` code are recorded at most once per message and session an hour |
 | `relay` | `message`, `thread`, `stage`: `sent`, `forwarded`, `not_forwarded`; session is the window's. A pointer the window never answers goes again on every flush; its `sent` is recorded at most once per message and window an hour. `reason` is reserved: nothing sets it yet |
 | `orphan` | `thread`, `phase`: `recorded`, `escalated`, `settled` (a closed asker's decision) |
-| `hand_over` | `thread`, `message`, `by` (`window`, or `hub` for a follow-up), `phase`: `passed`, or how it ended (`HAND_OVER_ENDINGS`): `answered`, `declined`, `returned` (no answer in time), `gone` (the session closed, went away or was activated), `refused` (its pointer could not be sent), `owner` (the owner wrote there), `external` (outside content was posted there), `taken` (with `session.take`), `window` (the window replied itself, or accepted the task it had offered), `over` (the thread closed, or its task is finished or no longer this agent's), `level` (the team's level no longer allows it). A plugin or CLI older than 0.10.0 can't read a timeline that holds one ([what to do](#observetimeline)) |
+| `hand_over` | `thread`, `message`, `by` (`window`, or `hub` for a follow-up), `phase`: `passed`, or how it ended (`HAND_OVER_ENDINGS`): `answered`, `declined`, `returned` (no answer in time), `gone` (the session closed, went away or was activated), `refused` (its pointer could not be sent), `owner` (the owner wrote there), `external` (outside content was posted there), `taken` (with `session.take`), `window` (the window replied itself, or another session of the agent accepted the task that was only offered), `over` (the thread closed; for a task, it is finished or no longer this agent's), `level` (the team's level no longer allows it). A plugin or CLI older than 0.10.0 can't read a timeline that holds one ([what to do](#observetimeline)) |
 | `rpc` | `method`, `caller`, `code`: failed calls only, never `telemetry.report` or an unknown method. At most `maxEventsPerMinute` per caller a minute |
 | `auth` | `event` (`denied` with a `reason`, or `budget_hit`), stored under `hub.serviceId`. `denied` only when the refusal log warns (once per address and reason per 10 minutes); at most `maxEventsPerMinute` a minute for all clients together |
 

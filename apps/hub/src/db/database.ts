@@ -18,6 +18,7 @@ export class Db {
   readonly raw: DatabaseSync;
   readonly #statements = new Map<string, StatementSync>();
   #depth = 0;
+  readonly #after: Array<() => void> = [];
 
   constructor(path: string) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -52,20 +53,33 @@ export class Db {
     const savepoint = `sp_${this.#depth}`;
     this.raw.exec(this.#depth === 0 ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${savepoint}`);
     this.#depth += 1;
+    const noted = this.#after.length;
+    let result: T;
     try {
-      const result = fn();
+      result = fn();
       if (result instanceof Promise)
         throw new Error('Db.transaction does not accept async functions');
       this.#depth -= 1;
       this.raw.exec(this.#depth === 0 ? 'COMMIT' : `RELEASE ${savepoint}`);
-      return result;
     } catch (error) {
+      this.#after.length = noted;
       this.#depth -= 1;
       this.raw.exec(
         this.#depth === 0 ? 'ROLLBACK' : `ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`,
       );
       throw error;
     }
+    if (this.#depth === 0) for (const run of this.#after.splice(0)) run();
+    return result;
+  }
+
+  /**
+   * Runs `fn` once the outermost transaction has committed, at once outside of one, and never when the
+   * part it was noted in is rolled back. For what the database does not undo.
+   */
+  afterCommit(fn: () => void): void {
+    if (this.#depth === 0) fn();
+    else this.#after.push(fn);
   }
 
   close(): void {

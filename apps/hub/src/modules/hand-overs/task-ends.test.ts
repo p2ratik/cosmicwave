@@ -27,6 +27,10 @@ describe('taskEndOf()', () => {
     expect(end({}, handOver({ task_id: 7 }))).toBe('returned');
   });
 
+  it('a closed thread ends nothing while the task goes on', () => {
+    expect(end({ thread: { status: 'closed' } })).toBeNull();
+  });
+
   it("finished, or no longer this agent's: over, whatever else holds", () => {
     expect(end({ task: over })).toBe('over');
     expect(end({ task: over, sessions: [], level: 'off' })).toBe('over');

@@ -46299,9 +46299,9 @@ var HAND_OVER_ENDINGS = [
   "external",
   /** A session took the thread with `take`. */
   "taken",
-  /** The window replied there itself, or accepted the task it had only offered. */
+  /** The window replied there itself, or another session accepted the task that was only offered. */
   "window",
-  /** The thread closed, or its task is finished or no longer this agent's. */
+  /** The thread closed; for a task, it is finished or no longer this agent's. */
   "over",
   /** The team's level no longer allows it. */
   "level"

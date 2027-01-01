@@ -1,6 +1,7 @@
 import { MINUTE_MS } from '@cosmicwave/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTaskHub, type TaskHub } from '../../testing/hand-over-tasks';
+import { createHandOversModule } from '.';
 
 /** Nobody is told of a cancelled task, no end closes the thread, and an approval finishes it. */
 const QUIET = {
@@ -116,6 +117,34 @@ describe("a task that is no longer this agent's", () => {
   });
 });
 
+it('somebody closes the thread: the session goes on with its task', async () => {
+  const h = await start();
+  const { key, t } = await handed(h);
+  await h.call('thread.close', { threadId: `thr-${t}` }, h.asAlice);
+  await h.after(MINUTE_MS);
+  expect(h.row().ended).toBeNull();
+  expect((await h.act(key, 'submit', { session: h.p }, PR)).state).toBe('in_review');
+});
+
+it('a closed thread and an offer nobody took on: it comes back when it is due', async () => {
+  const h = await start();
+  const { t } = await handed(h, { offered: true });
+  h.messaging.closeThread(t, 'alice-agent');
+  await h.after(30 * MINUTE_MS);
+  expect(h.row().ended).toBe('returned');
+});
+
+it('reads the messages of a thread at a tick only when its task is finished', async () => {
+  const h = await start();
+  const { key } = await handed(h);
+  const said = vi.spyOn(h.messaging, 'said');
+  await h.hub.tick();
+  expect(said).not.toHaveBeenCalled();
+  await h.act(key, 'cancel', h.asHuman);
+  await h.hub.tick();
+  expect(said).toHaveBeenCalled();
+});
+
 describe('cancelled', () => {
   it('the session reads the notice, then the row ends', async () => {
     const h = await start();
@@ -140,6 +169,36 @@ describe('cancelled', () => {
     await h.after(30 * MINUTE_MS - 1);
     expect(h.row().ended).toBeNull();
     await h.after(1);
+    await isOver(h, t);
+  });
+
+  it('its session is not busy with it any more', async () => {
+    const h = await start();
+    const { key } = await handed(h);
+    await h.act(key, 'cancel', h.asHuman);
+    expect(h.row().ended).toBeNull();
+    const next = await h.task();
+    expect(await h.handOver(next.t, { sessionId: h.p })).toMatchObject({ passed: { open: true } });
+  });
+
+  it('a pause and a restart end nothing while it waits to be read', async () => {
+    const h = await start();
+    const { key, t } = await handed(h);
+    await h.act(key, 'cancel', h.asHuman);
+    const before = h.row();
+    const { control, presence } = h.hub.services;
+    control.pause('alice', null);
+    await h.after(40 * MINUTE_MS);
+    expect(h.row()).toEqual(before);
+    // The next hub over the same database starts like this.
+    createHandOversModule(h.hub.context, {
+      ...{ messaging: h.messaging, sessions: h.sessions, control, presence, transport: null },
+      taskFacts: (id) => h.tasks.handOverFacts(id),
+    });
+    expect(h.row()).toEqual(before);
+    await h.read(h.p, t);
+    control.resume('alice');
+    await h.after(0);
     await isOver(h, t);
   });
 
@@ -183,6 +242,7 @@ it('a move that fails leaves the row as it was', async () => {
   const h = await start();
   const { key } = await approved(h);
   const before = h.row();
+  const events = h.events();
   // The last step of the call, after the hand-over ended.
   vi.spyOn(h.sessions, 'recordClaims').mockImplementationOnce(() => {
     expect(h.row().ended).toBe('over');
@@ -190,5 +250,6 @@ it('a move that fails leaves the row as it was', async () => {
   });
   await expect(h.act(key, 'complete', { session: h.p })).rejects.toThrow('disk full');
   expect(h.row()).toEqual(before);
+  expect(h.events()).toEqual(events);
   expect((await h.act(key, 'complete', { session: h.p })).state).toBe('done');
 });

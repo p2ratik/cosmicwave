@@ -9,13 +9,14 @@ import { type EndFacts, endOf, gone, levelEnds } from './rules';
 export interface TaskEndFacts extends EndFacts {
   /** Null when there is no such task. */
   task: Pick<TaskHandOverFacts, 'assignee' | 'terminal'> | null;
-  /** The thread as this agent sees it, oldest first. */
+  /** The thread as this agent sees it, oldest first; needed only when the task is finished. */
   said: readonly Said[];
   returnMinutes: number;
 }
 
 /**
- * `endOf` for a task's row. It goes by the task, whose workflow may leave the thread open at the end.
+ * `endOf` for a task's row. It goes by the task, never by its thread: a workflow may leave that open at
+ * the end, and anybody in it may close it while the work goes on.
  * While the task goes on and stays this agent's, the row does too, even where it can be accepted once
  * more: its session knows the work, and the window would start it over. A cancelled one waits for its
  * session to read the notice: nothing else tells it to stop.
@@ -23,7 +24,7 @@ export interface TaskEndFacts extends EndFacts {
 export function taskEndOf(row: HandOverRow, facts: TaskEndFacts): HandOverEnding | null {
   const { task, said, now, returnMinutes } = facts;
   if (task && task.assignee !== row.agent_id) return 'over';
-  if (!task?.terminal) return endOf(row, facts);
+  if (!task?.terminal) return endOf(row, { ...facts, thread: { status: 'open' } });
   const notice = cancelNotice(said);
   if (!notice || row.read_seq >= notice.seq) return 'over';
   if (gone(row, facts.sessions) || levelEnds(row, facts.level)) return 'over';
