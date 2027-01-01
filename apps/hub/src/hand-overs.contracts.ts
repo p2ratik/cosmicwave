@@ -27,7 +27,20 @@ export interface HandOvers {
   ): void;
   /** The session posted this message in the thread. In the transaction that stored it. */
   posted(agentId: string, sessionId: string, threadId: number, messageId: string): void;
-  /** The session accepted the task. In the transaction that moved it. */
+  /**
+   * Why this session of the agent may not act on the thread's task, as the sentence its model reads;
+   * null when it may, and always for a task that was never handed over. Ask before anything moves.
+   */
+  mayAct(agentId: string, sessionId: string, threadId: number): string | null;
+  /**
+   * The task changed its state, its assignee or both, whoever did it. In the transaction that moved it,
+   * after its messages: whether a cancelled one's session was told to stop is read from them.
+   */
+  taskMoved(taskId: number): void;
+  /**
+   * The session accepted the task: it takes on what it was handed, and ends what was only offered to
+   * another. In the transaction that moved it.
+   */
   accepted(agentId: string, sessionId: string, taskId: number): void;
   /** A session of the agent took the thread with `take`. In the transaction that moved it. */
   taken(agentId: string, threadId: number): void;

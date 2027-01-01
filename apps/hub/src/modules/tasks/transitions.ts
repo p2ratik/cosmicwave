@@ -118,6 +118,7 @@ export class TransitionRunner {
     }
     this.#depth += 1;
     try {
+      op.moved.add(task.id);
       const { clock, outbox } = this.#ctx;
       const at = clock.now().toISOString();
       const from = task.state;

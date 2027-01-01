@@ -83,13 +83,21 @@ export const toPass = (said: readonly Said[], rows: readonly HandOverRow[]): Sai
 /** `assigned`: the task was made with its assignee. Who claims a task gets no message. */
 const ASSIGNS = new Set([...ASSIGN_TO_ACTIONS, 'assigned']);
 
-/** The hub's newest message that gave this agent the thread's task, none of its other notices. */
-export const assignment = (said: readonly Said[]): Said | undefined =>
+/** The hub's newest brief to this agent about one of these actions, no line that only rides along. */
+const brief = (said: readonly Said[], actions: ReadonlySet<string>): Said | undefined =>
   said.findLast(
     (m) =>
       m.kind === 'service' &&
       m.messageKind === 'task' &&
       m.toMe &&
       m.action &&
-      ASSIGNS.has(m.taskAction ?? ''),
+      actions.has(m.taskAction ?? ''),
   );
+
+/** The hub's newest message that gave this agent the thread's task, none of its other notices. */
+export const assignment = (said: readonly Said[]): Said | undefined => brief(said, ASSIGNS);
+
+const CANCELS = new Set(['cancel']);
+
+/** What told this agent that the thread's task was cancelled; not every workflow does. */
+export const cancelNotice = (said: readonly Said[]): Said | undefined => brief(said, CANCELS);

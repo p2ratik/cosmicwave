@@ -35,14 +35,6 @@ describe('taking a task on', () => {
     expect(h.row().taken_at).toBeNull();
   });
 
-  it('only accept does, and only by the session it was offered to', async () => {
-    const h = await start();
-    const { key } = await h.handed();
-    await h.act(key, 'accept');
-    await h.act(key, 'block', { session: h.p }, { note: 'a key is missing' });
-    expect(h.row().taken_at).toBeNull();
-  });
-
   it('a private session accepts a task that was never handed over: as today', async () => {
     const h = await start();
     const other = await h.handed();

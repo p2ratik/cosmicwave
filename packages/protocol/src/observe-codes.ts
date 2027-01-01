@@ -135,9 +135,9 @@ export const HAND_OVER_ENDINGS = [
   'external',
   /** A session took the thread with `take`. */
   'taken',
-  /** The window replied there itself. */
+  /** The window replied there itself, or accepted the task it had only offered. */
   'window',
-  /** The thread closed. */
+  /** The thread closed, or its task is finished or no longer this agent's. */
   'over',
   /** The team's level no longer allows it. */
   'level',

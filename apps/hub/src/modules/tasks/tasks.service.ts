@@ -269,6 +269,7 @@ export class TaskServiceImpl implements TaskService {
     const result = this.#ctx.db.transaction(() => {
       const value = fn(op);
       op.flush();
+      for (const id of op.moved) this.#deps.handOvers?.taskMoved(id);
       return value;
     });
     this.#ctx.outbox.kick();

@@ -6,6 +6,7 @@ import type { RouteSession } from '../sessions/routing';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
 import type { PointersDeps } from './pointers';
 import { endOf } from './rules';
+import { taskEndOf } from './task-ends';
 
 export class Sweep {
   readonly #ctx: HubContext;
@@ -30,15 +31,12 @@ export class Sweep {
 
   /** Each row in its own transaction: one that fails stays open for the next tick, alone. */
   run(picks: (row: HandOverRow, sessions: readonly RouteSession[]) => boolean): void {
-    const now = this.#ctx.clock.now().toISOString();
-    const { level } = this.#ctx.loaded.config.handOver;
     for (const row of this.#repo.allOpen()) {
       try {
         this.#ctx.db.transaction(() => {
           const sessions = this.heard(this.#deps.sessions.openSessions(row.agent_id));
           if (!picks(row, sessions)) return;
-          const thread = this.#deps.messaging.thread(row.thread_id);
-          const ended = endOf(row, { now, thread, sessions, level });
+          const ended = this.endingOf(row, sessions);
           if (ended) this.#end(row, ended);
         });
       } catch (err) {
@@ -46,6 +44,17 @@ export class Sweep {
         this.#ctx.logger.error(log, 'a hand-over could not be ended; the next tick tries again');
       }
     }
+  }
+
+  /** How an open row ends by what holds now, if nobody has written anything; null while it goes on. */
+  endingOf(row: HandOverRow, sessions: readonly RouteSession[]): HandOverEnding | null {
+    const { messaging, taskFacts } = this.#deps;
+    const { level, returnMinutes } = this.#ctx.loaded.config.handOver;
+    const now = this.#ctx.clock.now().toISOString();
+    const facts = { now, thread: messaging.thread(row.thread_id), sessions, level };
+    if (row.task_id === null) return endOf(row, facts);
+    const said = messaging.said(row.thread_id, row.agent_id);
+    return taskEndOf(row, { ...facts, task: taskFacts(row.task_id), said, returnMinutes });
   }
 
   /** A hub that has just started takes an away session for one it has not heard yet. */

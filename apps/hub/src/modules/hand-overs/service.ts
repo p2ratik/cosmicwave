@@ -13,7 +13,6 @@ import { effectOf } from './posted';
 import { noteRead, readerAnswersOnly } from './reader';
 import {
   chosenBefore,
-  endOf,
   gone,
   type HandOverFacts,
   isWindow,
@@ -50,8 +49,9 @@ export class HandOversService implements HandOvers {
     this.#ctx = ctx;
     this.#deps = deps;
     this.#repo = new HandOversRepo(ctx.db);
-    this.#tasks = new TaskRows(this.#repo, ctx.clock);
-    this.#sweep = new Sweep(ctx, deps, this.#repo, (row, ended) => this.#end(row, ended));
+    const end = (row: HandOverRow, ended: HandOverEnding) => this.#end(row, ended);
+    this.#sweep = new Sweep(ctx, deps, this.#repo, end);
+    this.#tasks = new TaskRows(ctx, deps, this.#repo, this.#sweep, end);
     // Nothing else tells a window that handed the thread over that its pointer did not go.
     this.#pointers = new Pointers(ctx, deps, this.#repo, (row) =>
       this.#end(row, 'refused', null, row.passed_by === 'window'),
@@ -62,7 +62,7 @@ export class HandOversService implements HandOvers {
         if (row) this.#note(row, 'passed');
         return row;
       },
-      end: (row, ended) => this.#end(row, ended),
+      end,
       heard: (agentId) => this.#sweep.heard(deps.sessions.openSessions(agentId)),
     });
   }
@@ -134,6 +134,14 @@ export class HandOversService implements HandOvers {
     // Nobody does a declined task until the window knows.
     if (ends) this.#end(last, ends, word.seq, tell || last.task_id !== null);
     else if (tell) tellAgent(this.#deps, { agentId, threadId });
+  }
+
+  mayAct(agentId: string, sessionId: string, threadId: number): string | null {
+    return this.#tasks.mayAct(agentId, sessionId, threadId);
+  }
+
+  taskMoved(taskId: number): void {
+    this.#tasks.moved(taskId);
   }
 
   accepted(agentId: string, sessionId: string, taskId: number): void {
@@ -239,10 +247,9 @@ export class HandOversService implements HandOvers {
   /** `open` by what holds now: an ending that nothing has recorded yet is an ending too. */
   #passed(row: HandOverRow, facts: HandOverFacts, again: boolean): Passed {
     const sessions = this.#sweep.heard(facts.sessions);
-    const now = this.#now().toISOString();
     return {
       relay: pointerOf(this.#deps, row, this.#minutes()),
-      open: row.ended_at === null && endOf(row, { ...facts, sessions, now }) === null,
+      open: row.ended_at === null && this.#sweep.endingOf(row, sessions) === null,
       repeated: again,
     };
   }

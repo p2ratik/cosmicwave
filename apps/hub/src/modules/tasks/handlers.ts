@@ -72,19 +72,25 @@ export function taskHandlers(
       };
     },
 
-    /** With a session the router runs it in one transaction, so a hand-over hears of an accept in it. */
+    /**
+     * With a session the router runs it in one transaction: whether the session may act, the move, and
+     * what the move does to a hand-over.
+     */
     'task.act': (params, call) => {
       const id = taskId(params.taskId);
+      const { actor, session } = call;
+      const at = session === null ? null : tasks.locate(id);
+      const why = session && at ? handOvers?.mayAct(actor.id, session, at.threadId) : null;
+      if (why) throw new MeshError('forbidden', why);
       const task = tasks.act(
         id,
         params.action,
         { note: params.note, prUrl: params.prUrl, branch: params.branch, to: params.to },
-        call.actor,
+        actor,
         call.notes,
       );
-      if (params.action === 'accept' && call.session !== null) {
-        handOvers?.accepted(call.actor.id, call.session, id);
-      }
+      if (params.action === 'accept' && session !== null)
+        handOvers?.accepted(actor.id, session, id);
       return task;
     },
 
