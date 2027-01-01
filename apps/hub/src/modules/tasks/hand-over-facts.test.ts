@@ -7,7 +7,6 @@ const fresh = {
   createdBy: 'alice-agent',
   trust: 'team',
   mayAccept: true,
-  waiting: false,
   terminal: false,
 };
 
@@ -29,14 +28,5 @@ describe('handOverFacts()', () => {
     tasks.create({ ...mine, trust: 'external' }, human('alice'));
     expect(tasks.handOverFacts(2)).toMatchObject({ trust: 'external', createdBy: 'alice' });
     expect(tasks.handOverFacts(3)).toBeNull();
-  });
-
-  it('waits until the tasks it depends on are done', () => {
-    const { tasks } = createTaskHarness();
-    tasks.create({ ...baseTask, assignee: 'carol-agent' }, agent('alice-agent'));
-    tasks.create({ ...mine, dependsOn: [1] }, agent('alice-agent'));
-    expect(tasks.handOverFacts(2)).toMatchObject({ waiting: true });
-    tasks.act(1, 'cancel', {}, human('alice'));
-    expect(tasks.handOverFacts(2)).toMatchObject({ waiting: false });
   });
 });

@@ -127,7 +127,7 @@ relay:
 
 handOver: # may a mesh window pass a teammate's question to its owner's private session that knows the topic?
   level: answer # off: nothing is handed over, a question the window receives stays with it, but questions under threads a session already holds still come, and the plugin no longer refuses that session edits and commands while one is open; answer: the window may pass a question on to a session in or below its own folder (on Windows only for now), and that session answers it; work: the hub lets the window also pass on a teammate's task that nobody has accepted yet, and that session may take it on. A change needs a hub restart
-  returnMinutes: 30 # a question handed over and not answered goes back to the window after this long (1-1440)
+  returnMinutes: 30 # a question handed over and not answered, or a task not taken on, goes back to the window after this long (1-1440)
 
 observability: # behaviour timeline: ids, counts and codes only, never message text, prompts, code or command lines
   enabled: true # plugins report and the hub stores; false turns both off

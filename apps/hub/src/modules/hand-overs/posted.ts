@@ -65,6 +65,7 @@ export function effectOf(rows: readonly HandOverRow[], writer: Writer, word: Sai
   const task = last.task_id !== null;
   if (open && own && task) {
     const none = { late: null, stops: false };
+    // Also `done` or `blocked`: the session has begun, and the window must not begin again.
     return word.status === 'declined'
       ? { ends: 'declined', ...none }
       : { ends: null, ...none, takes: true };

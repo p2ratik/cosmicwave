@@ -8,7 +8,7 @@ import {
   isAtLeast,
   TASK_HAND_OVER_MIN_VERSION,
 } from '@cosmicwave/common/version';
-import type { HandOverEnding, MeshMessage } from '@cosmicwave/protocol';
+import type { HandOverEnding, MeshMessage, ParticipantKind } from '@cosmicwave/protocol';
 import type { Said, TaskHandOverFacts, ThreadRecord } from '../../contracts';
 import { heldQuestion } from '../sessions/held-question';
 import { type RouteSession, ready } from '../sessions/routing';
@@ -45,8 +45,8 @@ function notAQuestion({ agentId, thread, opening }: QuestionFacts): string | nul
 const isPrivate = (s: RouteSession): boolean => !s.meshWindow && !s.active && s.liveness === 'live';
 
 export interface TaskToOffer extends TaskHandOverFacts {
-  /** An agent or a human of the team made it, not a rule or the hub. */
-  byTeam: boolean;
+  /** Who made it; undefined once they left the team, and a service for a rule or the hub. */
+  maker: ParticipantKind | undefined;
   /** The agent's sessions that have a task now. */
   busy: readonly string[];
 }

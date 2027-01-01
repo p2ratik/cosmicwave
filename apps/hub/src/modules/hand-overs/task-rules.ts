@@ -37,15 +37,16 @@ function notThisOne(task: TaskToOffer, { agentId, thread, said }: HandOverFacts)
   if (task.createdBy === agentId) {
     return `You made this task, so it is not handed over: ${MYSELF}.`;
   }
-  if (!task.byTeam) {
+  if (task.maker === undefined) {
+    return `Whoever made this task is no longer on the team, so it is not handed over: ${MYSELF}.`;
+  }
+  if (task.maker === 'service') {
     return `A rule or the hub made this task, not a teammate, so it is not handed over: ${MYSELF}.`;
   }
   if (!task.mayAccept) {
     return 'This task was accepted already, or its workflow has no accept in this state, so it is not handed over: go on with it yourself as usual.';
   }
-  return task.waiting
-    ? 'This task still waits for other tasks, so it is not handed over yet: wait until the hub says that they are done, then you may ask again.'
-    : null;
+  return null;
 }
 
 /** What only a task asks of the session that is named. */

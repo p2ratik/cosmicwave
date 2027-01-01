@@ -1,4 +1,5 @@
 import { MINUTE_MS } from '@cosmicwave/common';
+import { ReplyStatus } from '@cosmicwave/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTaskHub, type TaskHub } from '../../testing/hand-over-tasks';
 
@@ -66,6 +67,18 @@ describe('taking a task on', () => {
   });
 });
 
+it.each(ReplyStatus.options)('a reply with the status %s', async (status) => {
+  const h = await start();
+  const { t } = await h.handed();
+  await h.say(h.p, t, status);
+  const { ended, taken_at } = h.row();
+  const begun = !['working', 'info', 'declined'].includes(status);
+  expect({ ended, begun: taken_at !== null }).toEqual({
+    ended: status === 'declined' ? 'declined' : null,
+    begun,
+  });
+});
+
 describe('declining a task', () => {
   it.each([false, true])(
     'declined ends the row, tells the window and does not put the task on the board (taken on: %s)',
@@ -109,7 +122,7 @@ describe('while the session has it', () => {
     expect(h.said(t)).toEqual([PASSED, YOURS, WAITS]);
   });
 
-  it('taken on: hours later the row is still open, and a pause or a restart owes no pointer', async () => {
+  it('taken on: hours later the row is still open, and a pause owes no pointer', async () => {
     const h = await start();
     const { key, t } = await h.handed();
     await h.act(key, 'accept', { session: h.p });

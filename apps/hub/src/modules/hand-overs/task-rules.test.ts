@@ -18,9 +18,8 @@ const task: TaskToOffer = {
   createdBy: 'alice-agent',
   trust: 'team',
   mayAccept: true,
-  waiting: false,
   terminal: false,
-  byTeam: true,
+  maker: 'agent',
   busy: [],
 };
 /** A teammate's task this agent has not accepted, and the window names its private session. */
@@ -51,7 +50,7 @@ const open = handOver({ task_id: 7 });
 describe('offerable()', () => {
   it.each<[string, Partial<HandOverFacts>]>([
     ['a teammate made it', {}],
-    ['a human made it', but({ createdBy: 'carol' })],
+    ['a human made it', but({ createdBy: 'carol', maker: 'human' })],
     ['no session is named yet', { targetId: null }],
     ['another session has a task', but({ busy: ['s-other'] })],
     ['the pointer to another never left', { rows: [{ ...unsent, session_id: 's-first' }] }],
@@ -81,9 +80,9 @@ describe('offerable()', () => {
     ["it is nobody's", but({ assignee: null }), /assigned to nobody/],
     ['it came from outside', but({ trust: 'external' }), /from outside the team/],
     ['this agent made it', but({ createdBy: 'bob-agent' }), /You made this task/],
-    ['a rule or the hub made it', but({ byTeam: false }), /A rule or the hub made/],
+    ['a rule or the hub made it', but({ maker: 'service' }), /A rule or the hub made/],
+    ['its maker left the team', but({ maker: undefined }), /is no longer on the team/],
     ['it can not be accepted', but({ mayAccept: false }), /accepted already, or its workflow/],
-    ['it waits for other tasks', but({ waiting: true }), /still waits for other tasks/],
     ['no message assigned it', { said: [ours(40)] }, /finds no message that assigned/],
     ['another session holds it', { holder: 's-other' }, /Another open session/],
     ['the window had its one try', { rows: [used] }, /already chose a session for this task/],
@@ -151,6 +150,10 @@ describe('assignment()', () => {
     ];
     expect(assignment(said)).toBe(again);
     expect(assignment(said.slice(2))).toBeUndefined();
+  });
+
+  it('a claim never is one: who claims a task gets no message', () => {
+    expect(assignment([theirs(1, { ...fromHub, taskAction: 'claim' })])).toBeUndefined();
   });
 
   it('a task that was made with its assignee counts', () => {

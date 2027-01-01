@@ -184,8 +184,6 @@ export interface TaskHandOverFacts {
   trust: Trust;
   /** Its assignee may `accept` it in the state it is in. */
   mayAccept: boolean;
-  /** Tasks it depends on are not done. */
-  waiting: boolean;
   /** It is finished. */
   terminal: boolean;
 }

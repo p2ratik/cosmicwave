@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { testTeamConfig } from '../../testing/fixtures';
 import { createHandOverDispatch } from '../../testing/hand-over-dispatch';
 
+const WORK = testTeamConfig({ handOver: { level: 'work' } });
 const AT = '2026-10-16T09:00:00.000Z';
 
 /** A row of a task handed to `p`, whose pointer the hub owes a window with that plugin. */
 function owed(version: string) {
-  const h = createHandOverDispatch(testTeamConfig({ handOver: { level: 'work' } }));
+  const h = createHandOverDispatch(WORK);
   h.sessions.close('bob-agent', h.w);
-  h.meshWindow(version);
+  const window = h.meshWindow(version);
   const t = h.thread();
   const row = h.repo.insert({
     ...{ agentId: 'bob-agent', threadId: t, messageSeq: h.place(h.ask(t).id), sessionId: h.p },
@@ -17,7 +18,7 @@ function owed(version: string) {
     dueAt: new Date(h.clock.now().getTime() + 30 * MINUTE_MS).toISOString(),
   });
   if (!row) throw new Error('no row');
-  return { ...h, t, id: row.id };
+  return { ...h, window, t, id: row.id };
 }
 
 describe("the hub's own pointer to a task", () => {
@@ -47,6 +48,39 @@ describe("the hub's own pointer to a task", () => {
     expect(h.row(h.t)).toMatchObject({ ended: null, taken_at: AT });
     await h.tick();
     expect(h.transport.relays).toHaveLength(1);
+  });
+});
+
+describe('a task that was taken on', () => {
+  it('while its pointer was owed again: the pointer does not go', async () => {
+    const h = owed('0.11.0');
+    await h.tick();
+    expect(h.transport.relays).toHaveLength(1);
+    h.control.pause('alice', null);
+    await h.tick();
+    expect(h.row(h.t).pointer_at).toBeNull();
+    h.repo.takeOn(h.id, AT);
+    h.control.resume('alice');
+    await h.tick();
+    expect(h.transport.relays).toHaveLength(1);
+    expect(h.row(h.t).ended).toBeNull();
+  });
+
+  it('survives a hub restart, which owes no pointer and brings no time limit back', async () => {
+    const h = owed('0.11.0');
+    await h.tick();
+    h.repo.takeOn(h.id, AT);
+    const before = h.row(h.t);
+    const next = await h.restart(0, WORK);
+    expect(h.row(h.t)).toEqual(before);
+    for (const at of [31 * MINUTE_MS, 300 * MINUTE_MS]) {
+      h.clock.advance(at);
+      next.sessions.touch('bob-agent', h.p);
+      next.sessions.touch('bob-agent', h.window);
+      await h.tick(next);
+    }
+    expect(h.row(h.t)).toEqual(before);
+    expect(next.transport.relays).toEqual([]);
   });
 });
 

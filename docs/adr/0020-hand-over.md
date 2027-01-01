@@ -37,9 +37,9 @@ with the owner's permission mode and sign-ins.
   pointer again (a repeated call, a pause, a hub restart) a failure proves nothing.
 - **The hub decides what may go,** from ids alone. Only an agent's active mesh window may call, only for
   an open question that an agent or a human on the team asked, and only to a live private session of
-  that same agent. Never a task, a review, a plan, a broadcast, anything external, or a thread this
-  agent opened. It says in the thread
-  that the question was passed on, and nothing about a session.
+  that same agent. Never a review, a plan, a broadcast, anything external, or a thread this
+  agent opened, and a task only on the level `work`. It says in the thread
+  that the question or task was passed on, and nothing about a session.
 - **The laptop checks what the hub can't know:** that the session is in or below the window's folder, its
   process and permission mode, and the laptop's pin. A refusal tells the hub nothing about the session.
 - **The window's folder is its reach.** That is the checkout it was started in, or outside one the folder

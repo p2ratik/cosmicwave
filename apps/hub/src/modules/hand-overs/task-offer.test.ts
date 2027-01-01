@@ -3,6 +3,7 @@ import { SessionRelay } from '@cosmicwave/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import { systemActor } from '../../rpc/actor';
 import { createTaskHub, NO_ACCEPT, type TaskHub } from '../../testing/hand-over-tasks';
+import { leaveTeam } from '../../testing/harness';
 import { baseTask } from '../../testing/tasks';
 
 let open: TaskHub | null = null;
@@ -54,6 +55,24 @@ describe("a teammate's task, on work", () => {
     const { t } = await h.task({}, h.asHuman);
     const { passed } = await h.handOver(t, { sessionId: h.p });
     expect(passed?.relay.from).toBe('alice');
+  });
+
+  it('a task whose dependencies are open is offered like any other', async () => {
+    const h = await start();
+    const first = await h.task({ assignee: 'carol-agent' });
+    const { t } = await h.task({ dependsOn: [first.key] });
+    expect(await h.handOver(t, { sessionId: h.p })).toMatchObject({ passed: { open: true } });
+  });
+
+  it('declined, then claimed by the same agent: offered under the old assignment', async () => {
+    const h = await start();
+    const { t, key } = await h.task();
+    const { id, seq } = h.assignment(t);
+    await h.act(key, 'decline', {}, { note: 'no time' });
+    expect((await h.act(key, 'claim')).assignee).toBe('bob-agent');
+    const { passed } = await h.handOver(t, { sessionId: h.p });
+    expect(passed).toMatchObject({ open: true, relay: { messageId: id } });
+    expect(h.row().message_seq).toBe(seq);
   });
 
   it('a repeated call for the same task returns the same row', async () => {
@@ -142,9 +161,13 @@ describe('the sentence for a task that is not offered', () => {
       /asked you to review/,
     ],
     [
-      'that waits for another task',
-      async (h) => made(h, { dependsOn: [(await h.task({ assignee: 'carol-agent' })).key] }),
-      /still waits for other tasks/,
+      'of somebody who left the team',
+      async (h) => {
+        const t = await made(h, {}, { caller: 'discord-bridge', actAs: 'carol', session: null });
+        leaveTeam(h.hub.context, 'carol');
+        return t;
+      },
+      /is no longer on the team/,
     ],
   ])('a task %s', async (_which, arrange, why) => {
     const h = await start({ workflows: [NO_ACCEPT] });

@@ -209,6 +209,8 @@ export class Pointers {
   send(row: HandOverRow): void {
     const { agent_id: agentId, thread_id: threadId } = row;
     const { sessions } = this.#deps;
+    // Taken on, a task needs no offer, however its pointer came to be owed.
+    if (row.taken_at !== null) return;
     const window = this.#window(agentId);
     if (!window || this.#sending.has(row.id)) return;
     // An older window would pass a task on as a question.

@@ -109,7 +109,7 @@ export const HandOverConfig = z.object({
         `this version has no such level: ${JSON.stringify(input)} (the levels it knows: ${HAND_OVER_LEVELS.join(', ')})`,
     })
     .default('answer'),
-  /** A question handed over and not answered goes back to the mesh window after this long. */
+  /** A question not answered, or a task not taken on, goes back to the mesh window after this long. */
   returnMinutes: z.number().int().min(1).max(1440).default(30),
 });
 export type HandOverConfig = z.infer<typeof HandOverConfig>;

@@ -20,7 +20,7 @@ export interface HandOverCall {
 /** Null unless the thread is a task's and both the team's level and the laptop allow tasks. */
 function taskToOffer(
   { loaded, index }: HubContext,
-  { taskFacts }: PointersDeps,
+  { taskFacts, messaging }: PointersDeps,
   { agentId, atMost }: HandOverCall,
   { taskId }: ThreadRecord,
   repo: HandOversRepo,
@@ -29,9 +29,10 @@ function taskToOffer(
   if (taskId === null || !levels.every((level) => allows(level, 'task'))) return null;
   const facts = taskFacts(taskId);
   if (!facts) return null;
-  const maker = index.kindOf(facts.createdBy);
   const busy = repo.openTasks(agentId).map((r) => r.session_id);
-  return { ...facts, byTeam: maker === 'agent' || maker === 'human', busy };
+  // The config doesn't know the hub itself.
+  const byHub = facts.createdBy === messaging.hubId;
+  return { ...facts, maker: byHub ? 'service' : index.kindOf(facts.createdBy), busy };
 }
 
 export function handOverFacts(

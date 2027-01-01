@@ -47382,7 +47382,7 @@ var HandOverConfig = external_exports.object({
   level: external_exports.enum(HAND_OVER_LEVELS, {
     error: ({ input: input2 }) => `this version has no such level: ${JSON.stringify(input2)} (the levels it knows: ${HAND_OVER_LEVELS.join(", ")})`
   }).default("answer"),
-  /** A question handed over and not answered goes back to the mesh window after this long. */
+  /** A question not answered, or a task not taken on, goes back to the mesh window after this long. */
   returnMinutes: external_exports.number().int().min(1).max(1440).default(30)
 });
 var ObservabilityConfig = external_exports.object({

@@ -88,7 +88,7 @@ export class TaskViews {
   }
 
   handOverFacts(record: TaskRecord): TaskHandOverFacts {
-    const { id, state, assignee, createdBy, trust } = record;
+    const { state, assignee, createdBy, trust } = record;
     const workflow = this.workflowOf(record);
     const mayAccept =
       workflow !== undefined &&
@@ -96,8 +96,7 @@ export class TaskViews {
       availableActions(workflow, state, this.rolesOfParticipant(assignee, record)).includes(
         'accept',
       );
-    const waiting = !this.dependenciesDone(id);
-    return { assignee, createdBy, trust, mayAccept, waiting, terminal: this.isTerminal(record) };
+    return { assignee, createdBy, trust, mayAccept, terminal: this.isTerminal(record) };
   }
 
   task(record: TaskRecord): Task {

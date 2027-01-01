@@ -481,9 +481,10 @@ On `handOver.level: work` the window may hand over the thread of a task too
 (`apps/hub/src/modules/hand-overs/task-rules.ts`): the hub's newest message that assigned it to this agent.
 Every other task stays with the window, which does it itself. The refusal of `session.hand_over` names the
 reason:
-- the task is external, this agent made it, or its creator is no agent or human of the team (a rule, the hub);
+- the task is external, this agent made it, or its creator is no agent or human of the team (a rule,
+  the hub, somebody who left);
 - it is finished, its thread is closed, its assignee can't `accept` it in the state it is in (it was accepted
-  already, or its workflow has no such action), or a task it depends on isn't done;
+  already, or its workflow has no such action);
 - it is assigned to somebody else or to nobody, or only a review was asked for;
 - the session has a task already, or its plugin or the window's is older than 0.11.0;
 - the level, or the laptop's `atMost`, is lower: then the answer is the one for any thread that is no question.

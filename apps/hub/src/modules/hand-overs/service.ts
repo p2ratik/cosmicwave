@@ -4,7 +4,6 @@ import type { HubContext } from '../../context';
 import type { HandOvers, Said } from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { recordHub } from '../observe/hub-event';
-import type { RouteSession } from '../sessions/routing';
 import { passedOn, type Side, taskPassedOn, tellAgent, tellEnded, tellOthers } from './endings';
 import { type HandOverCall, handOverFacts } from './facts';
 import { FollowUps } from './follow-ups';
@@ -24,6 +23,7 @@ import {
   refusedNow,
   repeated,
 } from './rules';
+import { Sweep } from './sweep';
 import { TaskRows } from './task-rows';
 import { offerable } from './task-rules';
 import { answeredUpTo } from './waiting';
@@ -44,13 +44,14 @@ export class HandOversService implements HandOvers {
   readonly #pointers: Pointers;
   readonly #followUps: FollowUps;
   readonly #tasks: TaskRows;
-  readonly #since: number;
+  readonly #sweep: Sweep;
 
   constructor(ctx: HubContext, deps: HandOversDeps) {
     this.#ctx = ctx;
     this.#deps = deps;
     this.#repo = new HandOversRepo(ctx.db);
     this.#tasks = new TaskRows(this.#repo, ctx.clock);
+    this.#sweep = new Sweep(ctx, deps, this.#repo, (row, ended) => this.#end(row, ended));
     // Nothing else tells a window that handed the thread over that its pointer did not go.
     this.#pointers = new Pointers(ctx, deps, this.#repo, (row) =>
       this.#end(row, 'refused', null, row.passed_by === 'window'),
@@ -62,9 +63,8 @@ export class HandOversService implements HandOvers {
         return row;
       },
       end: (row, ended) => this.#end(row, ended),
-      heard: (agentId) => this.#heard(deps.sessions.openSessions(agentId)),
+      heard: (agentId) => this.#sweep.heard(deps.sessions.openSessions(agentId)),
     });
-    this.#since = this.#now().getTime();
   }
 
   /** `passed` is null when no session was named and the thread may go; throws why it may not. */
@@ -153,14 +153,14 @@ export class HandOversService implements HandOvers {
   /** Ends what ran out; while paused the clock stands still. */
   tick(): void {
     if (this.#deps.control.isPaused()) this.refresh();
-    else this.#sweep(() => true);
+    else this.#sweep.run(() => true);
     this.#pointers.tick();
   }
 
   /** A hub has just started: nobody could answer while it was down, and the level may be lower now. */
   restarted(): void {
     // What the level no longer allows ends, whatever else holds.
-    this.#sweep((row) => levelEnds(row, this.#ctx.loaded.config.handOver.level));
+    this.#sweep.run((row) => levelEnds(row, this.#ctx.loaded.config.handOver.level));
     this.refresh();
   }
 
@@ -170,7 +170,7 @@ export class HandOversService implements HandOvers {
   }
 
   sessionsChanged(): void {
-    this.#sweep((row, sessions) => gone(row, sessions));
+    this.#sweep.run((row, sessions) => gone(row, sessions));
   }
 
   answerOnly(agentId: string, sessionId: string, threadId: number): boolean {
@@ -186,33 +186,6 @@ export class HandOversService implements HandOvers {
 
   prepare(agentId: string, waiting: readonly SessionDelivery[]) {
     return this.#followUps.prepare(agentId, waiting);
-  }
-
-  /** Each row in its own transaction: one that fails stays open for the next tick, alone. */
-  #sweep(picks: (row: HandOverRow, sessions: readonly RouteSession[]) => boolean): void {
-    const now = this.#now().toISOString();
-    const { level } = this.#ctx.loaded.config.handOver;
-    for (const row of this.#repo.allOpen()) {
-      try {
-        this.#ctx.db.transaction(() => {
-          const sessions = this.#heard(this.#deps.sessions.openSessions(row.agent_id));
-          if (!picks(row, sessions)) return;
-          const thread = this.#deps.messaging.thread(row.thread_id);
-          const ended = endOf(row, { now, thread, sessions, level });
-          if (ended) this.#end(row, ended);
-        });
-      } catch (err) {
-        const log = { err, thread: threadKey(row.thread_id), agent: row.agent_id };
-        this.#ctx.logger.error(log, 'a hand-over could not be ended; the next tick tries again');
-      }
-    }
-  }
-
-  /** A hub that has just started takes an away session for one it has not heard yet. */
-  #heard(sessions: readonly RouteSession[]): readonly RouteSession[] {
-    const { offlineAfterSeconds } = this.#ctx.loaded.config.presence;
-    if (this.#now().getTime() - this.#since >= offlineAfterSeconds * 1000) return sessions;
-    return sessions.map((s) => ({ ...s, liveness: 'live' }));
   }
 
   /** Last in its transaction, for `#note`. What waited for the session is routed again after it. */
@@ -265,7 +238,7 @@ export class HandOversService implements HandOvers {
 
   /** `open` by what holds now: an ending that nothing has recorded yet is an ending too. */
   #passed(row: HandOverRow, facts: HandOverFacts, again: boolean): Passed {
-    const sessions = this.#heard(facts.sessions);
+    const sessions = this.#sweep.heard(facts.sessions);
     const now = this.#now().toISOString();
     return {
       relay: pointerOf(this.#deps, row, this.#minutes()),
