@@ -81,11 +81,18 @@ describe.skipIf(!NATS)(
       expect(win.relays).toHaveLength(1);
       const { messages, handedTask } = await priv.read(threadId);
       expect([handedTask, messages.at(-1)?.body]).toEqual([true, 'Another thing.']);
-      const verdict = await hears(win, priv, threadId, () => review('request_changes'));
+      expect(win.told(threadId)).toEqual(assignment);
+
+      // Owed when the hub stops: no window is there to take the pointer.
+      await win.close();
+      await review('request_changes');
+      await restart();
+      const next = await mesh();
+      const verdict = await hears(next, priv, threadId);
       expect(verdict.action).toBe('request_changes');
       await act(priv, 'submit', { prUrl: PR });
-      await settled(alice, win, priv);
-      expect([win.relays.length, win.told(threadId)]).toEqual([2, assignment]);
+      await settled(alice, next, priv);
+      expect([next.told(threadId), next.relays.length]).toEqual([[], 1]);
     }, 30_000);
 
     // The last one: it leaves the hub on a lower level.

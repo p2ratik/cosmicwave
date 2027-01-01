@@ -77,18 +77,21 @@ export function taskWire(prefix: string) {
     ticked(hub, () => Promise.all(sessions.map((s) => s.call('inbox.peek', {}))));
 
   /**
-   * The message that the window's next pointer names, once `event` happened and the session it goes to
-   * has read it.
+   * The message that the window's one new pointer names, once the session it goes to has read it.
+   * Without `event` it is the window's first: it may be there already.
    */
   const hears = async (
     win: WireSession,
     reader: WireSession,
     threadId: string,
-    event: () => Promise<unknown> = async () => undefined,
+    event?: () => Promise<unknown>,
   ) => {
-    const before = win.relays.length;
-    await event();
+    const before = event ? win.relays.length : 0;
+    await event?.();
     await vi.waitUntil(() => win.relays.length > before, { timeout: 10_000 });
+    // Counted before the read: once it is read, nothing would be sent again anyway.
+    await settled(win);
+    expect(win.relays).toHaveLength(before + 1);
     const pointer = win.relays[before];
     expect(pointer).toMatchObject({
       ...{ threadId, forSession: reader.id },
@@ -105,7 +108,7 @@ export function taskWire(prefix: string) {
   const restart = async (level: HandOverLevel = 'work') => {
     await hub.stop();
     hub = await startHub(prefix, dir, { level });
-    // What it owes goes out before it listens, so a quick answer could find nobody there.
+    // Its subscriptions may reach NATS after the next call from another connection.
     await untilConnected(() => as('alice')('peers.list', {}));
   };
 

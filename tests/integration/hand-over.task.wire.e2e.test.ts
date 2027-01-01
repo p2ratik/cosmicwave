@@ -52,9 +52,10 @@ describe.skipIf(!NATS)(
     ])(
       '%s in the middle: the session is told, once',
       async (_what, action, more) => {
-        const { alice, win, priv, taskId, threadId, assignment } = await handed();
-        // Taken on by a word: a person may assign only a task that nobody has accepted.
-        await priv.reply(threadId, 'I have it.');
+        const { alice, win, priv, taskId, threadId, assignment, act } = await handed();
+        // A person may assign only a task that nobody has accepted: there a word takes it on.
+        if (action === 'cancel') await act(priv, 'accept');
+        else await priv.reply(threadId, 'I have it.');
         const told = await hears(win, priv, threadId, () =>
           as('alice')('task.act', { taskId, action, ...more }),
         );
