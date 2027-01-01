@@ -59,6 +59,7 @@ export class HandOversService implements HandOvers {
       takeOn: (row) => this.#tasks.takeOn(row),
       end,
       note: (row, phase) => this.#note(row, phase),
+      endGone: () => this.sessionsChanged(),
     });
     // Nothing else tells a window that handed the thread over that its pointer did not go.
     this.#pointers = new Pointers(ctx, deps, this.#repo, (row) =>
@@ -190,11 +191,12 @@ export class HandOversService implements HandOvers {
     return readerAnswersOnly(this.#deps, this.#repo, { agentId, threadId }, sessionId);
   }
 
-  resumed(agentId: string, from: string, to: string): void {
-    this.#taskSessions.cameBack(agentId, from, to);
-    // Moved while open, a row would go on with a session that has not been told.
-    this.sessionsChanged();
-    this.#repo.move(agentId, from, to);
+  resumed(...by: Parameters<HandOvers['resumed']>): number[] {
+    return this.#taskSessions.resumed(...by);
+  }
+
+  left(...by: Parameters<HandOvers['left']>): void {
+    this.#taskSessions.left(...by);
   }
 
   prepare(agentId: string, waiting: readonly SessionDelivery[]) {

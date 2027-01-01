@@ -230,12 +230,13 @@ export class HandOversRepo {
     this.#db.run('UPDATE hand_overs SET stopped = 1 WHERE id = $id', { id });
   }
 
-  /** The closed rows of one session become another's, marked as by `stop`. */
-  move(agentId: string, from: string, to: string): void {
+  /** The closed rows of one session, or only those of the tasks it did, become another's, as by `stop`. */
+  move(agentId: string, from: string, to: string, tasksOnly = false): void {
     this.#db.run(
       `UPDATE hand_overs SET session_id = $to, stopped = 1
-       WHERE agent_id = $agentId AND session_id = $from AND ended_at IS NOT NULL`,
-      { agentId, from, to },
+       WHERE agent_id = $agentId AND session_id = $from AND ended_at IS NOT NULL
+         AND ($all = 1 OR taken_at IS NOT NULL)`,
+      { agentId, from, to, all: tasksOnly ? 0 : 1 },
     );
   }
 

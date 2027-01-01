@@ -75,8 +75,10 @@ with the owner's permission mode and sign-ins.
   types `/cmw:take`.
 - **`/cmw:take` moves the work, not only the thread.** A private session that takes a task which was handed over
   has it as if it had accepted, so the others stay refused and the verdict reaches it. It gives the thread
-  back with the task; where only the hand-over can't go on, what its owner typed holds. A session that is activated in the middle of a task keeps both. Of a task
-  that left a session and comes back when that has another one, the window gets the rest.
+  back with the task; where only the hand-over can't go on, what its owner typed holds, also after the session
+  was closed and reopened. A session that is activated in the middle of a task keeps both, and nobody is told
+  until it closes or is deactivated with the task undone: then it waits for the window like any other. Of a
+  task that left a session and comes back when that has another one, the window gets the rest.
 - **Who does a task hears what happens to it.** From then on all that is posted in its thread is the session's: a
   verdict, a cancel, and its owner's "stop", which the window could do nothing with. Pointers go one at a time,
   and only for what needs the session, so a teammate's progress reports start no turn. Reading counts as read,

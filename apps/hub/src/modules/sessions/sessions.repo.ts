@@ -168,6 +168,20 @@ export class SessionsRepo {
     );
   }
 
+  /**
+   * The agent's latest other session of that conversation, no mesh window, that was active to the end:
+   * closed, or away by now. Only the tasks it was handed before resume (`resumable` has the rest).
+   */
+  lastActive(agentId: string, claudeSessionId: string, exceptId: string): SessionRow | undefined {
+    return this.#db.get<SessionRow>(
+      `SELECT * FROM sessions WHERE agent_id = $agentId AND claude_session_id = $cid AND id <> $exceptId
+         AND mesh_window = 0
+         AND ((liveness = 'closed' AND private_at_close = 0) OR (liveness = 'away' AND active = 1))
+         ORDER BY COALESCE(closed_at, away_since) DESC, rowid DESC LIMIT 1`,
+      { agentId, cid: claudeSessionId, exceptId },
+    );
+  }
+
   /** The agent's latest closed session whose `released` holds the thread. */
   releasedBy(agentId: string, threadId: number): ReleasedBy | undefined {
     return this.#db.get<ReleasedBy>(

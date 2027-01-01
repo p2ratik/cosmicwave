@@ -20,6 +20,11 @@ describe('goesOn()', () => {
     expect(back()).toBe(true);
   });
 
+  it('activated in the middle, it did the task as its own until it closed', () => {
+    expect(back({}, { ...gone, ended: 'taken' })).toBe(true);
+    expect(back({}, { ...gone, ended: 'taken', stopped: 1 })).toBe(false);
+  });
+
   it('still open, because it closed in this step: whatever else holds', () => {
     const open = { ...gone, ended: null, ended_at: null };
     expect(back({ level: 'off', task: null }, open)).toBe(true);

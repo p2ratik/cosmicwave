@@ -26,17 +26,17 @@ export function taskHandlers(
   handOvers?: TaskModuleDeps['handOvers'],
 ): TaskHandlers {
   /**
-   * Adds the session of this agent that does each task. Here and not in `TaskViews`: the feed takes its
+   * Adds to a task the session of this agent that does it. Here and not in `TaskViews`: the feed takes its
    * tasks from there, and nobody else may see it.
    */
-  const withDoneBy = <T extends Task>(agentId: string, found: T[]): Array<T & TaskDoneBy> => {
+  const withDoneBy = (agentId: string) => {
     const doneBy = handOvers?.doneBy(agentId);
-    return found.map((task) => {
+    return <T extends Task>(task: T): T & TaskDoneBy => {
       const session = doneBy?.get(taskId(task.id));
       // Its session may not have read yet that the task is over.
       const mine = session !== undefined && !task.terminal && task.assignee === agentId;
       return mine ? { ...task, doneBy: session } : task;
-    });
+    };
   };
   return {
     'task.create': (params, call) =>
@@ -65,8 +65,7 @@ export function taskHandlers(
       ),
 
     'task.get': (params, { actor, session }) => {
-      const found = tasks.get(taskId(params.taskId), actor);
-      const [task = found] = withDoneBy(actor.id, [found]);
+      const task = withDoneBy(actor.id)(tasks.get(taskId(params.taskId), actor));
       const threadId = internalId('thread', task.threadId);
       const handed = session !== null && handOvers?.handedTask(actor.id, session, threadId);
       return handed ? { ...task, handedTask: true } : task;
@@ -83,7 +82,7 @@ export function taskHandlers(
         includeTerminal: params.includeTerminal,
         limit: params.limit,
       });
-      return { tasks: withDoneBy(call.actor.id, found) };
+      return { tasks: found.map(withDoneBy(call.actor.id)) };
     },
 
     /**

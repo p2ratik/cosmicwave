@@ -27,8 +27,10 @@ function random(seed: number) {
   };
 }
 
+type Seen = { cameBack: number; underWay: number; activated: number };
+
 /** bob-agent's window, three conversations of its human and two tasks, in a random order of events. */
-async function play(seed: number, steps: number, seen: { cameBack: number; underWay: number }) {
+async function play(seed: number, steps: number, seen: Seen) {
   const pick = random(seed);
   const config = (level: HandOverLevel) => {
     const limits = { perThreadPerHour: 10_000, perSenderPerDay: 10_000 };
@@ -94,11 +96,18 @@ async function play(seed: number, steps: number, seen: { cameBack: number; under
     words.push(message.id);
   };
 
+  /** The session that has the thread's task, if it is not the window. */
+  const doerOf = (t: number) => {
+    const has = repo.open('bob-agent', t)?.session_id ?? hub.sessions.ownerOf(t, 'bob-agent');
+    return has === w ? null : has;
+  };
+
   const step = async () => {
     const conversation = CONVERSATIONS[pick(3)] ?? '';
     const s = ids.get(conversation) ?? '';
     const who = pick(4) === 0 ? w : s;
     const { id, t } = tasks[pick(2)] ?? { id: 0, t: 0 };
+    const doer = doerOf(t) ?? s;
     const task = { taskId: `task-${id}` };
     const thread = { threadId: `thr-${t}` };
     const act = (actor: string, action: string, more: object = {}) => {
@@ -143,7 +152,9 @@ async function play(seed: number, steps: number, seen: { cameBack: number; under
         hub.sessions.take('bob-agent', who, t, atMost);
         note(t, who, last);
       },
-      activate: () => hub.sessions.activate('bob-agent', s, 'active'),
+      deactivate: () => hub.sessions.deactivate('bob-agent', doer),
+      activate: () => hub.sessions.activate('bob-agent', doer, 'active'),
+      closesAtWork: () => hub.sessions.close('bob-agent', doer),
       assign: () => {
         const to = pick(4) === 0 ? 'carol-agent' : 'bob-agent';
         hub.tasks.service.act(id, 'assign', { to }, human('alice'));
@@ -184,7 +195,10 @@ async function play(seed: number, steps: number, seen: { cameBack: number; under
       if (now?.ended === null) touched.delete(x.t);
     });
     if (pick(3) > 0) await settle();
-    for (const x of tasks) onlyOne(x);
+    for (const x of tasks) {
+      onlyOne(x);
+      seenTo(x);
+    }
   };
   /** Whoever took a task on is the only session of the agent that may act on it. */
   const onlyOne = ({ id, t }: { id: number; t: number }) => {
@@ -198,6 +212,34 @@ async function play(seed: number, steps: number, seen: { cameBack: number; under
       .filter((s) => hub.handOvers.mayAct('bob-agent', s, t) === null);
     seen.underWay += 1;
     expect(may, `who may act: ${seed} ${log.join(', ')}`).toEqual([row.session_id]);
+  };
+
+  /** The window was told since then that the task is its own again, or got it anew. */
+  const told = (t: number, since: string) =>
+    db.get(
+      `SELECT 1 FROM messages WHERE thread_id = $t AND created_at >= $since
+         AND recipients = '["bob-agent"]'
+         AND (body LIKE 'This thread needs you again%' OR json_extract(refs, '$.action') = 'assign')`,
+      { t, since },
+    ) !== undefined;
+  /** That session is open and may act on the thread's task. */
+  const mayGoOn = (t: number, session: string | null) =>
+    hub.sessions.openSessions('bob-agent').some((s) => s.id === session) &&
+    hub.handOvers.mayAct('bob-agent', session ?? '', t) === null;
+  /**
+   * A task whose session stopped, and that nobody took since, is with an open session that may act on it,
+   * or the window was told after that.
+   */
+  const seenTo = ({ id, t }: { id: number; t: number }) => {
+    const facts = hub.tasks.service.handOverFacts(id);
+    const last = repo.last('bob-agent', t);
+    if (!last?.taken_at || facts?.terminal || facts?.assignee !== 'bob-agent') return;
+    const activated = last.ended === 'taken' && !last.stopped;
+    if (last.ended !== null && last.ended !== 'gone' && !activated) return;
+    const has = last.ended === null ? last.session_id : hub.sessions.ownerOf(t, 'bob-agent');
+    if (activated) seen.activated += 1;
+    const ok = mayGoOn(t, has) || told(t, last.ended_at ?? '');
+    expect(ok, `waits unseen: ${seed} ${log.join(', ')}`).toBe(true);
   };
 
   const [first] = tasks;
@@ -216,19 +258,21 @@ async function play(seed: number, steps: number, seen: { cameBack: number; under
   }
   (hub.handOvers as HandOversService).tick();
   await settle();
+  for (const x of tasks) seenTo(x);
   const lost = words.filter((id) => !pushed.has(id));
   expect(lost, `lost: ${seed} ${log.join(', ')}`).toEqual([]);
 }
 
 describe('whatever happens to the sessions of an agent', () => {
-  it.each([1, 2, 4, 5, 6, 7, 8, 10])(
+  it.each([1, 3, 4, 5, 6, 7, 8, 9, 11])(
     'no two may act on a task that one of them took on, and no message is lost (%i)',
     async (seed) => {
       // How often what this test is about happened.
-      const seen = { cameBack: 0, underWay: 0 };
+      const seen = { cameBack: 0, underWay: 0, activated: 0 };
       for (let game = 0; game < 12; game += 1) await play(seed * 1000 + game, 40, seen);
       expect(seen.cameBack).toBeGreaterThan(0);
       expect(seen.underWay).toBeGreaterThan(10);
+      expect(seen.activated).toBeGreaterThan(0);
     },
     30_000,
   );

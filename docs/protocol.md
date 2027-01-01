@@ -533,7 +533,8 @@ word, so that "stop" reaches the one doing the work.
   goes at once, one for each such word.
 - Before each new one the hub has the window drop the last, so never two are on their way. A pointer that is
   not read within `handOver.returnMinutes` (a pause doesn't count) goes again in the same way, except the one
-  that says the task is over. The task is not taken away for it. One not read when the session goes away goes again, as it is, once the session is back.
+  that says the task is over. The task is not taken away for it. One not read when the session goes away goes
+  again, as it is, once the session is back.
 - `notNow: true` on the window's ack keeps the hand-over, and the next tick tries again. Any other refusal
   ends it as `refused`.
 - While the session is away its messages wait for it.
@@ -558,13 +559,22 @@ and the others read one fixed line: "The session doing this has closed; this wai
   a new one, `by: "hub"`, is its own. It owns the thread too. While the hand-over is open that alone decides
   what reaches it. The thread goes with the hand-over when that ends as `declined`, `external`, `gone` or
   `over`, so that everything that waits goes to the window. When it ends as `refused` or `level`, the session
-  keeps the thread, as after an ordinary `take`, and nobody is told that it waits.
+  keeps the thread, as after an ordinary `take`, and nobody is told that it waits. All of this holds too for the
+  session its conversation came back as.
+- Outside text ends this hand-over as it ends the window's, though the owner typed `take`. Another `take` after
+  that works like the first: it makes a new hand-over.
 - It is an ordinary `take`, with no new hand-over, when the level or `atMost` is below `work`, when the
   session's plugin is older than 0.11.0, and when the task is finished or somebody else's.
 - So it is for the window or any other active session: the open hand-over ends, and the task is that session's.
 
 When the session doing a task is activated, its hand-over ends as `taken` and the thread is its own: nobody
-is told, and the window doesn't begin it.
+is told, and the window doesn't begin it. If it closes or is deactivated while it still has the thread and the
+task is this agent's and unfinished, the window and the others are told as above. After a deactivate, where no
+session has closed, the others read "This task waits for <owner> now.", and the session may act on the task
+again only after `session.take`. A reopened conversation goes on with the task as above, by a hand-over that is
+open again, but not after a deactivate. If the active session was only away, the reopened one has the task at
+once and nobody is told. Of a task an active session took with `session.take`, or was never handed, nobody is
+told when it closes.
 
 A session may be handed another task before it has read that the first went to somebody else. If that first
 one then comes back to this agent, its hand-over ends (`over`) and it is the window's, with all that waits

@@ -75,12 +75,20 @@ export interface HandOvers {
    */
   sessionsChanged(): void;
   /**
-   * The agent's private session `from` closed and is back as `to`, in the transaction that opened
-   * it: it knows the words it was given, so what was handed to it stays its own. A task it had taken
+   * The agent's session `from` closed and is back as the private one `to`, in the transaction that
+   * opened it: it knows the words it was given, so what was handed to it stays its own. A task it had taken
    * on goes on there, unless somebody else may have begun it since. Nothing more follows to it by
-   * the rest: the window chooses anew.
+   * the rest: the window chooses anew. Returns the threads of the tasks that go on and were taken with
+   * `take`, which are to be the new session's own. `tasksOnly`, for one that was active to the end
+   * and may only be away: nothing but the tasks it did.
    */
-  resumed(agentId: string, from: string, to: string): void;
+  resumed(agentId: string, from: string, to: string, tasksOnly: boolean): number[];
+  /**
+   * The session was active and has these threads no longer, because it closed or was deactivated. Of a
+   * task it was handed before, and did as its own since, the window and the thread are told as if the
+   * hand-over ended now. In the transaction that released them, after it did.
+   */
+  left(agentId: string, sessionId: string, threadIds: readonly number[]): void;
   /**
    * Whether the session may only answer in the thread and do nothing else for it, because a
    * teammate's words wait there. Never while `handOver.level` is `off`. Ask before a read is noted.

@@ -19,13 +19,14 @@ export interface BackFacts {
 
 /**
  * For a task the session had taken on. Still open, its hand-over simply goes on. Ended because the
- * session closed, only while nobody else may have begun the work since: another session of the agent
+ * session closed, or was activated and did it as its own (`taken`) until it closed, only while nobody else may have begun the work since: another session of the agent
  * spoke, acted or took the thread (`stopped`), or the task was given to this agent anew. Nor once
  * outside text came: that would have ended it, and never goes before a private session.
  */
 export function goesOn(row: HandOverRow, { last, task, level, said }: BackFacts): boolean {
   if (row.ended_at === null) return true;
-  if (row.ended !== 'gone' || row.stopped || last?.id !== row.id) return false;
+  if (row.ended !== 'gone' && row.ended !== 'taken') return false;
+  if (row.stopped || last?.id !== row.id) return false;
   if (!task || isOver(row, task) || levelEnds(row, level)) return false;
   if ((assignment(said)?.seq ?? 0) > row.message_seq) return false;
   const since = Date.parse(row.created_at);

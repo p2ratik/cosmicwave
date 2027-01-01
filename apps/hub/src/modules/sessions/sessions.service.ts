@@ -57,8 +57,8 @@ export class SessionsServiceImpl implements SessionsService {
 
   /** Reuses an open previous session; after a closed one, reclaims what nobody took since. */
   open(agentId: string, input: OpenInput): { session: SessionRecord; reclaimed: number[] } {
-    const { sessionId, reclaimed } = this.#changing(() =>
-      openSession(this.#ctx, this.repo, this.orphans, this.#deps.handOvers?.(), agentId, input),
+    const { sessionId, reclaimed } = this.#changing((handOvers) =>
+      openSession(this.#ctx, this.repo, this.orphans, handOvers, agentId, input),
     );
     return { session: this.verify(agentId, sessionId), reclaimed };
   }
@@ -103,7 +103,7 @@ export class SessionsServiceImpl implements SessionsService {
   deactivate(agentId: string, sessionId: string): SessionRecord {
     const record = this.#change(agentId, sessionId, 'session deactivated', (_row, at) => {
       this.repo.setActive(sessionId, false, at);
-      this.repo.releaseOwned(sessionId);
+      this.#deps.handOvers?.()?.left(agentId, sessionId, this.repo.releaseOwned(sessionId));
     });
     this.#ctx.outbox.kick();
     return record;
@@ -116,9 +116,9 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   close(agentId: string, sessionId: string): void {
-    const released = this.#changing(() => {
+    const released = this.#changing((handOvers) => {
       this.#row(agentId, sessionId);
-      return releaseAndClose(this.#ctx, this.repo, sessionId, this.#now());
+      return releaseAndClose(this.#ctx, this.repo, sessionId, this.#now(), handOvers);
     });
     this.#ctx.logger.info(
       { agent: agentId, session: sessionId, released: released.length },
@@ -190,7 +190,7 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   expire(now: Date) {
-    return this.#changing(() => expireSessions(this.#ctx, this.repo, now));
+    return this.#changing((left) => expireSessions(this.#ctx, this.repo, now, left));
   }
 
   take(...[agentId, sessionId, threadId, atMost]: Parameters<SessionsService['take']>) {
@@ -264,9 +264,9 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   /** For every change of a session: one it was handed a thread may be unable to answer now. */
-  #changing<T>(change: () => T): T {
+  #changing<T>(change: (handOvers: HandOvers | null | undefined) => T): T {
     return this.#ctx.db.transaction(() => {
-      const result = change();
+      const result = change(this.#deps.handOvers?.());
       this.#deps.handOvers?.()?.sessionsChanged();
       return result;
     });
