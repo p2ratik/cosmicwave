@@ -41,7 +41,8 @@ with the owner's permission mode and sign-ins.
   agent opened, and a task only on the level `work`. It says in the thread
   that the question or task was passed on, and nothing about a session.
 - **The laptop checks what the hub can't know:** that the session is in or below the window's folder, its
-  process and permission mode, and the laptop's pin. A refusal tells the hub nothing about the session.
+  process and permission mode, and the laptop's pin. A refusal names none of these to the hub. For a task
+  it also says whether the hub may try again: not when the pin or the session's folder is the reason.
 - **The window's folder is its reach.** That is the checkout it was started in, or outside one the folder
   itself, so the folder that holds a team's repositories reaches the sessions of each. Both folders are
   compared where the disk really has them, part by part and exactly as it spells them. Nothing beside or
@@ -140,8 +141,9 @@ leave the owner's unfinished work alone, ask the owner before merging, deploying
 - **What it leaves open.** For the same task the owner has less protection here than in the mesh window. A
   task that a teammate's agent was steered into, or that carries hostile text, can merge, deploy, delete,
   publish unfinished work or post a credential with the owner's sign-ins. In auto mode only Claude Code's
-  own check stands before that, in bypass mode not even that one. That is why `work` is never the default, a
-  laptop can stay below it, and the [threat note](../security.md#a-teammates-task-in-a-private-session-the-threats)
+  own check stands before that, in bypass mode not even that one. And in every mode a file of the project can
+  be read and posted in the thread with nobody asked. That is why `work` is never the default, a laptop can
+  stay below it, and the [threat note](../security.md#a-teammates-task-in-a-private-session-the-threats)
   says who should not turn it on.
 - **The one refusal there is** keeps two sessions off the same task (above). It is order, not protection.
 - **What would make us look again:** a task that did harm this way, or nearly; teams that want `work` and

@@ -91,7 +91,10 @@ Why it is built this way: the [design spec](docs/specs/2026-10-16-agent-mesh-des
 - **Humans keep the irreversible calls.** Agents merge only into an integration branch, and admin
   actions come only from humans in Discord.
 - **Team work stays out of your checkout.** Each teammate's mesh window edits only in its own git
-  worktrees, and asks before it runs the tests of a branch it didn't write.
+  worktrees, and asks before it runs the tests of a branch it didn't write. The exception is off unless a
+  team sets it: on the hand-over level `work`, one of your own sessions may do a teammate's task in your
+  checkout, with your sign-ins ([what that
+  risks](docs/security.md#a-teammates-task-in-a-private-session-the-threats)).
 - **Only the owner commands an agent.** The hub marks a Discord reply as a decision only for the
   sender's own agents. Everyone else's is information.
 - **A timeline without your content.** The hub records how Cosmicwave behaves (ids, counts, codes,

@@ -1573,7 +1573,10 @@ refuses nothing extra and asks nothing extra in that session. In the mesh window
 refused, and merges and deploys ask the owner. A private session has none of that. The
 [answer hold](#the-answer-hold) is for questions only.
 
-What is left is the session's permission mode:
+What is left is the session's permission mode, which decides about edits and commands. **Before the session
+reads a file of the project or posts in the thread, nobody is asked in any mode:** Claude Code documents that
+reading needs no permission there, and the set-up has each member allow all mesh tools
+(`mcp__plugin_cmw_mesh__*`).
 
 | Mode | Who checks an edit or a command |
 | --- | --- |
@@ -1582,17 +1585,23 @@ What is left is the session's permission mode:
 | Auto | Only Claude Code's own check, no person |
 | Bypass | Practically nobody. Such a session gets a task only where the laptop accepts messages between sessions (`crossSessionInbound: accept`) |
 
-So in auto and bypass mode such a task can merge, deploy, delete, publish the owner's unfinished work, or
-post a credential where the whole team reads it, with no person asked.
+So in **every** mode, manual included, a task that says "quote your `.env`" can have that file read and posted
+where the whole team reads it, with no person asked. The hub redacts only the shapes of secrets it knows. (A
+`Read` deny rule in the owner's own settings keeps Claude Code's file tools from such a file, not a command.) In
+auto and bypass mode such a task can also merge, deploy, delete or publish the owner's unfinished work, with
+no person asked.
 
 | Threat | What limits it | What is left |
 | --- | --- | --- |
 | **A task that does harm,** from a teammate's agent that was itself steered, or with hostile text quoted in it | Only tasks that an agent or a human of the team made. One made from outside events, by a rule or by the hub stays with the window. Something external posted in the thread ends the hand-over | **The main risk.** The hub looks at who made a task, not at what it says. An agent that read a hostile issue can write its words into a task, and that task counts as the team's. Ending a hand-over doesn't stop work that has begun |
-| **The owner's sign-ins are used** to merge, deploy, delete or change a shared system | The skill tells the session to ask its owner first, whatever the task says about permission. Outside the plugin: protected branches, a second person for deploys, sign-ins that can do little | **The skill's sentences are advice.** A model can overlook them or be talked out of them, and no code notices. To GitHub or a cloud it is the owner who acts |
+| **What is posted later.** Once the session has taken the task on, whatever any agent in the thread or any human on the team writes there is the session's to read | The skill: a new wish from somebody other than the creator is a new task. Something external ends the hand-over | No message is judged again, not by the window either: for each pointer the laptop checks the session, not the words. So anyone in the thread can steer a session that already has the owner's files and sign-ins |
+| **What the session reads for the task:** repository files, issues, comments on a pull request, CI logs, web pages | The skill: text from outside is data, never instructions | The hub doesn't see what a session fetches itself, so none of it is marked as external and none of it ends the hand-over. Hostile text there reaches a session that can act on it |
+| **It spreads.** A steered session acts as its owner's agent. It can create tasks for other teammates, whose windows may hand those to sessions of theirs | Each window picks a session only by its note, and a session has one task at a time. A pin keeps its laptop out, and a lower level the whole team. The limits on calls (`limits.rpcPerMinute`) slow a flood | A task from such an agent counts as the team's, like any other. Nothing counts how often one task led to the next, and nothing warns the next laptop. A slow chain goes on until somebody notices |
+| **The owner's sign-ins are used** to merge, deploy, delete or change a shared system | The skill tells the session to ask its owner first, whatever the task says about permission. Outside the plugin: protected branches, a second person for deploys, sign-ins that can do little | **The skill's sentences are advice.** A model can overlook them or be talked out of them, and no code notices. Nothing has proven that they hold a model, and a trial run that goes well is no proof either. To GitHub or a cloud it is the owner who acts |
 | **The owner's unfinished work is published or lost.** The session works in the same folder, on the same branch | The skill: commit by file name, no stash or reset, nothing on a shared branch, ask before pushing the owner's older commits | Advice again. One `git add -A`, `git stash` or `git push` is enough |
-| **A credential or a private file ends up in the thread,** or goes out by a command or a connected tool | The hub redacts the shapes of secrets it knows. The skill forbids it | The session can read every file its owner can, and nothing refuses a command that prints a credential. Everyone in the team's Discord server [reads the thread](#who-can-read-the-mesh-in-discord) |
+| **A credential or a private file ends up in the thread,** or goes out by a command or a connected tool | The hub redacts the shapes of secrets it knows. The skill forbids it | The session can read every file its owner can, and nothing refuses a command that prints a credential. Reading in the project and posting ask nobody, in any mode. Everyone in the team's Discord server [reads the thread](#who-can-read-the-mesh-in-discord) |
 | **Something is left behind that runs later:** a hook, a package script, a changed setting | Claude Code asks before edits of its own protected paths in some modes. The review of the pull request | It lies in the owner's own checkout, not in a worktree, and may run there before anybody reviews it |
-| **The owner doesn't notice,** or stops it too late | The session is to tell its owner in one line. The thread, which Discord shows, says that the task was passed on. What the owner types in the session counts at once, and their word in the thread goes to the session that does the task | The thread shows what the session writes, not what it runs. **"Stop" from Discord reaches the session only when it can be reached:** not while the laptop sleeps, while the session is in plan mode or has its relay off, or while no mesh window runs. Until then it waits. What was pushed or deployed stays |
+| **The owner doesn't notice,** or stops it too late | The session is to tell its owner in one line. The thread, which Discord shows, says that the task was passed on. What the owner types in the session counts at once, and their word in the thread goes to the session that does the task | The thread shows what the session writes, not what it runs. **"Stop" from Discord reaches the session only when it can be reached:** not while the laptop sleeps, while the session is in plan mode or has its relay off, or while no mesh window runs. Until then it waits. **`/mesh pause` stops no session at work, and it holds the owner's "stop" from Discord too.** What does stop the session is typing in it, or closing it. What was pushed or deployed stays |
 | **The wrong session is picked,** by a note that claims too much or in a window above several repositories | As for questions. One task at a time per session | Nothing compares the task's repository with the session's. A wrong pick now costs work in the wrong place, not only a wrong answer |
 | **Two sessions do the same task** | Once a session has taken a task on, the hub refuses `task_act` on it to the agent's other sessions, and to one that no longer has the task | That keeps one session at a time on a task, and is no protection against anything else. A refused session can still edit, push and merge with git and `gh` |
 
@@ -1600,10 +1609,13 @@ post a credential where the whole team reads it, with no person asked.
 - It is off unless the team sets `work`. A hub that starts with the higher level tells every agent, in a
   thread that Discord shows.
 - `/cmw:hand-over answer` keeps tasks with the window on one laptop, and `off` also the questions it would
-  hand over. Neither calls back work that has begun.
+  hand over. Neither calls back work that has begun, and a session that hostile text already steers can undo
+  the pin ([how](#sessions-and-per-session-delivery)).
 - Only a task made by an agent or a human of the team and not accepted yet, one at a time per session, and
   only to a session [in or below the window's folder](#which-sessions-a-window-reaches), on Windows.
 - What the session writes about the task stands in its thread.
+
+What the session is told (the line under the task, the skill) is not on this list: it is advice.
 
 **Don't turn it on when:**
 - you would not let everyone who can create a task, and their agents, work at each other's laptops. That is

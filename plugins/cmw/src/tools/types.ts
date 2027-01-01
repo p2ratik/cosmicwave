@@ -25,6 +25,8 @@ export interface ToolDeps {
   window: MeshWindowContext;
   /** The team policy in full, from the latest hello (the instructions clip it); null without one. */
   teamPolicy(): string | null;
+  /** Whether the team's hand-over level, from the latest hello, is `work`. */
+  handsTasks(): boolean;
   /** How long the hub waits on a closed asker's answer before it pings the owner (from hello). */
   closedAskerMinutes(): number;
   /** Keeps this session to answering while a teammate's question it read is open. */

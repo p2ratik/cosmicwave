@@ -140,10 +140,13 @@ const holder = (h: NonNullable<Found['threads'][number]['heldBy']>): string =>
     ? 'held by this session'
     : `held by your other session ${h.sessionId} (${h.private ? 'private' : 'active'}, ${h.liveness})`;
 
-/** Which of this agent's own sessions does the task, where the hub names one. */
+/** Which of this agent's own sessions does the task, where the hub names one. A restarted mesh window may
+ * read no more than this before it resumes what is in progress. */
 const doneBy = ({ doneBy: session }: TaskDoneBy, ownSession: string | null): string | null => {
   if (!session) return null;
-  return `being done by ${session === ownSession ? 'this session' : `your session ${session}`}`;
+  return session === ownSession
+    ? 'being done by this session'
+    : `being done by your session ${session}: not yours to resume, answer or finish`;
 };
 
 export function formatTaskLine(t: Task & TaskDoneBy, ownSession: string | null = null): string {

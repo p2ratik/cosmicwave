@@ -188,12 +188,16 @@ describe("the skill: a teammate's task handed over (level work)", () => {
     expect(steps).toContain('on which branch');
     expect(steps).toContain('never `task_act(decline)`');
     expect(steps).toContain('In plan mode');
+    expect(steps).toContain('If that line is gone before the task is finished');
   });
 
   it("keeps its human's branch, files and unpushed commits out of it", () => {
     expect(steps).toContain('Stay on the branch you are on');
     expect(steps).toContain('commit nothing there: ask your human or decline');
     expect(steps).toContain("`git commit -m '…' -- <files>`");
+    expect(steps).toContain('`git status` before your first edit');
+    expect(steps).toContain('a moved one both its names');
+    expect(steps).toContain('`task_act(unblock)`');
     expect(steps).toContain('no stash, reset, restore or checkout');
     expect(steps).toContain('leave it uncommitted, `task_act(block)`');
     expect(steps).toContain('were never pushed: ask them');

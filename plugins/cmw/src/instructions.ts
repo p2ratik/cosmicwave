@@ -3,6 +3,7 @@ import { ANSWER_ONLY_RULE } from './hook/prompt';
 import { oneLine } from './inbox/render';
 import { reclaimedLines } from './resume/conversation';
 import { DECIDES_RULE } from './window/rules';
+import { WINDOW_TASKS } from './window/tasks';
 
 export interface InstructionsInput {
   agentId: string | null;
@@ -41,7 +42,6 @@ const WINDOW_OPT_IN =
 /** Claude Code truncates MCP server instructions beyond this many characters. */
 export const MAX_INSTRUCTIONS = 4096;
 
-/** The mesh window's rules go by this line too (window/rules.ts). */
 const TASKS =
   " The team's hand-over level is work: the window may also hand it a teammate's task, which it then does itself.";
 
@@ -61,6 +61,10 @@ const protocol = (
 - escalate(question, to?) pings a human in Discord; use it before anything risky or irreversible.`;
 
 type Hello = RpcResult<'session.hello'>;
+
+/** Whether the mesh window may hand tasks over too. An older hub names no level. */
+export const handsTasks = (hello: Hello | null): boolean =>
+  hello?.policy.handOver?.level === 'work';
 
 /** The hub's names are outside text: each is shown as one plain, capped line (`oneLine`). */
 const identityLine = ({ self, mesh }: Hello) =>
@@ -90,6 +94,12 @@ function levelLine({ policy }: Hello): string | null {
 export const meshFacts = (hello: Hello | null): string =>
   hello ? [identityLine(hello), gitLine(hello), levelLine(hello)].filter(Boolean).join('\n') : '';
 
+/** What this session takes part in. */
+function optInLines({ meshWindow, agentId }: InstructionsInput, tasks: boolean): string[] {
+  if (meshWindow) return tasks ? [WINDOW_OPT_IN, WINDOW_TASKS] : [WINDOW_OPT_IN];
+  return agentId ? [OPT_IN, fromWindow(agentId, tasks)] : [OPT_IN];
+}
+
 /** The MCP `instructions` string Claude Code shows the model when the plugin connects. */
 export function buildInstructions(input: InstructionsInput): string {
   if (input.unenrolled) return UNENROLLED;
@@ -102,10 +112,8 @@ export function buildInstructions(input: InstructionsInput): string {
   }
   // Session state goes first: anything past MAX_INSTRUCTIONS is cut off by Claude Code.
   const parts: string[] = [];
-  const tasks = input.hello?.policy.handOver?.level === 'work';
-  const optIn = input.meshWindow
-    ? [WINDOW_OPT_IN]
-    : [OPT_IN, ...(input.agentId ? [fromWindow(input.agentId, tasks)] : [])];
+  const tasks = handsTasks(input.hello);
+  const optIn = optInLines(input, tasks);
   if (input.hello) {
     const { unreadThreads, reclaimed } = input.hello;
     parts.push(identityLine(input.hello), ...optIn);
@@ -119,7 +127,7 @@ export function buildInstructions(input: InstructionsInput): string {
         }`,
       );
     }
-    parts.push(protocol(tasks), gitLine(input.hello));
+    parts.push(protocol(tasks && !input.meshWindow), gitLine(input.hello));
     const used = parts.join('\n\n').length + '\n\nTeam policy:\n'.length;
     const budget = MAX_INSTRUCTIONS - used;
     parts.push(`Team policy:\n${clip(input.hello.policy.instructions, budget, input.meshWindow)}`);
@@ -127,7 +135,7 @@ export function buildInstructions(input: InstructionsInput): string {
     parts.push(
       `You are ${input.agentId ?? 'an agent'} on the mesh. The hub was unreachable when this session started; the tools work once it is back.`,
       ...optIn,
-      protocol(tasks),
+      protocol(false),
     );
   }
   return parts.join('\n\n');

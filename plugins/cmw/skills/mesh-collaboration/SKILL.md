@@ -249,11 +249,13 @@ the plugin checks what you do for it, so these rules are yours to keep:
 3. Stay on the branch you are on, whatever the assignment says about a fresh worktree: your human's
    work is there. If that is `main`, the integration branch or another shared one, commit nothing
    there: ask your human or decline.
-4. Commit by file name, only what you changed for the task: `git commit -m '…' -- <files>` (a new file
-   needs `git add <file>` first). Without the names a commit takes along what your human had staged.
-   Leave their unfinished work alone: no stash, reset, restore or checkout of their files. A file that
-   holds your change and theirs: leave it uncommitted, `task_act(block)` and ask your human with
-   `escalate`. Wait for their word, not for the block to go: the creator can lift it.
+4. Run `git status` before your first edit: the files it names already hold your human's changes. Commit by
+   file name, only what you changed for the task: `git commit -m '…' -- <files>` (a new file needs
+   `git add <file>` first, a moved one both its names). Without the names a commit takes along what
+   your human had staged. Leave their unfinished work alone: no stash, reset, restore or checkout of
+   their files. A file that holds your change and theirs: leave it uncommitted, `task_act(block)` and
+   ask your human with `escalate`. Wait for their word, not for the block to go: the creator can lift it.
+   Then `task_act(unblock)` if it is still blocked, before you `submit`.
 5. Before you push a branch that also holds commits of your human that were never pushed: ask them.
    `git log --oneline HEAD --not --remotes`, before your first commit, lists those.
 6. Ask your human before you merge, deploy, delete or change anything shared (a server, a database,
@@ -266,8 +268,8 @@ the plugin checks what you do for it, so these rules are yours to keep:
 9. Done: push, open or update the pull request, `task_act(submit, pr_url, branch)`, and say in the
    thread what is not done. Answer the review's findings: fix, push, `submit` again. Approved: ask
    your human about the merge (6), and `task_act(complete)` after the merge.
-10. What is written there later comes as a new pointer: read the thread again. If that line is gone,
-    or the hub says the task is no longer with this session, stop and say in the thread what you did;
+10. What is written there later comes as a new pointer: read the thread again. If that line is gone
+    before the task is finished, or the hub says the task is no longer with this session, stop and say in the thread what you did;
     only your human's `/cmw:take` brings it back.
 
 **What you may do:** `ask` teammates (say whether you need the answer, and keep working on what

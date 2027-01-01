@@ -22,10 +22,20 @@ async function shown(more: object) {
 it('names the session that does a task, in the list and in the task', async () => {
   const [list, one] = await shown({ doneBy: OTHER });
   const [plainList, plainOne] = await shown({});
-  expect(list).toBe(`${plainList} · being done by your session ${OTHER}`);
-  const line = `being done by your session ${OTHER}`;
+  const mark = `being done by your session ${OTHER}: not yours to resume, answer or finish`;
+  expect(list).toBe(`${plainList} · ${mark}`);
+  const line = mark;
   expect(one.split('\n').filter((l) => l !== line)).toEqual(plainOne.split('\n'));
   expect(one.split('\n')).toContain(line);
+});
+
+// Its rules tell it to resume each task in progress, and they know nothing of hand-overs.
+it('tells a restarted mesh window that only lists its tasks', async () => {
+  const { deps } = fakeHub({ 'task.list': { tasks: [task({ doneBy: OTHER })] } });
+  deps.window = { ...deps.window, state: 'verified' };
+  const list = text(await callTool('task_list', {}, deps));
+  expect(list).toContain('[in_progress]');
+  expect(list).toContain('not yours to resume');
 });
 
 it('says so when it is the session that asks', async () => {

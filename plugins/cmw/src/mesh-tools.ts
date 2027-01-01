@@ -3,6 +3,7 @@ import type { Logger } from '@cosmicwave/common';
 import { meshHome } from '@cosmicwave/common/mesh-home';
 import { isAtLeast } from '@cosmicwave/common/version';
 import { CLOSED_ASKER_DEFAULT_MINUTES } from '@cosmicwave/protocol';
+import { handsTasks } from './instructions';
 import { relayDeps } from './relay/relay-deps';
 import type { WindowRelayDeps } from './relay/window-relay';
 import { ownersTurn, readClaudeSession } from './resume/claude-session';
@@ -61,6 +62,7 @@ function toolDeps(
     listening: session.listening.promise,
     window: session.window,
     teamPolicy: () => session.hello?.policy.instructions ?? null,
+    handsTasks: () => handsTasks(session.hello),
     closedAskerMinutes: () =>
       session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
     hold: answerHold({

@@ -446,8 +446,10 @@ team's admin sets it, and then the hub tells every agent. A task that a teammate
 nobody has accepted yet can go to your open session that knows the code. That session does it itself: it
 changes files in the folder you work in, on the branch you are on, with your permissions and sign-ins, and
 the plugin asks nothing extra and refuses nothing extra there. It tells you in one line that it has a
-teammate's task, and posts what it does in the task's thread. To stop it, type in that session, or write in the
-thread. `/cmw:take <task>` in another session moves the task there. To keep tasks with your window on this
+teammate's task, and posts what it does in the task's thread. To stop it, type in that session or close it.
+From Discord, write "stop" in the thread or have the task cancelled. Nobody else's "stop" counts, and yours
+arrives only when the session can be reached: not while the laptop sleeps, no mesh window runs or the mesh is
+paused. `/cmw:take <task>` in another session moves the task there. To keep tasks with your window on this
 laptop, type `/cmw:hand-over answer` (below). Read
 [what can go wrong](security.md#a-teammates-task-in-a-private-session-the-threats) first, above all if you run
 sessions in auto or bypass mode.
