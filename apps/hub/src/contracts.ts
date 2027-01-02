@@ -3,33 +3,34 @@
  * each other's internals or tables. Internal ids are integers; protocol ids
  * (`thr-12`, `task-42`, `plan-7`) are produced only at the edges.
  */
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type {
-  DeliveryClass,
   DeliveryMode,
   HubEvent,
   IngestEvent,
   MemberRecord,
-  MeshMessage,
-  MessageKind,
-  MessageRefs,
   ParticipantKind,
   PeerInfo,
   Plan,
   PresenceStatus,
-  ReplyStatus,
   RpcMethodName,
   RpcParams,
   RpcResult,
-  SessionDelivery,
   SessionSummary,
   TaskDetail,
-  ThreadKind,
-  ThreadSummary,
   Trust,
 } from '@cosmicwave/protocol';
-import type { SessionsService, ThreadOwner } from './sessions.contracts';
 
-/** The sessions module's and the outbox's contracts have their own files, to keep this one small. */
+/** Hand-overs, messaging, sessions and the outbox have their own files, to keep this one small. */
+export type { Below, HandOvers, ReadHandOvers } from './hand-overs.contracts';
+export type {
+  CreateThreadInput,
+  MessagingService,
+  PostInput,
+  PostResult,
+  Said,
+  ThreadRecord,
+} from './messaging.contracts';
 export type { Outbox } from './outbox.contracts';
 export type { OpenInput, SessionRecord, SessionsService, ThreadOwner } from './sessions.contracts';
 
@@ -88,12 +89,21 @@ export interface HubModule<S> {
 
 // ---------------------------------------------------------------- control
 
+export interface KeptLevel {
+  level: HandOverLevel;
+  /** The id of the message that told the agents of this level; null when none did. */
+  notice: string | null;
+}
+
 export interface ControlService {
   isPaused(): boolean;
   pausedReason(): string | null;
   pause(by: string, reason: string | null): void;
   /** Returns how many held deliveries were released. */
   resume(by: string): number;
+  /** The hand-over level the hub last ran with; null when none was kept. */
+  handOverLevel(): KeptLevel | null;
+  setHandOverLevel(kept: KeptLevel): void;
   setRef(system: string, entityType: string, entityId: string, ref: string): void;
   getRef(system: string, entityType: string, entityId: string): string | null;
   findRef(system: string, ref: string): { entityType: string; entityId: string } | null;
@@ -126,92 +136,6 @@ export interface PresenceService {
   setSessionReader(reader: (agentId: string) => SessionSummary[]): void;
   /** Wired once the sessions module exists: how work reaches an agent now (`reach`). */
   setReadyReader(reader: (agentId: string) => DeliveryMode | null): void;
-}
-
-// ---------------------------------------------------------------- messaging
-
-export interface ThreadRecord {
-  id: number;
-  kind: ThreadKind;
-  subject: string;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  depth: number;
-  parentId: number | null;
-  taskId: number | null;
-  planId: number | null;
-  status: 'open' | 'closed';
-  messageCount: number;
-}
-
-export interface CreateThreadInput {
-  kind: ThreadKind;
-  subject: string;
-  createdBy: string;
-  participants: string[];
-  parentThreadId?: number | null;
-  taskId?: number | null;
-  planId?: number | null;
-}
-
-export interface PostInput {
-  threadId: number;
-  /** Participant id, or the hub's own service id for system notices. */
-  senderId: string;
-  kind: MessageKind;
-  body: string;
-  status?: ReplyStatus | null;
-  trust?: Trust;
-  refs?: MessageRefs;
-  /**
-   * Recipients. Omitted: every thread participant except the sender.
-   * An explicit empty array stores the message (history, feed) but delivers to nobody.
-   */
-  to?: string[];
-  /** Whether explicit recipients join the thread (default true). Board announcements pass false. */
-  addToThread?: boolean;
-  /** Hub-generated messages skip rate limits and dedup. */
-  system?: boolean;
-  /** One class for every recipient, or a function picking each one's; default `action`. */
-  deliveryClass?: DeliveryClass | ((recipientId: string) => DeliveryClass);
-}
-
-export interface PostResult {
-  message: MeshMessage;
-  deliveredTo: string[];
-  held: boolean;
-}
-
-export interface MessagingService {
-  /** The hub's own sender id for system messages. */
-  readonly hubId: string;
-  createThread(input: CreateThreadInput): ThreadRecord;
-  /** Stores, redacts, enforces limits, enqueues deliveries and the feed event. Sync (DB only). */
-  post(input: PostInput): PostResult;
-  addParticipants(threadId: number, participantIds: string[]): void;
-  participants(threadId: number): string[];
-  closeThread(threadId: number, by: string): ThreadSummary;
-  thread(threadId: number): ThreadRecord;
-  /** The thread's first message, null while it has none. */
-  opening(threadId: number): MeshMessage | null;
-  summary(threadId: number): ThreadSummary;
-  linkThread(threadId: number, link: { taskId?: number; planId?: number }): void;
-  /** Threads with unread messages for this participant. */
-  unreadThreadCount(participantId: string): number;
-  /** Advances the participant's read cursor past each message (unknown ids are skipped). */
-  markRead(participantId: string, messageIds: string[]): void;
-  /** Whether the participant's read cursor is at or past the message (seen through inbox or thread). */
-  isRead(participantId: string, messageId: string): boolean;
-  /** Client-driven: marks read only the messages addressed to the agent; other ids are ignored. */
-  markSeen(agentId: string, messageIds: string[]): void;
-  unreadStatusBefore(agentId: string, messageId: string, limit: number): SessionDelivery[];
-  /** The class the message was stored with for this participant (`action` unless status). */
-  classFor(messageId: string, participantId: string): DeliveryClass;
-  /** Wired once the sessions module exists: the thread's effective owner session, or null. */
-  setOwnerReader(reader: (threadId: number, agentId: string) => ThreadOwner | null): void;
-  /** Wired likewise: what a session's inbox or thread read shows of a closed asker's thread. */
-  setReleasedReader(reader: SessionsService['readReleased']): void;
 }
 
 // ---------------------------------------------------------------- leases

@@ -10,7 +10,7 @@ import type {
 } from '@cosmicwave/protocol';
 import type { CallContext } from './contracts';
 import type { RelayTarget } from './modules/sessions/relay';
-import type { Route } from './modules/sessions/routing';
+import type { Route, RouteSession } from './modules/sessions/routing';
 
 export interface SessionRecord {
   id: string;
@@ -34,9 +34,12 @@ export interface ThreadOwner {
   liveness: 'live' | 'away';
   /**
    * An inactive session holds it only through its parent, as a teammate's question (decision 2):
-   * its read leaves the question unread; its reply claims the thread and marks it read.
+   * its read leaves the question unread; its reply claims the thread and marks it read. Also true
+   * for a thread handed to a session that does not own it, whose read leaves it unread too.
    */
   question: boolean;
+  /** The session holds the thread because it was handed to it. */
+  handedOver?: boolean;
 }
 
 /** What `session.hello` hands `open`. */
@@ -98,6 +101,8 @@ export interface SessionsService {
     threadId: number,
     handed: MeshMessage[],
   ): ReleasedMarker | null;
+  /** The agent dealt with what a closed private asker left in the thread: its owner is not pinged. */
+  decided(agentId: string, threadId: number): void;
   /** Tick: silent live sessions go away; away ones past the grace period close and release. */
   expire(now: Date): { away: number; closed: number };
   take(agentId: string, sessionId: string, threadId: number): { previous: string | null };
@@ -105,12 +110,19 @@ export interface SessionsService {
   recordClaims(call: CallContext, method: RpcMethodName, params: unknown, result: unknown): void;
   view(sessionId: string): SessionView;
   activeSessions(agentId: string): SessionSummary[];
+  /** The agent's non-closed sessions as routing sees them, private ones included. */
+  openSessions(agentId: string): RouteSession[];
   hasLiveSession(agentId: string): boolean;
   /** Whether any session of the agent is active, live and push, so routing could deliver now. */
   hasReadySession(agentId: string): boolean;
   /** How work reaches the agent now: an active, live push session, else a pull one, else null. */
   reach(agentId: string): DeliveryMode | null;
   ownerOf(threadId: number, agentId: string): string | null;
-  /** The session routing treats as owning the thread's work: its owner, its parent's, then its task's. */
+  /**
+   * The session routing treats as owning the thread's work: the one it is handed to, its owner, its
+   * parent's, then its task's.
+   */
   effectiveOwner(threadId: number, agentId: string): string | null;
+  /** `effectiveOwner`, and whether that session holds the thread by a hand-over. */
+  holder(threadId: number, agentId: string): { sessionId: string; handedOver: boolean } | null;
 }

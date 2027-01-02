@@ -1,6 +1,6 @@
 import type { Logger } from '@cosmicwave/common';
 import type { RelayAnswer, SessionDelivery, SessionRelay } from '@cosmicwave/protocol';
-import type { MessagingService, SessionsService } from '../../contracts';
+import type { HandOvers, MessagingService, SessionsService } from '../../contracts';
 import type { DeliveryPort, DeliveryReceipt } from '../../ports';
 import type { RecordHub } from '../observe/hub-event';
 import { RelayMarks, type RelayTarget } from './relay';
@@ -16,6 +16,8 @@ export interface SessionTransport {
   check(agentId: string, sessionId: string, code: string): Promise<void>;
   /** Hands the mesh window a pointer to a private session's reply; resolves with its answer. */
   relay(agentId: string, sessionId: string, relay: SessionRelay): Promise<RelayAnswer>;
+  /** Has the mesh window drop the pointers for these messages; true once all are gone. */
+  withdraw(agentId: string, sessionId: string, messageIds: string[]): Promise<boolean>;
 }
 
 /** The most unread status items of one thread that ride along with a delivery in it. */
@@ -58,6 +60,7 @@ interface Relay {
  */
 export class SessionDispatcher implements DeliveryPort {
   readonly #sessions: SessionsService;
+  readonly #handOvers: Pick<HandOvers, 'prepare'>;
   readonly #messaging: MessagingService;
   readonly #transport: SessionTransport;
   readonly #logger: Logger;
@@ -68,6 +71,7 @@ export class SessionDispatcher implements DeliveryPort {
 
   constructor(deps: {
     sessions: SessionsService;
+    handOvers: Pick<HandOvers, 'prepare'>;
     messaging: MessagingService;
     transport: SessionTransport;
     logger: Logger;
@@ -75,6 +79,7 @@ export class SessionDispatcher implements DeliveryPort {
     record?: RecordHub;
   }) {
     this.#sessions = deps.sessions;
+    this.#handOvers = deps.handOvers;
     this.#messaging = deps.messaging;
     this.#transport = deps.transport;
     this.#logger = deps.logger;
@@ -82,23 +87,19 @@ export class SessionDispatcher implements DeliveryPort {
   }
 
   async deliver(agentId: string, messages: SessionDelivery[]): Promise<DeliveryReceipt> {
-    // Already read through inbox or thread: delivered, with nothing to push, claim or mark read.
-    const alreadyRead = messages.filter((m) => this.#messaging.isRead(agentId, m.id));
-    // The owner read the thread: its next reply may wake it again.
-    for (const m of alreadyRead) {
-      this.#marks.clearThread(agentId, m.threadId);
-      this.#noted.delete(m.id);
-    }
-    const seen = alreadyRead.map((m) => m.id);
+    const seen: string[] = [];
+    let unseen = this.#unread(agentId, messages, seen);
     // No active, live session: every route would wait.
     if (!this.#sessions.hasReadySession(agentId)) {
-      this.#noSession(
-        agentId,
-        messages.filter((m) => !seen.includes(m.id)),
-      );
+      this.#noSession(agentId, unseen);
       return { delivered: seen };
     }
-    const unseen = messages.filter((m) => !seen.includes(m.id));
+    const preparing = this.#handOvers.prepare(agentId, unseen);
+    if (preparing) {
+      const held = await preparing;
+      // Meanwhile a session may have read or answered some.
+      unseen = this.#unread(agentId, unseen, seen).filter((m) => !held.has(m.threadId));
+    }
     const { routed, waiting } = this.#route(agentId, unseen);
     this.#noSession(agentId, waiting);
     // Fire and forget: a window that never answers must not hold up this flush.
@@ -144,6 +145,18 @@ export class SessionDispatcher implements DeliveryPort {
         this.#messaging.markRead(agentId, read);
       },
     };
+  }
+
+  /** Those still unread; the others join `seen`: delivered, nothing to push, claim or mark read. */
+  #unread(agentId: string, messages: SessionDelivery[], seen: string[]): SessionDelivery[] {
+    return messages.filter((m) => {
+      if (!this.#messaging.isRead(agentId, m.id)) return true;
+      // The owner read the thread: its next reply may wake it again.
+      this.#marks.clearThread(agentId, m.threadId);
+      this.#noted.delete(m.id);
+      seen.push(m.id);
+      return false;
+    });
   }
 
   /**

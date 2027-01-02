@@ -60,12 +60,16 @@ export const SessionRelay = z.object({
   messageId: z.string().regex(/^msg-[0-9A-HJKMNP-TV-Z]{26}$/),
   from: ParticipantId,
   forSession: SessionId,
+  /** Set (0.10.0 and later) when the thread was handed to `forSession`, for this long. */
+  handOver: z.object({ returnMinutes: z.number().int().positive() }).optional(),
 });
 export type SessionRelay = z.infer<typeof SessionRelay>;
 
 /**
- * What the hub publishes on `{p}.session.{agent}.{session}`. `deliver`, `check` and `relay` are
- * requests the plugin acks; `check` carries the activation code for Claude to send back.
+ * What the hub publishes on `{p}.session.{agent}.{session}`. `deliver`, `check`, `relay`
+ * and `withdraw` are requests the plugin acks; `check` carries the activation code for Claude to
+ * send back. `withdraw` (mesh windows on 0.10.0 and later only) names the messages whose hand-over
+ * ended, so that the window drops their pointers.
  */
 export const SessionInbound = z.discriminatedUnion('type', [
   z.object({
@@ -75,17 +79,26 @@ export const SessionInbound = z.discriminatedUnion('type', [
   z.object({ type: z.literal('expired') }),
   z.object({ type: z.literal('check'), code: z.string().min(1).max(20) }),
   SessionRelay,
+  z.object({
+    type: z.literal('withdraw'),
+    messageIds: z.array(SessionRelay.shape.messageId).min(1).max(100),
+  }),
 ]);
 export type SessionInbound = z.infer<typeof SessionInbound>;
 
 /**
- * Reply to a session request: ids of the messages the session took (empty for a `check` or a
- * `relay`). A relay's ack also says whether the window forwarded the pointer, and why.
+ * Reply to a session request: ids of the messages the session took (empty for a `check`, a
+ * `relay` or a `withdraw`). A relay's ack also says whether the window forwarded the pointer, and why.
  */
 export const SessionAck = z.object({
   delivered: z.array(z.string()),
   forwarded: z.boolean().optional(),
   reason: z.string().max(200).optional(),
+  /**
+   * On a `withdraw`: true once every pointer it names is dropped. False (a pointer's file was in
+   * use) or absent is not done: the hub asks again and holds that thread's messages back.
+   */
+  withdrawn: z.boolean().optional(),
 });
 export type SessionAck = z.infer<typeof SessionAck>;
 

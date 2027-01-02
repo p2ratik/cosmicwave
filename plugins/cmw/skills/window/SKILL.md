@@ -20,9 +20,15 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    configuration folder this session uses (`CLAUDE_CONFIG_DIR`, else the default `~/.claude`), and
    ask them to confirm their private sessions use the same one. If they don't, stop: they run
    `/cmw:window` in a session under that folder instead.
-3. Ask for the team folder (default "$ARGUMENTS", else the current folder). Recommend the folder
-   that holds the team's repos. Say that only a window started inside one repo can count their
-   private sessions there.
+3. Ask for the team folder (default "$ARGUMENTS", else the current folder). Say what the choice
+   decides: a window hands a teammate's question only to the user's own sessions in or below its folder,
+   and counts only those. Started inside a checkout, that is every session in that checkout. Started in
+   the folder that holds all the repos, it is every session in any of them. Say the risk of that too: a
+   question about one repo can then reach a session that works in another, and its answer goes to the
+   team; whoever wants the repos kept apart starts the window inside one. The home folder, a drive's root
+   and a network folder are too wide: there it finds no session. Recommend the project's checkout if
+   the team works in one repo, else the folder that holds them. They can start it elsewhere on any day:
+   `claude-mesh` starts in the folder they are in.
 4. Ask for the exact test command lines. Explain that they run without a prompt on the window's own
    branches and with a prompt on everyone else's. Suggest the repo’s install command (such as
    `pnpm install --frozen-lockfile`) as one of them: a new worktree has no dependencies. Each is
@@ -45,12 +51,18 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    itself; if it does not, they type `/cmw:activate mesh window`.
 7. Tell them to deactivate any other session they had activated, and to turn off any inbox poll
    (Claude Desktop).
-8. Tell them how answers, and teammates' questions under threads those sessions hold, reach their
-   private sessions. On Windows, the window passes each one a pointer through Claude Code's
-   cross-session messaging, which needs Claude Code 2.1.234 or later
-   and `crossSessionInbound` unset or `accept`; a private session in bypass mode holds the
-   pointer. Elsewhere, and whenever messaging is off, a Cosmicwave line on that session's next
-   prompt says a message waits.
+8. Tell them what reaches their private sessions, and how: answers to their questions, teammates'
+   questions under threads those sessions hold, and teammates' questions the window hands over
+   to a session that knows the topic. On Windows, the window passes each one a pointer
+   through Claude Code's cross-session messaging, which needs Claude Code 2.1.234 or later and
+   `crossSessionInbound` unset or `accept`; a private session in bypass mode holds the pointer unless
+   it is `accept`. With `hold` or `refuse` in any other mode a question is still handed over, but the
+   pointer is held or dropped, so without an answer it comes back to the window after 30 minutes (the
+   team's `handOver.returnMinutes`). Only Windows hands over; there and elsewhere a Cosmicwave line on
+   the session's next prompt says that one of the other two waits. Say that
+   `/cmw:hand-over off`, typed in any session but the window, turns handing over off on this laptop.
+   Questions under threads their sessions hold still come then, and the plugin no longer refuses those
+   sessions edits and commands while one is open.
 9. In your final summary, say which mode the window starts in (the output's `It starts in …`
    line). In auto mode, commands not on the window's list go to auto mode's checks; pushes other
    than its own branch's, merges, rebases, branch deletes, hard resets and infra commands still ask

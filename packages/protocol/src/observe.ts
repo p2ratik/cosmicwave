@@ -5,6 +5,8 @@ import {
   DELIVERY_MODES,
   EVENT_SOURCES,
   GUARD_DECISIONS,
+  HAND_OVER_BY,
+  HAND_OVER_PHASES,
   HOOK_NOTES,
   HUB_DELIVERY_STAGES,
   HUB_RELAY_STAGES,
@@ -146,6 +148,14 @@ export const HubEvent = z.discriminatedUnion('kind', [
     reason: Reason.optional(),
   }),
   strict({ ...hub, kind: z.literal('orphan'), thread: ThreadRef, phase: z.enum(ORPHAN_PHASES) }),
+  strict({
+    ...hub,
+    kind: z.literal('hand_over'),
+    thread: ThreadRef,
+    message: MessageRef,
+    by: z.enum(HAND_OVER_BY),
+    phase: z.enum(HAND_OVER_PHASES),
+  }),
   strict({ ...hub, kind: z.literal('rpc'), method: Token, caller: Token, code: Token }),
   strict({
     ...hub,

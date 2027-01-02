@@ -39,8 +39,9 @@ export function harness(
   failThread?: string,
   {
     onRelay = async () => ({ forwarded: false, reason: 'not the mesh window' }),
+    onWithdraw = () => true,
     closedAskerMinutes = () => CLOSED_ASKER_DEFAULT_MINUTES,
-  }: Partial<Pick<SessionInboxOptions, 'onRelay' | 'closedAskerMinutes'>> = {},
+  }: Partial<Pick<SessionInboxOptions, 'onRelay' | 'onWithdraw' | 'closedAskerMinutes'>> = {},
 ) {
   const subs: Array<{ subject: string; callback: Callback; closed: boolean }> = [];
   const nc = {
@@ -87,6 +88,7 @@ export function harness(
     onExpired,
     onListening,
     onRelay,
+    onWithdraw,
     closedAskerMinutes,
   });
   /** Hands the live subscription one inbound NATS message; resolves with its ack, if any. */

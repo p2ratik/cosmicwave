@@ -52,7 +52,15 @@ export const messagingMethods = {
       limit: z.number().int().min(1).max(200).default(50),
       beforeId: IdRef.optional(),
     }),
-    result: z.object({ thread: ThreadSummary, messages: z.array(ReadMessage) }),
+    result: z.object({
+      thread: ThreadSummary,
+      messages: z.array(ReadMessage),
+      /**
+       * Somebody else's words wait in a thread that was handed to the calling session, or in a
+       * teammate's question under a thread it owns: it answers there, and does nothing else for it.
+       */
+      answerOnly: z.literal(true).optional(),
+    }),
   }),
   'thread.list': defineMethod({
     description: 'List threads, newest activity first.',
@@ -131,6 +139,8 @@ export const messagingMethods = {
           messages: z.array(ReadMessage),
           /** True when every unread message in the thread is status for the caller. */
           fyi: z.boolean().default(false),
+          /** As in `thread.get`: this session only answers there. */
+          answerOnly: z.literal(true).optional(),
         }),
       ),
       remainingThreads: z.number().int().nonnegative(),

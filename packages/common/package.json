@@ -1,11 +1,12 @@
 {
   "name": "@cosmicwave/common",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./folders": "./src/folders.ts",
+    "./hand-over": "./src/hand-over.ts",
     "./mesh-home": "./src/mesh-home.ts",
     "./redact": "./src/redact.ts",
     "./replace-file": "./src/replace-file.ts",

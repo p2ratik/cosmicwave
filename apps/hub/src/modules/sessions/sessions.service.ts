@@ -10,6 +10,7 @@ import type {
 import type { HubContext } from '../../context';
 import type {
   CallContext,
+  HandOvers,
   MessagingService,
   OpenInput,
   SessionRecord,
@@ -17,15 +18,16 @@ import type {
 } from '../../contracts';
 import { internalId, taskKey, threadKey } from '../../core/ids';
 import { backLive, expireSessions, markAwayRecorded, releaseAndClose } from './liveness';
-import { toRecord, toSummary, toView } from './mappers';
+import { toRecord, toRouteSession, toSummary, toView } from './mappers';
 import { openSession } from './open';
 import { OrphanDecisions } from './orphans';
 import { claimThread } from './ownership';
 import { recordClaims } from './record-claims';
 import { type RelayTarget, relayFor } from './relay';
-import { releasedForRead, releasedMarker, routeInput } from './route-input';
-import { chainOwner, type Route, routeDelivery } from './routing';
+import { releasedForRead, releasedMarker, routeInput, threadHolder } from './route-input';
+import { type Route, type RouteSession, routeDelivery } from './routing';
 import { type SessionRow, SessionsRepo } from './sessions.repo';
+import { takeThread } from './take';
 import { type Adopted, adoptAwayWindows, logAdopted } from './takeover';
 
 export interface SessionsDeps {
@@ -33,6 +35,8 @@ export interface SessionsDeps {
   /** Late-bound: the task and planning modules are built after this one. */
   locate(taskId: number): { threadId: number; repo: string | null } | null;
   threadOf(planId: number): number | null;
+  /** Late-bound likewise; without it nothing is handed over. */
+  handOvers?(): HandOvers | null;
 }
 
 /**
@@ -54,12 +58,8 @@ export class SessionsServiceImpl implements SessionsService {
 
   /** Reuses an open previous session; after a closed one, reclaims what nobody took since. */
   open(agentId: string, input: OpenInput): { session: SessionRecord; reclaimed: number[] } {
-    const { sessionId, reclaimed } = openSession(
-      this.#ctx,
-      this.repo,
-      this.orphans,
-      agentId,
-      input,
+    const { sessionId, reclaimed } = this.#changing(() =>
+      openSession(this.#ctx, this.repo, this.orphans, this.#deps.handOvers?.(), agentId, input),
     );
     return { session: this.verify(agentId, sessionId), reclaimed };
   }
@@ -117,7 +117,7 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   close(agentId: string, sessionId: string): void {
-    const released = this.#ctx.db.transaction(() => {
+    const released = this.#changing(() => {
       this.#row(agentId, sessionId);
       return releaseAndClose(this.#ctx, this.repo, sessionId, this.#now());
     });
@@ -138,7 +138,7 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   unreachable(sessionId: string): void {
-    markAwayRecorded(this.#ctx, this.repo, sessionId, this.#now());
+    this.#changing(() => markAwayRecorded(this.#ctx, this.repo, sessionId, this.#now()));
   }
 
   route(agentId: string, message: MeshMessage): Route {
@@ -159,9 +159,11 @@ export class SessionsServiceImpl implements SessionsService {
   }
 
   effectiveOwner(threadId: number, agentId: string): string | null {
-    const { taskId } = this.#deps.messaging.thread(threadId);
-    const input = routeInput(this.repo, this.#deps, agentId, threadId, taskId);
-    return chainOwner(input)?.session.id ?? null;
+    return this.holder(threadId, agentId)?.sessionId ?? null;
+  }
+
+  holder(threadId: number, agentId: string) {
+    return threadHolder(this.repo, this.#deps, agentId, threadId);
   }
 
   /**
@@ -184,22 +186,19 @@ export class SessionsServiceImpl implements SessionsService {
     });
   }
 
-  expire(now: Date) {
-    return expireSessions(this.#ctx, this.repo, now);
+  decided(agentId: string, threadId: number): void {
+    this.orphans.answered(agentId, threadId);
   }
 
-  /** Moves a thread the agent takes part in to this session (the owner and release lists at once). */
+  expire(now: Date) {
+    return this.#changing(() => expireSessions(this.#ctx, this.repo, now));
+  }
+
   take(agentId: string, sessionId: string, threadId: number): { previous: string | null } {
     const previous = this.#ctx.db.transaction(() => {
       this.#row(agentId, sessionId);
-      const { messaging } = this.#deps;
-      messaging.thread(threadId);
-      if (!messaging.participants(threadId).includes(agentId)) {
-        throw new MeshError('forbidden', `You are not a participant of ${threadKey(threadId)}`);
-      }
-      const owner = this.repo.owner(threadId, agentId);
-      if (owner !== sessionId) this.repo.setOwner(threadId, agentId, sessionId, this.#now());
-      return owner;
+      const by = { agentId, sessionId, threadId, at: this.#now() };
+      return takeThread(this.repo, this.#deps, by);
     });
     this.#ctx.logger.info(
       { agent: agentId, session: sessionId, thread: threadKey(threadId), previous },
@@ -227,6 +226,10 @@ export class SessionsServiceImpl implements SessionsService {
       .listLive(agentId)
       .filter((s) => s.active === 1)
       .map((s) => toSummary(s, this.#ownedTasks(s.id), grace));
+  }
+
+  openSessions(agentId: string): RouteSession[] {
+    return this.repo.listLive(agentId).map(toRouteSession);
   }
 
   hasLiveSession(agentId: string): boolean {
@@ -257,13 +260,22 @@ export class SessionsServiceImpl implements SessionsService {
     return row;
   }
 
+  /** For every change of a session: one it was handed a thread may be unable to answer now. */
+  #changing<T>(change: () => T): T {
+    return this.#ctx.db.transaction(() => {
+      const result = change();
+      this.#deps.handOvers?.()?.sessionsChanged();
+      return result;
+    });
+  }
+
   #change(
     agentId: string,
     sessionId: string,
     event: string,
     apply: (row: SessionRow, at: string) => void,
   ): SessionRecord {
-    const record = this.#ctx.db.transaction(() => {
+    const record = this.#changing(() => {
       apply(this.#row(agentId, sessionId), this.#now());
       return this.verify(agentId, sessionId);
     });

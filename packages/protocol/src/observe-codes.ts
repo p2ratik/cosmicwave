@@ -9,6 +9,8 @@ export const REASON_CODES = [
   'send.bad_summary',
   'send.no_record',
   'send.claim_failed',
+  'send.pinned',
+  'hold.question',
   'list_agents',
   'path.outside_worktree',
   'path.no_file',
@@ -62,7 +64,15 @@ export const REPORTED_KINDS = [
   'hook',
   'dropped',
 ] as const;
-export const HUB_KINDS = ['session', 'delivery', 'relay', 'orphan', 'rpc', 'auth'] as const;
+export const HUB_KINDS = [
+  'session',
+  'delivery',
+  'relay',
+  'orphan',
+  'hand_over',
+  'rpc',
+  'auth',
+] as const;
 
 export const NATS_EVENTS = ['disconnect', 'reconnect', 'error'] as const;
 export const ACTIVATION_PHASES = [
@@ -91,6 +101,7 @@ export const HOOK_NOTES = [
   'window_labelled',
   'not_mesh_labelled',
   'work_note_asked',
+  'pin_set',
   'error',
 ] as const;
 export const HUB_SESSION_PHASES = [
@@ -105,6 +116,34 @@ export const HUB_SESSION_PHASES = [
 export const HUB_DELIVERY_STAGES = ['sent', 'acked', 'failed', 'no_session'] as const;
 export const HUB_RELAY_STAGES = ['sent', 'forwarded', 'not_forwarded'] as const;
 export const ORPHAN_PHASES = ['recorded', 'escalated', 'settled'] as const;
+/** Who handed a thread over: the mesh window, or the hub with a follow-up. */
+export const HAND_OVER_BY = ['window', 'hub'] as const;
+/** How a hand-over ends. The one list: the hub checks what it stores against it. */
+export const HAND_OVER_ENDINGS = [
+  /** The session replied. */
+  'answered',
+  'declined',
+  /** No answer within `handOver.returnMinutes`. */
+  'returned',
+  /** The session closed, went away or was activated. */
+  'gone',
+  /** Its pointer could not be sent. */
+  'refused',
+  /** The owner wrote in the thread. */
+  'owner',
+  /** Something from outside the team was posted there. */
+  'external',
+  /** A session took the thread with `take`. */
+  'taken',
+  /** The window replied there itself. */
+  'window',
+  /** The thread closed. */
+  'over',
+  /** The team's level no longer allows it. */
+  'level',
+] as const;
+export type HandOverEnding = (typeof HAND_OVER_ENDINGS)[number];
+export const HAND_OVER_PHASES = ['passed', ...HAND_OVER_ENDINGS] as const;
 export const AUTH_EVENTS = ['denied', 'budget_hit'] as const;
 /** Node's `process.platform` values (@types/node's list; observe.test.ts pins it). */
 export const NODE_PLATFORMS = [

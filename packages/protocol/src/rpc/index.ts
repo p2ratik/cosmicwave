@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { adminMethods } from './admin';
 import { enrollmentMethods } from './enrollment';
+import { handOverMethods } from './hand-over';
 import { leaseMethods } from './leases';
 import { messagingMethods } from './messaging';
 import { observeMethods } from './observe';
@@ -16,6 +17,7 @@ export { TaskCreateParams } from './tasks';
 
 export const RPC_METHODS = {
   ...sessionMethods,
+  ...handOverMethods,
   ...messagingMethods,
   ...taskMethods,
   ...planningMethods,

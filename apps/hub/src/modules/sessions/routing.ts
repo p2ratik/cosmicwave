@@ -20,6 +20,11 @@ export interface RouteSession {
 export interface RouteInput {
   /** The agent's non-closed sessions. */
   sessions: RouteSession[];
+  /**
+   * The private session this thread is handed to now. For this thread alone: one asked under it
+   * has its own owners.
+   */
+  handedTo?: string | null;
   /** Session owning the message's thread (for this agent). */
   threadOwner: string | null;
   /** Owner of the thread's parent. */
@@ -76,8 +81,24 @@ export const longestActive = (list: RouteSession[]): RouteSession | undefined =>
 export const relayWindow = (sessions: RouteSession[]): RouteSession | undefined =>
   longestActive(sessions.filter((s) => ready(s) && takesReleased(s)));
 
-/** The owners that may hold the thread, in order: its own, its parent's, then its task's. */
+/**
+ * The session the thread is handed to; otherwise nobody. Away too: a hand-over ends with its session,
+ * except just after the hub started, when the session may only not have been heard yet.
+ */
+export const handedSession = ({ sessions, handedTo }: RouteInput): RouteSession | undefined =>
+  sessions.find((s) => s.id === handedTo && !s.active);
+
+/**
+ * The owners that may hold the thread, in order: the session it is handed to, its own, its
+ * parent's, then its task's.
+ */
 const ownerChain = (input: RouteInput) => [
+  {
+    id: handedSession(input)?.id ?? null,
+    claim: false,
+    reason: 'handed over',
+    holdsQuestion: false,
+  },
   { id: input.threadOwner, claim: false, reason: 'owns thread', holdsQuestion: false },
   {
     id: input.parentOwner,
@@ -107,7 +128,7 @@ function skippedOwner(input: RouteInput): string | undefined {
   return undefined;
 }
 
-/** The first open owner in the chain: the thread's, its parent's, then its task's. */
+/** The first open owner in the chain. */
 export function chainOwner(
   input: RouteInput,
 ): { session: RouteSession; claim: boolean; reason: string } | undefined {

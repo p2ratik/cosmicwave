@@ -1,5 +1,6 @@
 import { type ReadMessage, ThreadKind } from '@cosmicwave/protocol';
 import { z } from 'zod';
+import { ANSWER_ONLY_RULE } from '../hook/prompt';
 import { threadNotice } from '../inbox/closed-asker';
 import { firstLine } from '../inbox/fyi';
 import { unknownMethod } from '../telemetry/shipper';
@@ -24,6 +25,11 @@ function closedAsker(text: string, messages: readonly ReadMessage[], deps: ToolD
   const notice = threadNotice(messages, deps.closedAskerMinutes(), deps.agentId);
   return notice ? `${text}\n\n${notice}` : text;
 }
+
+/** Ends what is shown of a thread this session may only answer. Bodies are quoted, so no message can
+ * pass for this line or take it back. */
+const ruled = (text: string, answerOnly: boolean | undefined, gap = '\n\n'): string =>
+  answerOnly ? `${text}${gap}${ANSWER_ONLY_RULE}` : text;
 
 export const messagingTools = [
   defineTool({
@@ -93,17 +99,19 @@ export const messagingTools = [
       pr_url: z.string().optional(),
     }),
     mutating: true,
-    run: async (args, { hub }, key) => {
-      const r = await hub.call(
-        'message.send',
-        {
-          kind: 'reply',
-          threadId: args.thread_id,
-          body: args.text,
-          ...(args.status ? { status: args.status } : {}),
-          ...(args.pr_url ? { prUrl: args.pr_url } : {}),
-        },
-        withKey(key),
+    run: async (args, { hub, hold }, key) => {
+      const r = await hold.answering(args.thread_id, args.status, () =>
+        hub.call(
+          'message.send',
+          {
+            kind: 'reply',
+            threadId: args.thread_id,
+            body: args.text,
+            ...(args.status ? { status: args.status } : {}),
+            ...(args.pr_url ? { prUrl: args.pr_url } : {}),
+          },
+          withKey(key),
+        ),
       );
       return `Replied in ${r.threadId} to ${r.deliveredTo.join(', ') || 'no agents'} (${r.messageId}).`;
     },
@@ -141,6 +149,8 @@ export const messagingTools = [
     run: async (args, deps) => {
       const { hub, agentId } = deps;
       const r = await hub.call('inbox.get', { limit: args.limit ?? 10, perThread: 5 });
+      const marked = r.threads.filter((t) => t.answerOnly).map((t) => t.thread.id);
+      const holds = deps.hold.open(marked);
       const others = r.otherSessions;
       if (r.threads.length === 0 && others.length === 0 && !r.waiting)
         return 'Inbox zero — nothing unread.';
@@ -148,13 +158,14 @@ export const messagingTools = [
         .filter((t) => !t.fyi)
         .map((t) => {
           const read = `${t.unread} unread · ${formatThread(t.thread, t.messages, agentId)}`;
-          return closedAsker(read, t.messages, deps);
+          return ruled(closedAsker(read, t.messages, deps), holds && t.answerOnly);
         });
       const fyi = r.threads
         .filter((t) => t.fyi)
         .map((t) => {
           const latest = firstLine(t.messages.at(-1)?.body ?? '', 100);
-          return `· ${t.unread} unread · ${formatThreadHeader(t.thread)} — ${latest}`;
+          const line = `· ${t.unread} unread · ${formatThreadHeader(t.thread)} — ${latest}`;
+          return ruled(line, holds && t.answerOnly, '\n');
         });
       const parts: string[] = [];
       if (needs.length > 0) parts.push(`Needs you:\n${needs.join('\n\n====\n\n')}`);
@@ -182,7 +193,9 @@ export const messagingTools = [
         threadId: args.thread_id,
         limit: args.limit ?? 30,
       });
-      return closedAsker(formatThread(r.thread, r.messages, deps.agentId), r.messages, deps);
+      const holds = r.answerOnly && deps.hold.open([r.thread.id]);
+      const read = formatThread(r.thread, r.messages, deps.agentId);
+      return ruled(closedAsker(read, r.messages, deps), holds);
     },
   }),
   defineTool({

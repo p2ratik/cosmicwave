@@ -28,7 +28,7 @@ type Callback = (err: Error | null, msg: unknown) => void;
  * their session) in the order sent. Like the real hub, `session.check` sends a
  * check with code K7Q2ZP to the calling session's subject. `hello` adds fields
  * to later hellos' answers (`observability`, say); methods in `hang` never answer, and those in
- * `errors` answer with that error.
+ * `errors` or `answers` answer with that error or result.
  */
 export function fakeHub(ids: string[], unreadThreads = 0, reclaimed: string[] = []) {
   /** What later hellos answer in `policy` (older hubs send no closedAskerEscalationMinutes). */
@@ -36,16 +36,19 @@ export function fakeHub(ids: string[], unreadThreads = 0, reclaimed: string[] = 
   const hello: Record<string, unknown> = {};
   const hang = new Set<string>();
   const errors: Record<string, { code: string; message: string }> = {};
+  const answers: Record<string, unknown> = {};
   const hellos: Array<Record<string, unknown>> = [];
   const wire: string[] = [];
   /** The other requests' params: [subject, params]. */
   const sent: Array<[string, unknown]> = [];
   const listeners = new Map<string, Callback>();
   const answer = (result: unknown) => ({ json: () => ({ ok: true, result }) });
-  /** A method in `hang` or `errors` answers this way; any other, undefined. */
+  /** A method in `hang`, `answers` or `errors` answers this way; any other, undefined. */
   const scripted = (subject: string) => {
     if ([...hang].some((method) => subject.endsWith(method))) return new Promise(() => {});
-    const error = errors[subject.split('.').slice(-2).join('.')];
+    const method = subject.split('.').slice(-2).join('.');
+    if (method in answers) return answer(answers[method]);
+    const error = errors[method];
     return error ? { json: () => ({ ok: false, error }) } : undefined;
   };
   const nc = {
@@ -103,7 +106,7 @@ export function fakeHub(ids: string[], unreadThreads = 0, reclaimed: string[] = 
     },
   } as unknown as NatsConnection;
   vi.mocked(connectBus).mockResolvedValue(nc);
-  return { hellos, wire, sent, listeners, policy, hello, hang, errors };
+  return { hellos, wire, sent, listeners, policy, hello, hang, errors, answers };
 }
 
 /** The MCP server as startSession uses it: pushes, and the client info from the handshake. */

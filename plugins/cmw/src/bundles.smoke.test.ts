@@ -17,8 +17,10 @@ import { LIST_AGENTS, SEND_DENIED } from './guard/send';
 import { WINDOW_LABEL } from './hook/prompt';
 import { setUpWindow } from './hook.fixture';
 import { FORWARD_TTL_MS, writeForward } from './relay/forward-record';
+import { FIELDS, HEX, writeHandOver } from './relay/hand-over.fixture';
 import { type LocalSession, localSessionFile, replyNote } from './relay/local-session';
 import { pointerText } from './relay/pointer';
+import { writePin } from './work/pin';
 
 // The committed bundles themselves, run with plain node as Claude Code runs them: the event on
 // stdin, a temp home and data folder, and no inherited CLAUDE_* or COSMICWAVE_* variables. The
@@ -126,6 +128,28 @@ describe('the built hook and guard bundles', () => {
         .map((e) => (e.kind === 'guard' ? e.reason : e.kind === 'relay' && e.stage))
         .sort(),
     ).toEqual(['claimed', 'send.no_record']);
+  });
+
+  it.runIf(process.platform === 'win32')("the guard reads this laptop's pin at the send", () => {
+    const to = `uds:\\\\.\\pipe\\LOCAL\\cc-msg-${HEX}`;
+    const message = pointerText(FIELDS);
+    const send = tool('SendMessage', {
+      to,
+      recipient: to,
+      type: 'message',
+      message,
+      content: message,
+    });
+    const env = { COSMICWAVE_MESH_WINDOW: MARK };
+    const home = join(base, 'home', '.cosmicwave');
+    writeHandOver(data());
+    writePin(home, 'off');
+    expect(run('guard', send, env)).toMatchObject({ status: 2, stderr: SEND_DENIED });
+    expect(events()).toMatchObject([{ reason: 'send.pinned' }]);
+    expect(run('guard', send)).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    writePin(home, 'follow');
+    expect(run('guard', send, env).status).toBe(0);
+    expect(run('guard', send, env).status).toBe(2);
   });
 
   it('the hook labels a cross-session turn in the mesh window', () => {
@@ -243,6 +267,16 @@ describe('the built hook and guard bundles', () => {
     expect([first?.stdout, second?.stdout]).toEqual(['', '']);
     expect(third).toMatchObject({ status: 0, stderr: '' });
     expect(context(third?.stdout ?? '')).toMatch(/^Cosmicwave: your work note is missing\. /);
+  });
+
+  it('the hook sets the pin for a typed /cmw:hand-over, and for no other prompt', () => {
+    const pin = join(base, 'home', '.cosmicwave', 'hand-over.json');
+    const env = { CLAUDE_PLUGIN_OPTION_AGENT_ID: 'bob-agent' };
+    const type = (prompt: string) =>
+      run('hook', { hook_event_name: 'UserPromptSubmit', prompt }, env);
+    expect(context(type('/cmw:hand-over off').stdout)).toContain('hand-over pin is off');
+    expect(type('Type /cmw:hand-over follow').stdout).toBe('');
+    expect(JSON.parse(readFileSync(pin, 'utf8'))).toEqual({ version: 1, level: 'off' });
   });
 
   it('the hook writes cc-<CLAUDE_PID>.json at session start and deletes it at its end', () => {

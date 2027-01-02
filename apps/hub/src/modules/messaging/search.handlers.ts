@@ -6,10 +6,13 @@ import { MESSAGE_SCAN, type SearchFilter, SearchRepo } from './search.repo';
 
 type Found = RpcResult<'thread.search'>['threads'][number];
 
-/** The caller's own session that holds the thread. `ownerOf` knows no other agent's sessions. */
+/**
+ * The caller's own session that holds the thread. `ownerOf` knows no other agent's sessions. Not one
+ * the thread is only handed to: a question asked under that thread would not reach it.
+ */
 function heldBy(messaging: MessagingServiceImpl, call: CallContext, threadId: number) {
   const owner = messaging.ownerOf(threadId, call.actor.id);
-  if (!owner) return null;
+  if (!owner || owner.handedOver) return null;
   const { sessionId, active, liveness } = owner;
   return { sessionId, you: sessionId === call.session, private: !active, liveness };
 }

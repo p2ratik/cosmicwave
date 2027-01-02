@@ -1,6 +1,6 @@
 // How a conversation's facts follow from what the hook sees. Pure and built-ins only: the hook's
 // bundle imports this.
-import { cleanBranch, type Facts, MODE } from './records';
+import { cleanBranch, type Facts, MODE, modeOf } from './records';
 
 /** One run of the hook in a session. */
 export interface FactsEvent {
@@ -32,7 +32,7 @@ export function nextFacts(old: Facts | null, event: FactsEvent, at: Date): Facts
   const { agent, project, conversation, folder, claudePid } = event;
   const branch = cleanBranch(event.branch);
   // A start says nothing of the mode. Only after a compaction is it still the last one seen: one
-  // process can leave a conversation, change its mode in another and come back.
+  // process can leave a conversation, change its mode in another and come back (`withModeOf`).
   const same = event.source === 'compact' ? old : null;
   const next: Facts = {
     ...{ version: 1, agent, project, conversation, folder, branch, claudePid },
@@ -54,4 +54,26 @@ export function nextFacts(old: Facts | null, event: FactsEvent, at: Date): Facts
     mode,
     modePid: mode === null ? null : claudePid,
   };
+}
+
+/** Whether a conversation resumed inside a running Claude Code goes on in that process's mode. One that
+ * ended in plan mode comes back in it, unless this process had it open before. */
+function takesMode(old: Facts | null, claudePid: number): boolean {
+  if (!old) return false;
+  const last = modeOf(old);
+  return old.claudePid === claudePid || (last !== null && last !== 'plan');
+}
+
+/** The facts of a conversation that starts, with the mode its process last had in the one it left. `old`
+ * are its own facts from before, which say whether it takes that mode. */
+export function withModeOf(
+  left: Facts | null,
+  old: Facts | null,
+  started: Facts,
+  source: unknown,
+): Facts {
+  const { claudePid } = started;
+  const mode = left?.claudePid === claudePid ? modeOf(left) : null;
+  if (mode === null || (source === 'resume' && !takesMode(old, claudePid))) return started;
+  return { ...started, mode, modePid: claudePid };
 }

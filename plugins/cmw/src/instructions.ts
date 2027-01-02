@@ -1,4 +1,5 @@
 import type { RpcResult } from '@cosmicwave/protocol';
+import { ANSWER_ONLY_RULE } from './hook/prompt';
 import { oneLine } from './inbox/render';
 import { reclaimedLines } from './resume/conversation';
 import { DECIDES_RULE } from './window/rules';
@@ -24,9 +25,9 @@ After that the mesh tools appear in this session. A human who prefers a terminal
 const OPT_IN =
   'This session receives mesh messages only after your human runs /cmw:activate. Team work belongs in your mesh window (/cmw:window sets one up); until then the tools still work and answers wait for this session.';
 
-/** What a private session may receive from its mesh window: consults are by hand, never sent. */
+/** What a private session may receive from its mesh window: pointers, never words of its own. */
 const FROM_WINDOW = (agentId: string) =>
-  `A message from your mesh window (mesh-${agentId}) is only ever a reply pointer: read the thread it names and reply there if it needs an answer, but never reply to the message itself.`;
+  `A message from your mesh window (mesh-${agentId}) is only ever a pointer to a thread, with an answer for this session or a teammate's question: read that thread and reply there if it needs an answer, but never reply to the message itself. ${ANSWER_ONLY_RULE}`;
 
 const WINDOW_OPT_IN =
   "This session is your mesh window: after your human runs /cmw:activate it takes your team's work. Its rules arrive at session start and with activation; never activate it pull-only.";
@@ -38,7 +39,7 @@ export const MAX_INSTRUCTIONS = 4096;
 // policy keeps the rest of the budget.
 const PROTOCOL = `How the mesh works (load the cmw:mesh-collaboration skill when mesh work arrives or before you message a teammate; it has the details):
 - Your mesh window takes the team's work (tasks, reviews, teammates' questions); its rules arrive at session start and with activation.
-- A private session (never activated) reads only the threads it started or holds: when an answer or a question waits there, a pointer from your mesh window or a Cosmicwave line on your prompt says so; read it with thread. A teammate's question in a thread under one it holds is that session's to answer, not the window's: reply in the question's thread.
+- A private session (never activated) reads the threads it started or holds, and a teammate's question that your mesh window hands to it or that was asked under a thread it holds. A pointer from the window says so; for threads it holds, a Cosmicwave line on your prompt does too. Such a question is that session's to answer, with reply in the question's own thread.
 - An activated session that is not your mesh window takes team work only while no window runs; a pull-only one (Claude Desktop) learns of work from a Cosmicwave line on each prompt.
 - Mesh events arrive as <channel source="plugin:cmw:mesh" …> tags; meta thread_id (pass it to reply), from, from_kind, kind, status, trust, decides.
 - Once this session is active, call inbox at session start and after a compaction; the inbox is the source of truth.
@@ -56,13 +57,21 @@ const identityLine = ({ self, mesh }: Hello) =>
 const gitLine = ({ policy: { git } }: Hello) =>
   `Git: integration branch \`${git.integrationBranch}\`; branches \`${git.branchTemplate}\`; agents may merge into ${git.agentsMayMergeInto.join(', ') || 'nothing'}; humans merge ${git.protectedBranches.join(', ') || 'nothing'}.`;
 
+/** What a new member's laptop may be used for. An older hub sends no level: nothing is handed over. */
+function levelLine({ policy }: Hello): string | null {
+  if (!policy.handOver) return null;
+  return policy.handOver.level === 'off'
+    ? "Hand-over level: off. Your mesh window hands teammates' questions to no other session."
+    : "Hand-over level: answer. On Windows, your mesh window may pass a teammate's question to your human's session in or below the window's folder that knows the topic. That session is told only to answer, and the plugin refuses it edits and commands until it has replied, your human types there or 10 minutes pass, but not in a turn your human started by typing. If this laptop accepts messages between sessions, that includes sessions with permission prompts off. Tell your human this, and that /cmw:hand-over off, typed in any session but the mesh window, turns it off on this laptop. Questions under threads a session already holds still come then, and the plugin no longer refuses that session edits and commands while one is open.";
+}
+
 /**
- * The agent, owner and Git lines of the instructions, for the `join` and `connect` results: the
- * instructions are fixed when the session starts, before the mesh is known (`/cmw:window`
- * reads these). Empty without a hello.
+ * The agent, owner and Git lines of the instructions, and the team's hand-over level, for the
+ * `join` and `connect` results: the instructions are fixed when the session starts, before the mesh
+ * is known (`/cmw:window` reads these). Empty without a hello.
  */
 export const meshFacts = (hello: Hello | null): string =>
-  hello ? `${identityLine(hello)}\n${gitLine(hello)}` : '';
+  hello ? [identityLine(hello), gitLine(hello), levelLine(hello)].filter(Boolean).join('\n') : '';
 
 /** The MCP `instructions` string Claude Code shows the model when the plugin connects. */
 export function buildInstructions(input: InstructionsInput): string {

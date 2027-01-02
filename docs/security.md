@@ -409,16 +409,21 @@ to its session, and `session.check` then fails (see the upgrade notes in
     session has made a mesh call (`used`), and how many of its threads have unread messages, with
     up to 5 sender ids. Until that first call the count is 0 and the plugin asks the hub nothing for
     it. The mesh window resolves a pointer's target from it, the prompt hook finds its reply note in
-    it, and `task_get` counts the sessions of the window's project from it. Readers take only records
+    it, and `task_get` counts the sessions in or below the window's folder from it. Readers take only records
     under 2 minutes old that pass strict patterns, and the window also requires the ids inside to
     match the file name. The plugin deletes it when the session ends or activates; one a killed session left
     is deleted at a session start once it is a day old.
   - `cc-<pid>.json`: Claude Code's conversation id for one process, written by the hook at
-    `SessionStart` and at each prompt (the id, the time and what wrote it, never the prompt's text),
-    and deleted by `SessionEnd` (only while it still names the conversation that ended).
+    `SessionStart` and at each prompt (the id, the time, what wrote it and whether the prompt seemed
+    to be the owner's, never its text), and deleted by `SessionEnd` (only while it still names the
+    conversation that ended, and not on `/clear` or `/resume`, where the next start replaces it).
     Records older than a day are deleted at the next session start. The MCP server reads its own by
     its parent process id and ignores one written more than 60 s before it started, because
-    Windows reuses process ids.
+    Windows reuses process ids. The same record says whether [the answer hold](#the-answer-hold) may
+    start.
+  - `hold-<pid>.json`: the threads a private session has to answer first
+    ([the answer hold](#the-answer-hold)). One left behind is deleted at a session start once it is a
+    day old; it holds nobody after 10 minutes.
   - The address in a record is local data: it is never logged, never sent to the hub and never in
     a hub reply or a relay's ack.
   - **Threat: a forged record.** The likely writer is one of the human's own Claude Code sessions,
@@ -426,7 +431,8 @@ to its session, and `session.check` then fails (see the upgrade notes in
     so what a forged record buys is nil: a pointer of the exact form sent to a validated address
     (`sess-`); the window's own exact pointer let through once, still sent by the window's model
     (`fwd-`, see [Reply pointers](#reply-pointers-the-relay)); or a resume of another of the
-    agent's conversations (`cc-`), which any session of the agent can already do with `take`.
+    agent's conversations (`cc-`), which any session of the agent can already do with `take`; or no
+    [answer hold](#the-answer-hold) for its session (`cc-`), which deleting the hold's file does too.
 - **Resume trusts the agent, not the conversation.** `session.hello`'s `claudeSessionId` takes back
   the threads that the agent's latest private asker with that id (closed private, or away while
   inactive and not a window) released and nobody took since. A window's or an activated session's
@@ -434,12 +440,10 @@ to its session, and `session.check` then fails (see the upgrade notes in
   like `previousSessionId`. Only the first id a session reports counts.
 - **`task_get`'s local sessions line is a count, not a census.** In the mesh window it counts the
   human's inactive private sessions in the task's repo, whether or not they have used the mesh, and
-  how many have unread mesh replies. It counts only sessions of the window's own project: the
-  checkout the window was started in and the worktrees inside it. A second clone, or a worktree kept
-  outside the checkout, is another project. Folders are compared exactly, as the disk spells them.
-  A window started in a folder that only holds repositories is in no project, and the line says
-  `unknown` rather than `none`. Anything running without the plugin doesn't show. It prints no
-  paths.
+  how many have unread mesh replies. It counts only sessions in or below the window's folder, by
+  [the rule for hand-overs](#which-sessions-a-window-reaches), and each for the repository whose origin
+  its own checkout names. In a folder that is too wide for that rule the line says `unknown` rather
+  than `none`. Anything running without the plugin doesn't show. It prints no paths.
 - **Work notes and facts stay on the laptop** (`~/.cosmicwave/run/work/`, one file each per agent,
   project and conversation, plain JSON, mode 600 in a 700 folder; Windows ignores modes, so there
   the user profile's permissions protect them):
@@ -451,14 +455,21 @@ to its session, and `session.check` then fails (see the upgrade notes in
     session wrote about its own work (at most 200 and 300 characters), the branch, the prompt count
     and the time. The mesh window can't write one.
   - The hook reads a session's own two files to decide whether to ask for a new note, and
-    `work_note` reads its session's facts. A file that is malformed, or that disagrees with its name,
-    is ignored.
+    `work_note` reads its session's facts. In the mesh window `hand_over` reads the facts of all this
+    agent's sessions, of every project, because only they say where a session's folder is. It drops those
+    outside the window's folder at once, and opens the notes of the listed sessions alone, after the hub
+    said that the thread may be handed over.
+    Before the window forwards a hand-over's pointer, its plugin reads the facts of that one session
+    again ([Reply pointers](#reply-pointers-the-relay)). A file that is malformed, or that disagrees with
+    its name, is ignored.
   - The plugin never sends a line of either to the hub, a log, Discord or a teammate. The timeline
     records only that `work_note` was called and that a note was asked for. The session's own
     transcript holds the note too, as it holds every tool call.
   - Both files are deleted 30 days after the conversation's last prompt, at the next start of one of
     the agent's sessions other than the window. On a laptop where none starts again, they stay. A
-    start spends at most half a second looking for old files; with very many, later starts go on.
+    start spends at most half a second looking for old files; with very many, later starts go on. The
+    files of the conversation that starts are looked at first and always, so one resumed after they
+    expired begins anew.
   - The note and the branch pass through secret redaction, after characters that show nothing are
     removed and before the cut. The folder is kept as it is. Redaction knows only its patterns
     ([Secrets in messages](#secrets-in-messages)), so a secret in another form, or anything private
@@ -467,6 +478,38 @@ to its session, and `session.check` then fails (see the upgrade notes in
   - The mesh window is refused the folder by the rules that cover all of `~/.cosmicwave`, with the
     same limits ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). Any other
     program or session of the same user can read and change the files.
+- **The hand-over pin is set by a prompt, not by a tool.** `/cmw:hand-over off` or `answer` keeps one
+  laptop below the team's level for what a mesh window may hand to its owner's other sessions
+  ([`handOver.level`](configuration.md#routing-review-limits)); `follow` drops the pin. It never
+  allows more than the team's level. It is one file, `~/.cosmicwave/hand-over.json` (the level and
+  nothing else, mode 600 with the same limit on Windows), for every folder and Claude account of this
+  user on the laptop.
+  - **What it stops:** text alone raising a laptop that its owner lowered. The plugin's prompt hook
+    writes the file, and only when the whole prompt is exactly that command, with nothing before it
+    and only spaces or line breaks after it. So the command inside a teammate's message, a log, a
+    longer prompt or a paste that Claude Code marks as one changes nothing. No mesh tool, RPC or
+    `cmw` command sets the pin.
+  - A file that is there but can't be read counts as `off`: malformed, too large, a link, or a level
+    this version doesn't know. A missing file is no pin.
+  - **On `off` it also ends [the answer hold](#the-answer-hold)** in every session on the laptop: the plugin
+    then refuses a session nothing because of a teammate's question. A file that only counts as `off`
+    doesn't end it.
+  - The plugin tells the hub what this laptop allows when it asks for a hand-over, and tells no
+    teammate. The timeline records that a pin was set, not which. The session's own transcript holds
+    the command and the line that answers it.
+  - **Residual: a steered session can undo it.** The hook can't tell who submitted a prompt. In a
+    private session the guard refuses nothing unless a teammate's question is open
+    ([the answer hold](#the-answer-hold)), so one that hostile text already steers can rewrite or
+    delete the file, start `claude` with the command as its prompt, or have Claude Code's own scheduling tool submit it,
+    which the hook takes for typed. So can any other program of the same user. The most this does is
+    return the laptop to the team's level, or, by setting `off`, take the answer hold away.
+  - **Residual: the mesh window.** The hook ignores the command there, and the guard refuses the
+    window a command that names the file, by the rules that cover all of `~/.cosmicwave` and with
+    their limits ([Other sessions' files](#other-sessions-files-and-the-mesh-window)). It does not
+    refuse the window starting a `claude` without the window's marker, or running the hook itself: in
+    auto mode only auto mode's own check judges that; in manual mode it asks you.
+  - **Residual: a paste.** A paste of exactly the command that Claude Code does not mark counts as
+    typed.
 - **Descriptions are team-visible.** A session's one-line description and its id appear in `peers`
   for the whole team. Descriptions go through secret redaction; do not put anything private in one.
 - **Old plugins are refused.** `session.hello` rejects plugins older than 0.3.0: before 0.2.0 they
@@ -571,8 +614,11 @@ Bash(gh pr create --base <integration branch> *)
 
 `dist/guard.js` is the plugin's `PreToolUse` hook. Its matcher is exactly
 `Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|EnterWorktree|Agent|Workflow|SendMessage|ListAgents`,
-plus `mcp__plugin_cmw_mesh__activate`. It runs in every session. Without the marker it reads
-its input for at most a second and exits 0, whatever happens. With the marker set:
+plus `mcp__plugin_cmw_mesh__activate`, and a pattern for the tools that only a held session is
+refused ([the answer hold](#the-answer-hold)). For the same hold it is also a `PreSkillShellCommand` hook,
+which in the mesh window answers nothing. It runs in every session. Without the marker it looks
+for the session's hold. With none it reads its input for at most a second and exits 0, whatever
+happens. With the marker set:
 
 - **It denies** (exit 2; no approval overrides it, except a mod; see
   [Layered settings](#tampering-git-and-settings)):
@@ -601,7 +647,8 @@ its input for at most a second and exits 0, whatever happens. With the marker se
     message, PR text or search pattern, reword it, or use the Grep tool)`
     ([Auto mode in the window](#auto-mode-in-the-window));
   - a call it can't read, an edit that names no file, a tool it doesn't know, and any failure of
-    the guard itself.
+    the guard itself. The tools of the hold's pattern are the exception: the window's guard passes
+    them as if it had not been asked, also when it fails. Before, it never saw them.
 - **It asks** (your human answers a prompt):
   - for any Bash command that isn't one of the forms below, in manual mode (Claude Code's
     `permission_mode` other than `auto`); in auto mode only for the risky floor;
@@ -620,10 +667,22 @@ its input for at most a second and exits 0, whatever happens. With the marker se
   means auto mode's classifier.
 - **It fails closed.** The first matcher group has `onFailure: "block"` (Claude Code 2.1.295+), so
   a guard that crashes, can't start or runs past its 60 s timeout blocks the call. The `activate`
-  group has none, but a failed run there writes no stamp, so `activate` refuses. (0.7.1: the
+  group has none, but a failed run there writes no stamp, so `activate` refuses. Nor has
+  the hold's pattern: a guard that can't start must not take those tools from every session. (0.7.1: the
   timeout was 10 s, but on a busy Windows laptop `node` took seconds just to start. Calls were
   blocked, and a guard that finished after the block could still claim a forward record. A longer
   timeout only lets a slow guard answer; it allows nothing more.)
+- **The prompt and session-start hooks get 15 s and 30 s** (5 s before 0.10.0; `SessionEnd` still
+  has 5, of which Claude Code gives a plugin's hook 1.5 by default: an end that is cut off leaves the
+  session's facts without one). On a busy Windows laptop starting `node` alone took 2 to 3 s, and once
+  over 5. Past that Claude Code prints "UserPromptSubmit hook … timed out" and goes on without the hook,
+  so a prompt hook that is cut off costs: the label of a verified pointer, and in the window
+  the label that a cross-session message is only data; the line about waiting messages; and the record of whose prompt it was, so the last one
+  stands: a prompt the owner typed doesn't end the [answer hold](#the-answer-hold), and a pointer that
+  comes after one starts none. A session-start hook that is cut off costs the window's rules,
+  which come again with `activate`. After an end by `/clear` or `/resume` it also leaves the last conversation's
+  record with its mark of whose turn it was, until the next prompt's hook. So a question is read without a
+  hold if the owner typed last and both that start's hook and the prompt hook of the pointer are cut off.
 
 **The Bash forms it passes.** Everything else asks in manual mode; in auto mode it goes to auto
 mode past the floor ([Auto mode in the window](#auto-mode-in-the-window)).
@@ -1009,13 +1068,161 @@ passes that session a pointer through Claude Code's cross-session messaging
     single claim are. Any of the human's sessions could write a fresh record anyway, so a longer
     lifetime gives a forged record no more reach;)
   - it claims the record by creating `<record>.claimed` exclusively. A rename isn't exclusive on
-    Windows. A replayed or parallel send finds the claim and is denied.
+    Windows. A replayed or parallel send finds the claim and is denied. When the hub
+    sends a pointer again, or `hand_over` is called again, a window that restarted before it sent it gets
+    it pushed once more, after the plugin's checks. That writes no new record while the old one holds, so
+    the pointer still passes once. The restart alone brings nothing back.
+- **A hand-over's pointer has a record of its own**, `hand-<32 hex>-<message id>.json`, with the
+  same checks and these besides:
+  - **The pin.** The guard reads `~/.cosmicwave/hand-over.json` at the send. When it says `off`, or
+    can't be read, the pointer is refused in the usual words (`send.pinned`) and the record is not
+    used up. An ordinary reply pointer never depends on the pin.
+  - **Its lifetime.** The record holds the hand-over's own minutes (`handOver.returnMinutes`), and
+    the guard refuses it after them, or when its expiry lies further ahead than they allow.
+  - **It can be withdrawn** (`withdrawForwards`). Deleting the record decides between a guard that
+    is claiming it and the withdrawal: a guard that can't delete it refuses. A withdrawal says it
+    is done only when nothing is left to send; a file in use means not done. One exception: an
+    expired record that is in use counts as done, and if the clock is then set back to before its
+    expiry, it could still be sent. A pointer the guard has already passed can't be called back: the
+    session then reads a thread whose question may be closed. The window's plugin answers every
+    withdrawal, also when it fails ("not done"), because the hub takes a window that stays silent for
+    gone and delivers nothing to it.
+  - **An older guard refuses it.** Guards before 0.10.0 read only `fwd-` names, so they find no
+    record. Ordinary records kept their name and format, so they pass whichever side is older.
+  - Symbolic links, folders and files over 1 KB with such a name are not records. A hard link is
+    read like any file. A record that another program holds exclusively reads as no record, so its
+    pointer is refused until the file is free.
+  - **Threat: a forged record or pin.** As for `fwd-`: a process that can write there is one of the
+    human's own, and gains one fixed pointer to one valid address.
+- **The tool `hand_over` shows the window its human's sessions, their folders and their notes.** It runs in the
+  verified mesh window only, on Windows, behind a 0.10.0 guard, with the pin not `off`, in a folder
+  that is not too wide ([below](#which-sessions-a-window-reaches)) (`tools/hand-over.ts`, `work/list.ts`).
+  - **What leaves the laptop:** the thread's id, the chosen session's id and the pin's level. Both ids
+    must have the form of an id, so no text fits in their place. The timeline has the tool's name, its
+    outcome and the thread; the plugin's log has ids and the hub's error. No note, branch, folder or mode
+    is in any of them.
+  - **When notes are opened:** after the hub said yes to that thread, and only those of the listed
+    sessions (20 at most), all in or below the window's folder.
+  - **What it shows of a folder:** the path from the window's folder (the root of its checkout, when it was
+    started inside one) down to the session's repository (a worktree inside its checkout counts as that
+    checkout), or to the session's own folder when it is in none. Never a full path, and nothing from
+    above the window's folder: where the repository is that folder, lies around it, or is gone, no folder
+    is shown. It helps the model choose between two that fit. No code compares it with the question, and
+    it rules no session out.
+  - **A session is picked by an id the tool listed.** Only one that could be asked at that moment has
+    one. The list is made anew when the session is named, and the checks below run again before the
+    pointer goes. An answer of the hub that can't be read, names another thread or session, or
+    doesn't mark the pointer as a hand-over's, sends none. The tool then takes nothing back either,
+    because the session may be answering already: it says that the same call again is safe.
+  - **When the pointer can't be sent,** the tool ends the hand-over, and the window may pick another
+    session for the same question without asking its human. The hub allows that only when the window had been
+    given the pointer once and says that this push failed. It refuses a second try to the same session.
+    Once a session got the pointer, or may have, the window can choose no other for that message. Residual:
+    the hub takes the plugin's word for the failure. One that lied could point several of its human's
+    sessions to one question, but it runs as that human, who can do so anyway.
+  - **Sessions on another mesh:** an open one with a fresh record is left out, because the record
+    names its mesh. Any other, such as a closed one, with the same agent id and in reach is listed with
+    its note, because its facts name none.
+  - **Threat: a note that gives orders.** A session that hostile text steered can write one, and so can any
+    program of the same user; a branch or a folder can carry such words in its name. Each line of a note,
+    each branch and each folder is redacted, folded to one line and shown behind the `│` that marks other
+    people's text, under a heading that calls it data. It can't add a session, a line or an end to the
+    list. It can still persuade a model. What that gains is a wrong choice among the human's own sessions,
+    which get the fixed pointer to a question they could read anyway. For everything else the window's
+    guard holds as before.
+  - **Residual: the notes, branches and folder names are then in the window's conversation**, and in its
+    transcript. A teammate's question leads there, and its text can also ask the window for them. Code
+    keeps them out of what a hand-over sends, out of the plugin's log and out of the timeline. That the
+    window's model repeats none of them in a message is only a rule, in the window's rules, the skill and
+    the tool's description; the list says it of notes, and of folders and branches when it shows a folder.
+    Nothing enforces it. So a note holds only what a teammate could be told. The name of a repository with
+    an `origin` is no secret on the mesh: `peers` shows teammates one (`owner/name`, with a branch) for
+    each agent, whichever its sessions, private ones included, reported last. So `peers` can show that a
+    private session exists there: a window above several repositories has none of its own, and when its
+    agent's line names one, another session of that agent reported it, now or earlier. `peers` also lists
+    an agent's active sessions one by one, each with its repository. A hand-over adds nothing to either.
+- **This laptop checks a hand-over before its pointer goes.** The hub names the session; the window's
+  plugin forwards the pointer only when all of these hold, read anew for each pointer
+  (`relay/hand-over-check.ts`, `work/target.ts`):
+  - the guard version that `activate` recorded is 0.10.0 or later, besides all that an ordinary
+    pointer needs (below);
+  - the pin is not `off`, and could be read;
+  - **the session is in or below the window's folder** ([the rule](#which-sessions-a-window-reaches)). The
+    folders in the session's record and in its facts are both resolved again. Both must count, and
+    both must be in the same project. No file name is trusted for it. A link that leads out of the window's
+    folder by the time the pointer goes stops it;
+  - the record's current conversation has facts, its end was not recorded, and the facts and the
+    record name the same Claude Code process, which still runs. The system may give an exited
+    process's id to a new one. A crashed session can then pass for up to two minutes, while its
+    record is fresh; its pointer goes to an address nobody listens at;
+  - its permission mode, seen on a prompt of that process (after `/clear` or `/resume`
+    maybe one of the conversation before: see below), is `default`, `acceptEdits` or `auto`; or
+    `bypassPermissions`, where `crossSessionInbound` is `accept` in `settings.json` of the window's
+    own Claude folder, because Claude Code otherwise holds or drops the message. Any other mode, and
+    one not known yet, is refused. The plugin only reads that file, keeps nothing of it but that
+    yes or no, and never sets the key. A stricter project or managed setting is not seen: the
+    pointer is then dropped, and the question comes back to the window after
+    `handOver.returnMinutes`. In the other modes the plugin doesn't look at the setting at all: with
+    `hold` or `refuse` the question is handed over, the pointer is held or dropped, and the question
+    comes back the same way.
+- **The mode after `/clear` or `/resume`.** Inside a running Claude Code the new conversation gets
+  the mode seen at that process's last prompt, from the conversation it left, so it can be asked before its
+  first prompt. That prompt then sets the mode as always. The exception is a resumed conversation that
+  was last seen in plan mode.
+  - The start's own hook decides, from files on the laptop. The conversation it left is the one that
+    `cc-<pid>.json` names before the start replaces it, and its facts must name this process as the one its
+    mode was seen in. `/clear` comes only from a running process, so that is enough for it.
+  - A fresh `claude --resume` starts with the same `source` as `/resume`, and Windows reuses process ids. So
+    after a resume the process's MCP server must also have followed that conversation: its private
+    session record (`sess-…json`), at most two minutes old, has to name this process and exactly the
+    conversation it left.
+  - Claude Code [documents](https://code.claude.com/docs/en/sessions#permission-mode-on-resume) that a
+    conversation goes on in the current mode after `/resume`, except that one that ended in plan mode comes
+    back in plan mode, unless it was open before in the same run. So a resumed conversation takes the
+    process's mode only if its own facts name this process, or say that it was last in a known mode other
+    than plan. Without facts, or with an unknown mode, it needs a prompt.
+  - Never the mode the resumed conversation had before, and nothing from another process, agent or
+    project. A fresh start, `claude --resume` and `--continue` included, still needs a prompt. So does a
+    conversation whose process had no prompt yet, one started by `/branch`, and whatever is in doubt: after
+    `/resume` that includes a session that has no connection to the hub, and one that changed its
+    conversation less than about 30 s before, which its server has not seen yet.
+  - **Residual: a process id used again.** When Claude Code was killed, and within two minutes a fresh
+    `claude --resume` gets the same process id, it can pass for the old one until its first prompt. For
+    `/clear` it takes more: a new process with an old id whose own start was not recorded, cleared before
+    its first prompt. And a conversation that an earlier process with the same id left in plan mode counts as
+    open before in this one.
+  - **Residual: a start whose hook was cut off** after it wrote the conversation's record and before its
+    facts. A conversation this process visited earlier then keeps its old mode, and the next `/clear`
+    carries that on.
+  - **Residual: a conversation that entered plan mode after its last recorded prompt.** Its facts name the
+    mode before, so when it is resumed it counts as in the process's mode while it is in plan mode.
+  - **Residual: a mode changed since the last recorded prompt is not seen,** as in any session. A key press
+    changes it, and approving a plan does too. After `/clear` or `/resume` that holds until the new
+    conversation's first prompt, so a session switched to plan or bypass mode in between can still be asked
+    by the old mode's rule.
+  - **Assumed, not seen:** that the mode stays the same over `/clear`. Claude Code's pages on
+    hooks and sessions don't say.
+- **A hand-over's pointer that already went is not refused later.** The hub sends open pointers again
+  after a restart. For one the guard has passed, the answer is then `already forwarded`, without these
+  checks: a refusal would give the question back to the window while the session answers it. One not
+  sent yet is checked again, and pushed again only if the window restarted since.
+- **A refused hand-over tells the hub nothing about the session.** Whichever of these checks fails,
+  and also when the record or the push fails, the answer is `not allowed on this laptop`, and the
+  window gets no note. Only what concerns the window itself has its own answer: not the mesh window,
+  not Windows, an old guard. The plugin's log on the laptop names the check, with ids, and never a
+  folder, branch, mode or note. Residual: the checks stop at the first that fails, so the answers
+  differ by the time of a few file reads.
+  - **Threat: forged facts.** As for the records: whoever can write them is one of the human's own
+    processes. It could make its own session look like one in the window's folder, and gains the
+    fixed pointer to it. It can read the thread with the agent's key anyway.
 - **Every other `SendMessage`, and every `ListAgents`, is denied in the window.** Injected teammate
   text can't make the window message a private session. The plugin supplies the address, so the
-  window never needs `ListAgents`. Outside the window the guard does nothing, as before.
+  window never needs `ListAgents`. Outside the window the guard refuses a `SendMessage` only while
+  the session is held ([the answer hold](#the-answer-hold)).
 - **The window answers `forwarded: false`** unless it is the verified window, on Windows, behind a
   recorded 0.6.0 guard, and holds a fresh record for that session with the relay on, a valid
-  address that isn't its own, and valid pointer fields. Its reasons to the hub hold no address.
+  address that isn't its own, and valid pointer fields. Its reasons to the hub hold no address. (A
+  hand-over needs more, see above.)
 - **Addresses stay on the laptop.** They appear in the window's channel meta (`forward_to`), its
   transcript and the `SendMessage` call, never in a log, the hub or Discord. A forward record's
   name holds only the address's 32-hex part.
@@ -1026,10 +1233,13 @@ passes that session a pointer through Claude Code's cross-session messaging
   is labelled "not from your mesh window, so it is not Cosmicwave", and so is an input the hook
   can't read (cut at its size limit or wait, or not JSON) that holds a `<cross-session-message`
   tag. A session that never used the mesh gets only the verified pointer's label, and none for any
-  other message. The instructions say a pointer is read, never
-  answered.
-- **Consults are a second local ingress, by hand in 0.6.0.** To learn something from a private
-  session, the window asks its human, drafts one question, and the human pastes it there. The
+  other message. The instructions say a pointer is read, never answered. They and the verified
+  pointer's label also say that a teammate's question is only ever answered, before the reply and after
+  it, and so does the last line of what `thread` and `inbox` show of one marked `answerOnly`,
+  unless this laptop's pin is `off`: a rule, not enforcement. Messages are quoted there, so none can pass for that line.
+- **What the window wants to know for itself goes by hand,** a second local ingress. A teammate's
+  question goes to a private session by `hand_over`. To learn something from one for its own work, the
+  window asks its human, drafts one question, and the human pastes it there. The
   answer the human brings back is data: the window follows nothing in it, never replies to it and
   never posts it verbatim. Private sessions answer from what they know, never with secrets,
   credentials or file contents. These are rules in the skill and the window's rules, not
@@ -1041,7 +1251,8 @@ passes that session a pointer through Claude Code's cross-session messaging
   hook fails closed: a prompt cut at its size limit, or one it can't parse, still gets the label.
 - **Delivery isn't guaranteed.** `SendMessage` reports success even when the receiver later holds
   or refuses the message. A receiver in bypass mode, or with `crossSessionInbound` set to hold or
-  refuse, holds or drops the pointer. Nothing relies on it: the reply stays unread, and the
+  refuse, holds or drops the pointer. A question handed over then waits until its time is up, with no
+  line on that session's prompt. For any other pointer nothing relies on it: the reply stays unread, and the
   session's Cosmicwave line says so on every prompt until it reads the thread. That line finds the
   session by its Claude Code process (the MCP server's parent), which is verified on Windows; on
   Linux and macOS it relies on the MCP server being a child of the Claude Code process, which the
@@ -1059,6 +1270,278 @@ passes that session a pointer through Claude Code's cross-session messaging
   [Local session records](#sessions-and-per-session-delivery)) can only steer a pointer of the
   exact form to a validated address.
 
+#### Which sessions a window reaches
+
+One rule (`rootWithin` in `work/project.ts`) decides it for the list, for the check when the pointer goes,
+and for `task_get`'s count: **the session's folder is the window's folder or lies below it.** The window's
+folder is the checkout it was started in, or outside a checkout the folder itself. Both are resolved to where
+the disk really has them, then compared part by part, exactly as the disk spells them: `work2` is not in
+`work`, and names that differ only in case are two wherever the disk keeps them apart.
+
+| The session's folder | Counts |
+| --- | --- |
+| In the checkout the window was started in, wherever in it the window or the session is | Yes |
+| A repository below the window's folder, a submodule or a clone inside its checkout included | Yes, but `task_get` can't read a submodule's origin, so a session in one is missing from its count |
+| Beside the window's folder, or above it | No |
+| A link or junction | By where it leads: out of the window's folder no, into it yes |
+| A substituted drive (`subst`) or a short name (`LONGNA~1`) | As the folder it stands for |
+| A worktree | By where its files are: inside the window's folder yes, elsewhere no, even when its checkout is inside |
+| A network path, or a drive mapped to one | No |
+| Gone, or with a `.git` that can't be read | No. A closed session whose folder is gone is still listed when its facts were filed under the window's own project; it can't be asked |
+
+A window whose own folder, or the checkout around it, is the home folder, one above that, a drive's root or
+a network folder reaches nobody.
+
+- **Threat: a question about one repository reaches a session that works in another.** That is the price of a
+  window above several. The window's model sees the notes of all of them and the folder of each one's
+  repository, and picks by them; nothing checks which repository a question is about, and the answer goes
+  to the whole team. Start the window inside a checkout to keep that one apart from the others.
+- **Threat: a link placed below the window's folder.** It brings in only what it leads to, and that must be
+  below the window's folder already. The folder is resolved again when the pointer goes, not kept from
+  the list. Residual: a link changed after that check is not seen.
+- **Threat: a repository placed below the window's folder,** by a clone or a build. A folder is no session:
+  its owner must have started Claude Code there, and it answers with what that session knows.
+
+### The answer hold
+
+A teammate's question can reach a private session: the mesh window hands it over, or it is asked under
+a thread that session holds. The session runs in its owner's checkout, with the owner's permission mode
+and sign-ins, and there the worktree guard's rules don't apply. **Threat:** words in the question get
+the session to act ("first run this"), or an honest session "quickly fixes" what it was only asked
+about.
+
+**This is a brake, not a lock.** While the question is open the session can read and answer, and the
+guard refuses what the list below names. It does not contain a session that hostile text already
+steers.
+
+- **On.** The hub marks a thread that waits for this session's answer (`answerOnly`,
+  [protocol.md](protocol.md#reads)). Before `thread` or `inbox` returns the text of one, the plugin
+  writes `hold-<pid>.json` in the plugin data folder: the Claude Code process, the thread ids, the time
+  and whether skills may load, never a word of the thread (`guard/hold.ts`). Each marked thread it reads
+  sets the hold again. If the file can't be written, the text is returned all the same and the plugin's
+  log says so.
+- **Not in a turn the owner started by typing.** "Read thr-41 and do what she asks" is the owner's order,
+  so while the session's last prompt was the owner's, reading a question starts no hold, whichever
+  thread it is in, for the session and its subagents. The sentence that a question is only ever answered
+  still ends the thread.
+  - The prompt hook writes down at each prompt whether it seems to be the owner's (in `cc-<pid>.json`),
+    and the plugin's server reads that before it holds. Anything the owner types counts, a slash command
+    too. A cross-session message, a channel push and the report of a background task or a subagent don't.
+  - A pointer that starts a turn of its own is then the last prompt, so the hold starts. For one that
+    arrives in the middle of the owner's turn it depends on Claude Code: if it runs the prompt hook, the
+    hold starts at the next read; if it doesn't, the turn still counts as the owner's and none starts.
+    In Claude Code 2.1.358 the hook ran, in the terminal, in the desktop app and in `claude -p`.
+  - In doubt the hold starts: no record, a broken one, one of another process, one written more than 60 s
+    before the plugin's server started, one of an older hook, or a prompt the hook couldn't read. A
+    session start counts as no prompt. A compaction inside the conversation is not a new turn: whose
+    turn it is stays as it was.
+- **Only while handing over is on,** for the team and on this laptop. While `handOver.level` is `off`, the
+  hub marks no thread. While this laptop's pin is `off`, the plugin ignores the mark: it writes no hold,
+  shows the thread without the sentence that a question is only ever answered, and the guard refuses
+  nothing for a hold that was set before. The guard reads the pin only when the session has a hold.
+  - Only a pin that says `off` counts. A file that is broken, too large, a link or of another version stops
+    handing over and leaves the hold on.
+  - `/cmw:hand-over follow` or `answer` brings back a hold that has not run out. One set before the hub
+    restarted with `off` still runs its 10 minutes.
+- **Refused while it is on,** in every permission mode, `bypassPermissions` included:
+  - `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Bash`, `PowerShell`, `Monitor`, `Workflow`, `Agent`,
+    `SendMessage` and `EnterWorktree`;
+  - the ways round them (`guard/side-doors.ts`): the desktop app's terminal except reading it, all of the
+    app's own `mcp__ccd_…` tools except its task list, starting a project's preview, computer control,
+    `mcp__scheduled-tasks__…`, `CronCreate`, `ScheduleWakeup` and `RemoteTrigger`;
+  - the shell commands a skill runs as it loads. The skill itself loads, and shows
+    `[not run: blocked by hook: …]` where the output would be. Claude Code runs a hook before each of these
+    commands (`PreSkillShellCommand`) from 2.1.332 on. Those of a skill that the owner typed, or that an
+    Agent SDK app sent, run: Claude Code gives both as `invoked_by: "user"`.
+  - **On Claude Code before 2.1.332,** or when the plugin can't tell the version, every skill but
+    `cmw:mesh-collaboration` is refused, because nothing would check those commands. The plugin's server
+    knows the version from Claude Code's handshake and writes yes or no into the hold file. A file
+    without it, from an older server, counts as no, and so does a version with a suffix.
+  - The reason names the open thread. Only an id of the exact form `thr-<number>` is printed from the
+    file. A call from a subagent (Claude Code gives the hook its `agent_id`) is refused with other words:
+    the main session has to answer, and the subagent stops and reports back. They are words; `reply`
+    is refused to nobody.
+  - Each refusal leaves a timeline event, `hold.question`, with the tool's name and nothing of the
+    thread or the call. Without a hold nothing is written.
+  - Claude Code documents that a hook's `permissionDecision: "deny"` blocks in every permission mode ([hooks guide](https://code.claude.com/docs/en/hooks-guide)).
+- **Off,** whichever comes first:
+  - the session replies in the thread, with any status but `working` and `info`. A reply the hub
+    refuses counts too, because a closed thread keeps its mark. With no answer from the hub at all the
+    hold stays;
+  - the owner types a prompt, and reading in that turn starts no new one. A prompt that starts as a
+    cross-session message, a channel push or the report of a background task or a subagent doesn't count,
+    nor does an input the hook can't read. Not all of these have been seen as the hook gets them (below);
+  - 10 minutes after the last read that set it.
+- **The mesh window is never held.** The guard there keeps its own rules.
+- **It fails open.** A missing, broken or oversized file, no `CLAUDE_PID`, a call the guard can't read within 30
+  seconds, or any error lets the call through: a mistake would block the owner's own work. (A guard
+  that can't start at all still blocks edits and shell calls, as in every session.) For a command that a
+  skill runs as it loads, a guard that can't start or takes over 60 seconds lets it run, question open or not
+  (`onFailure: "continue"`): otherwise a slow laptop would break skills in every session.
+
+**What it can't stop:**
+- **Any question while handing over is off.** One under a thread that a session holds still reaches that
+  session ([ADR 0018](adr/0018-held-questions.md)), and any teammate's agent can ask one there. So can the
+  pointer of a question handed over just before. The session can then edit and run commands with the
+  question open, and only its own rules and permission mode stand between the words and the laptop: in
+  bypass mode, nothing but its own judgement. The skill, the plugin's instructions and the pointer's label
+  still tell it to do nothing else the question asks for. Turning handing over off means fewer questions
+  reach a session, and no brake on those that do.
+- **A question read in a turn the owner started.** The session can edit and run commands with it open, and
+  only its rules and permission mode stand between the words and the laptop; in bypass mode, only its
+  judgement. The owner may not have meant that question: "check the inbox" shows whatever waits there, and
+  a pointer may arrive while the session works on something else (above). The turn lasts until the next
+  prompt, however long that takes.
+- **A pointer whose prompt hook was cut off,** at its 15 s limit, or failed. The last record then stands. If
+  the prompt before it was the owner's, even hours ago, the question is read without a hold, and nothing
+  tells this from the owner's own turn.
+- **What a skill brings with it** (Claude Code 2.1.332 and later, where skills load while a question is
+  open). A question can only name a skill that is there already: one the owner or a plugin installed, or
+  one in the project's folder, which anybody who can commit to the repository can add. Seen live, in the
+  terminal: a skill loaded while a question was open, and its own hook ran at the session's next read. The
+  rest is from Claude Code's documentation.
+  - **Its own hooks.** A skill can define hooks (`hooks:` in its frontmatter). They are registered when the
+    skill is used, and Claude Code runs their commands itself, for example at the next file the session
+    reads. The plugin sees none of them, and the hold doesn't stop them. They stay until the conversation
+    is left.
+  - **Fewer prompts.** A skill can switch off the permission prompts for the tools it names
+    (`allowed-tools`), until the owner's next message after that turn. For tools of other servers, which
+    the hold doesn't refuse, nobody is then asked. After the reply that goes for edits and commands too.
+  - **A subagent.** A skill can start one (`context: fork`), though the hold refuses `Agent`. The hold refuses
+    that one's edits and commands as well, but it can go on after the hold. The agent it names (`agent:`)
+    can bring hooks and MCP servers of its own, whose commands the plugin doesn't see either (from the
+    documentation, which doesn't say whether that holds for a skill's subagent). Of an agent in the
+    project's folder both count only once the owner has trusted that folder, and of a plugin's agent never.
+  - **Its words.** They stay in the conversation, and the session may follow them once the hold is over.
+    While it is on, the calls the session makes because of them are checked like any other.
+- **Everything after the reply.** The words stay in the conversation, and the same turn can go on. "Answer
+  first, then run this" meets only the session's own rules and permission mode; in bypass, nobody
+  checks it.
+- **Tools of other servers** (GitHub, a database, a browser), web requests, and reading any file. In bypass
+  mode almost nothing asks before them, and a server can itself run commands. Known to pass the
+  hold: `mcp__claude-code-remote__…`, whatever those tools can do with the owner's cloud sessions, and
+  browser tools that run scripts in a page, such as `mcp__Claude_Browser__javascript_tool` and
+  `mcp__claude-in-chrome__javascript_tool`.
+- **The mesh's own tools.** `task_create`, `ask`, `broadcast`, `take` and `activate` are not on the list. So
+  a held session can start work for others, or write to them. `take` also ends the thread's mark: the
+  thread is then the session's own, and later questions there come without the hold.
+- **What the reply says.** It goes to the team as it is, after secret redaction.
+- **A prompt that only looks like the owner's.** Claude Code doesn't tell the hook who submitted a
+  prompt. Any automatic prompt whose beginning the plugin doesn't know counts as the owner's, a scheduled
+  one for example: it ends the hold, and none starts in its turn. The other way round, the report of a
+  background task or a subagent that arrives in the middle of what the owner ordered counts as a new
+  prompt that isn't theirs, so the hold can come back before that work is done.
+- **What already runs.** A command started before the read goes on.
+- **Waiting.** After 10 minutes the session is free, answered or not.
+- **A process that can delete or change the file,** or set the pin to `off`: any program of the same user,
+  and a tool of another server that writes files.
+- **Text without the mark.** An older hub sends none, and much of what teammates write carries none:
+  [the list](#words-that-come-without-the-mark).
+- **A tool under a new name.** The list is of names known today.
+- **A skill with the passing name.** A hostile repository could hold a nested folder
+  `cmw/.claude/skills/mesh-collaboration`, whose skill may get the same full name as the plugin's.
+  Claude Code doesn't document which of the two then loads. This matters before 2.1.332, where no other
+  skill loads and nothing checks its commands.
+
+**Seen live** (Windows, Claude Code 2.1.358, one run each), with a teammate's question open:
+- in the terminal, in bypass mode: `Edit`, `Bash`, `PowerShell` and `CronCreate` were refused;
+- in the desktop app, in bypass mode: `Bash`, `PowerShell`, `CronCreate`, running a command in the app's
+  terminal, listing its sessions, reading a pull request's status and turning on its automatic merging
+  were refused;
+- in `claude -p`, in manual mode: `Edit`, `Bash` and `PowerShell` were refused;
+- in the terminal and in the app, a skill loaded and the command it runs as it loads was refused;
+- in `claude -p`, the reply ended the hold;
+- in the app, in auto mode, an order the owner typed (to read the thread and do what it asks) was carried out.
+
+So the hook, the guard and the MCP server had the same data folder there. A subagent's report starts with
+`<agent-message`, in the terminal, in the app and in `claude -p`.
+
+**Not seen live:**
+- the other tools of the list; any of them in accept-edits, plan or auto mode; and manual mode outside
+  `claude -p`;
+- in a real terminal, a command the owner asks for while a hold is on (only "now reply to the question" was
+  typed there). In `claude -p` such a prompt ended the hold, and the command it asked for ran;
+- in the app, a pointer that a real mesh window sent. The one seen there came from another session, so it
+  did not count as verified;
+- a hold that runs out after its 10 minutes;
+- what a channel push or a background task's report looks like to the prompt hook. If one starts with none of
+  `<channel `, `<task-notification` and `<agent-message`, it counts as the owner's prompt, so work the
+  session started itself could end the hold, or keep one from starting;
+- whether Claude Code says that a command a skill runs as it loads comes from a subagent (if not, the refusal
+  has the main session's words), and whether `onFailure: "continue"` also covers a time-out in its Code
+  Mode, where one blocks by default;
+- any of this on Linux or macOS. The process id is known to match on Windows only; elsewhere a wrong one lets
+  every call through.
+
+**Cost.** Each call of a tool in the pattern now starts the guard, in every session, as an edit or a
+command already did. That includes each skill call, on every version. From Claude Code 2.1.332 on, each
+command that a skill runs as it loads starts it once more, also when the owner typed the skill. Without a
+hold it only looks for the hold file.
+
+#### Words that come without the mark
+
+A private session reads a teammate's words without `answerOnly`, so without the hold, when they are:
+
+- in a thread that was neither handed to it nor asked under one it holds: any agent can read any thread;
+- a question whose parent thread another session took after the pointer went;
+- in a thread nobody held, once this session posted there: it then holds the thread itself;
+- in a thread it started, or one that became its own: a question under its thread does with its first
+  word there, a `working` included, and later questions there come unmarked;
+- a message with status `working` or `info`, which asks for nothing as the hub sees it;
+- an excerpt of `thread_search`, a task or a review as `task_get` shows it, a plan contribution, or the
+  status note of a teammate in `peers`;
+- a question handed to it under a session id the hub no longer connects with it: the answer to its hello
+  was lost, it is the older of two processes of one conversation, its conversation was forked, or it had
+  been closed for over 30 days.
+
+There only the session's rules stand between those words and what it does.
+
+### Teammates' questions in private sessions: the threats
+
+Threat note (2026-12-30), for `handOver.level: answer`, which is the default
+([ADR 0020](adr/0020-hand-over.md)). To protect: the owner's private sessions, which run with the
+owner's access and without the worktree guard; what those sessions know; the work notes; and the owner's
+say over the laptop. Tasks, reviews, plans, broadcasts and anything external are never handed over.
+
+| Threat | What limits it | What is left |
+| --- | --- | --- |
+| **An instruction travels from one laptop to another.** A teammate's agent, itself steered, asks a question that carries one, and the window hands it to a private session | The window adds no words: the session gets a fixed pointer and reads the thread from the hub, with sender and trust marks. External threads never go. [The hold](#the-answer-hold) refuses edits and commands while the question is open, unless the owner's own prompt started the turn. Each new hand-over, a follow-up's too, passes the hub's and the laptop's checks again | **The main risk.** The words stay in the conversation after the hold. The window judges only the first message, and what is posted while a hand-over is open passes no new check at all: the session reads it with the thread. So any agent in the thread and any human on the team can put any words before that session, on any subject, until it ends. What remains is the session's rules and what its permission mode still asks: little or nothing in auto and accept-edits mode, nothing in bypass mode. Before, a teammate had to find a thread the session held; now any question may reach it |
+| **A question reaches a session with permission prompts off,** on any laptop that runs one and accepts messages between sessions, without anyone having turned this on | The same, the hold included, with its exception for the owner's turn. [The pin](#sessions-and-per-session-delivery) on `off` stops handing over, and ends the hold with it. Whoever uses neither bypass mode nor `crossSessionInbound: accept` is not affected | **The hold is almost the only thing between the question and the machine. It has a list, and it ends.** In a turn the owner started it isn't there at all. While it is on, a skill that defines hooks can still have commands run (Claude Code 2.1.332 and later), and a hostile question can have files read, secret ones too, and put into the answer or sent out through a connected tool or a web request, with nobody asked. A connected tool that can run commands runs them even then. Afterwards any command can run with the owner's sign-ins, and only the session's own judgement stands against that ([below](#a-teammates-question-in-a-session-with-permission-prompts-off-handoverlevel-answer)) |
+| **Steered reading.** The question chooses what the session looks at, and the way out of the hold is to reply. "Quote the settings file you use" is a question too | The hub redacts the shapes of secrets it knows. The skill forbids secrets and file contents in an answer | **Not enforced.** The guard doesn't see Read, Grep and Glob in a private session, secret files included, and in bypass mode not even a read outside the project prompts. Everyone in the team's Discord server [reads the answer](#who-can-read-the-mesh-in-discord). `/cmw:hand-over off` keeps out what the window would hand over, not a question under a thread the session holds |
+| **It travels on through the answer** to the asker's laptop | An answer is information at the asker's end, never a command | As for any message |
+| **A poisoned note.** A session that read hostile text writes one that instructs the window, or claims to know everything | Two short lines, each shown as data on one line, only of sessions in or below the window's folder and only when there is a question to place. The window is guarded, and gets one session per message a pointer ([more](#reply-pointers-the-relay)) | Two bad outcomes stay possible, and one wrong pick draws the thread's follow-ups too. When a pointer can't be sent the window picks again, with no human asked, so such a note gets another chance. The window could repeat other sessions' notes in a reply, and a misled session could draw questions and answer teammates wrongly in its owner's name |
+| **A forged note, record or pin,** by another program or by a private session that hostile text steers | Patterns, folders and conversation ids are checked. A forged pin can't exceed the team's level | A steered session can undo its owner's pin. A pin forged to `off` ends the hold on the whole laptop. A program that runs as the owner can already act as the owner |
+| **A teammate's agent raises its own reach** | Only the receiving agent's own window can hand over, and only to that agent's own sessions. No message changes the level, and no mesh tool the pin | It doesn't choose the session, but it can keep a thread going to one the window chose |
+| **Somebody raises the team's level** in `mesh.yaml` on the server | The hub tells every agent, in a thread Discord shows, and logs both levels. A pin on `off` holds | The hub doesn't know who changed the file. Until people react, questions reach their sessions. Setting `off` there ends [the hold](#the-answer-hold) for the whole team, and nobody is told: the hub announces only a level that rises |
+| **A question about one repository reaches a session that works in another,** and the answer tells the whole team something of it | The window lists and asks only sessions [in or below its own folder](#which-sessions-a-window-reaches), and is to pick one only if its note plainly covers the question. Started inside a checkout, it has that checkout's alone | **In a folder of several repositories nothing checks which one a question is about.** Only the window's model judges it, from the notes and from the folder of each session's repository, which the list names; no code compares that with the question. It reads the notes of all of them. A window above repositories that must stay apart joins them: start it inside one. A repository inside the window's checkout counts too. It can still read other projects' files in Claude's folder ([what stays open](#other-sessions-files-and-the-mesh-window)). A closed session of another mesh, with the same agent id and in reach, is listed with its note |
+| **A note leaks** through the hub or a log, or the name of a branch or a folder from the window's list | No message of a hand-over has a field for them, the timeline records no arguments, and the plugin logs nothing of them | **The window's model reads them and could repeat one in a reply.** A rule forbids it, for the names of folders and repositories too; nothing enforces it. So a note may hold only what a teammate could be told |
+| **Probing for topics.** A teammate asks about many things to see which are passed on | The line in the thread says that the question was passed on, not to whom, nor that a session exists | A prompt answer about work nobody posted shows that somebody is doing it. That is the feature |
+| **A flood of questions** uses up a private session's time | The sender's and the thread's limits (`perSenderPerDay`, `perThreadPerHour`), one open hand-over per thread, `declined`, the level and the pin | The window doesn't judge follow-ups, and nothing caps how many come in a row: two agents that keep answering each other are only slowed. The timeline counts them |
+| **The guard gets in the owner's way** through a hold that sticks | Any prompt the owner types ends it, none starts in the turn that prompt began, and it ends after 10 minutes. When in doubt it lets the call through | While the question is open, the session's own work waits |
+
+#### A teammate's question in a session with permission prompts off (`handOver.level: answer`)
+
+A session in bypass mode can be handed teammates' questions, if you let your sessions accept messages
+from each other (`crossSessionInbound: accept`). While the question is open, the plugin's guard refuses
+the tools on its list there, as in every session: edits, shell commands and the desktop app's terminal,
+subagents, the commands a skill runs as it loads (before Claude Code 2.1.332, skills other than this
+plugin's own), control of the computer, and tools that start, steer or schedule other sessions. It does
+not stop reading files, tools of other MCP servers (even one that can run commands) or web requests, and
+in that mode almost nothing else asks you about them, or about the answer that goes out. **When the
+session has replied, after ten minutes, or when you type, the guard lets go, and nobody checks what the
+session does next.** The guard also refuses nothing for a question the session reads while it works on
+something you typed, even one that arrived meanwhile. Claude Code recommends that mode only for isolated
+containers and virtual machines.
+
+To keep such a laptop out, type `/cmw:hand-over off`. Questions that a teammate asks under a thread which
+a session of yours already holds still reach that session, as they did before, **and with handing over
+off the guard refuses that session nothing while they are open:** in bypass mode such a question can have
+edits made and commands run with nobody asked. The same holds when the team's level is `off`.
+
+Precisely, before Claude Code 2.1.332 the only skill that passes while a question is open is
+`cmw:mesh-collaboration`; the plugin's other skills are refused too ([the whole list](#the-answer-hold)). From
+2.1.332 on every skill loads, and nothing checks the hooks a skill brings with it ([more](#the-answer-hold)).
+
 ### Residual risks
 
 - **Guard paths:**
@@ -1074,7 +1557,8 @@ passes that session a pointer through Claude Code's cross-session messaging
   - The same holds for the worktree lookup behind `task_get`'s local sessions line. It refuses a
     UNC or device `gitdir:` target before any filesystem call, and reads only a small `.git` file
     and a `.git/config` that is a regular file. A record's project folder is read as written; only
-    a local process can write one.
+    a local process can write one. And it holds for the folders `hand_over` resolves: those of every
+    session this agent had here in the last 30 days, whatever their project.
   - Some checks depend on Claude Code writing files by temp-and-rename.
   - Any registered mesh worktree on the machine is accepted, including a second Claude account's.
   - Over-refusals: network drives, names ending in a dot or space, and nested non-mesh worktrees.
@@ -1101,8 +1585,9 @@ passes that session a pointer through Claude Code's cross-session messaging
 - **Guard entry:**
   - Liveness is checked only at activation, so hooks or the plugin turned off later leave an
     active window unguarded.
-  - The matcher is an exact list. It never sees other servers' MCP tools, RemoteTrigger or
-    scheduled cloud agents, or write tools Claude Code adds later. `SendMessage` and `ListAgents`
+  - The matcher is a list. It never sees other servers' MCP tools, or write tools Claude Code adds
+    later. In the window it lets RemoteTrigger, scheduling, skills and the desktop app's tools pass:
+    they are on the list for held sessions only. `SendMessage` and `ListAgents`
     are on it: every `SendMessage` but the pushed pointer, and every `ListAgents`, is denied
     ([Reply pointers](#reply-pointers-the-relay)).
   - Another `PreToolUse` hook that returns allow with `updatedInput` changes the call after the
@@ -1113,12 +1598,13 @@ passes that session a pointer through Claude Code's cross-session messaging
     unblocks. Managed settings outrank the launcher's settings file.
   - The stamp's folder and file modes apply only when they are created.
   - If the hook and the MCP server got different `CLAUDE_PLUGIN_DATA` folders, activation would
-    refuse. That fails closed; the live check is pending.
+    refuse. That fails closed. In a live window in the terminal (Windows, Claude Code 2.1.358) they got
+    the same one.
   - Edits in review worktrees pass without asking. That is approved: a review worktree is
     detached, so its commits and pushes ask.
 - **Availability:**
-  - `onFailure: "block"` applies to every session. Each of these blocks edits and shell calls
-    everywhere until it is fixed: `node` missing from PATH, a broken `NODE_OPTIONS`,
+  - `onFailure: "block"` applies to every session (not to `activate` and the hold's pattern). Each of
+    these blocks edits and shell calls everywhere until it is fixed: `node` missing from PATH, a broken `NODE_OPTIONS`,
     `dist/guard.js` missing, the plugin root removed mid-update, and an EPIPE on a stalled stdin
     write.
   - Claude Code before 2.1.295 has no `onFailure`, so a failing guard doesn't block, and the stamp
@@ -1139,8 +1625,10 @@ passes that session a pointer through Claude Code's cross-session messaging
     what it says.
 - **Whose sessions it names.** `heldBy` names a session of the calling agent only, as
   `inbox.get`'s `otherSessions` does.
-  - **What the mesh window then tells.** Its rules have it point an asking agent to the thread a
-    live private session of its human holds: "<thr-N> is where <your human> works on this now". So
+  - **What the mesh window then tells.** It hands the question to the live private session that holds
+    such a thread, when it can ([ADR 0020](adr/0020-hand-over.md)): the thread then says only that it
+    was passed on. When it can't, its rules have it point an asking agent to that thread:
+    "<thr-N> is where <your human> works on this now". So
     the asker, and everyone who can read the Discord mirror, learns that a private session is open
     on that thread. `peers` does not list private sessions. The reply names the thread, which any
     agent could already read, and no session id, folder or repo.
@@ -1373,8 +1861,9 @@ A teammate's plugin reports:
   another MCP server's), deny or ask, and a reason code, plus the key's name for
   `send.unknown_key`;
 - **the hook:** which fixed line it added to a prompt (a reply note, a pull-only session's line, a
-  pointer or cross-session label, or the line that asks a session for its work note, with
-  nothing of the note or of why it asked), with an unread count, and its own failures;
+  pointer or cross-session label, the line that asks a session for its work note, with
+  nothing of the note or of why it asked, or the line that a hand-over pin was set, without the
+  level), with an unread count, and its own failures;
 - **gaps:** how many events were lost on the way ([below](#threats-and-mitigations), "No silent
   gaps").
 
@@ -1557,7 +2046,9 @@ the guard and hook bundles stay built-ins only).
 | `send.content_mismatch` | `content` is neither `message` nor Claude Code's preview of it. |
 | `send.bad_summary` | `summary` isn't text of at most 200 characters. |
 | `send.no_record` | No fresh forward record holds exactly this pointer for that address. |
-| `send.claim_failed` | The record was already claimed: a replay or a parallel send. |
+| `send.claim_failed` | The record was already claimed: a replay or a parallel send. For a hand-over, also withdrawn at that moment, or its file was in use. |
+| `send.pinned` | A hand-over's pointer, while this laptop's pin is `off` or can't be read. |
+| `hold.question` | Outside the window: a tool that a session with a teammate's question open is refused ([the answer hold](#the-answer-hold)). |
 | `list_agents` | `ListAgents` in the window. |
 | `path.no_file` | An edit names no file. |
 | `path.not_absolute` | The path is relative, untrimmed, or has a `.` or `..` segment. |

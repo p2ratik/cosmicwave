@@ -112,4 +112,7 @@ Pratik decided on 2026-11-08:
   (the human pastes it); text that names a secret file (a commit message, a search pattern) is
   refused; and where auto mode isn't available the window starts in manual mode.
 - A window set up before this change starts in manual mode until `/cmw:window` runs again.
-- Auto mode in a live window is not yet verified.
+- A live window has run in auto mode (terminal, Windows, Claude Code 2.1.358). Not yet seen in the terminal:
+  that a hook's "ask" becomes a question in auto mode. A test hook's did in ordinary sessions: in the terminal
+  in manual, accept-edits and bypass mode, in the desktop app in auto and bypass mode. The app in manual mode
+  has not been watched either.

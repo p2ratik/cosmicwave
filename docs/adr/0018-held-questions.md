@@ -4,6 +4,13 @@
 in the right thread", section 6). Narrowed the same day: a question is held only while a mesh window
 can relay its pointer. Built in the hub; the plugin changes only its texts. It amends
 [ADR 0009](0009-mesh-window.md): a private session no longer owns only its own conversations.
+Amended by [ADR 0020](0020-hand-over.md) (0.10.0): the window hands a new question to the session that
+holds the topic instead of telling the asker to ask again, when it can; and while a question the hub
+marks `answerOnly` is open in a private session, a held one included, that session is told only to
+answer, and the plugin's guard refuses it edits, commands and tools that start other things until it
+replies, its owner types a prompt or 10 minutes pass. One read in a turn the owner started by typing is
+not held. While handing over is `off` that hold is off too, and
+a held question comes as this decision describes.
 
 ## Context
 
@@ -51,7 +58,8 @@ session holds.
 - **No change: activate the session that holds the topic.** It works today, but an active session
   also takes all team work whenever no mesh window runs. Kept as the way for a human who wants it.
 - **The window passes the question to the private session itself.** The window may send no message
-  but the exact pointer, and consults are by hand (ADR 0009, part 3).
+  but the exact pointer, and consults are by hand (ADR 0009, part 3). (Since ADR 0020 it hands the
+  thread over by that pointer, with no words of its own.)
 - **Let the asker post into the held thread although it is not a participant.** Widens who may post
   anywhere.
 - **Hold every thread under a private session's thread.** A task created under a private

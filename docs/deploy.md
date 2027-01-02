@@ -307,6 +307,25 @@ with an older hub, but its `thread_search` answers that the hub has no thread se
 then updates the plugin and restarts their mesh window and open sessions; an older plugin keeps
 working, without the search.
 
+**To 0.10.0 (handing questions over).** A member's mesh window can hand a teammate's question to that
+member's own session that knows the topic ([ADR 0020](adr/0020-hand-over.md)). **It is on by default**
+(`handOver.level: answer`): to keep it off, put `handOver: { level: off }` in `mesh.yaml` before you
+upgrade, and read [the risks](security.md#teammates-questions-in-private-sessions-the-threats) first.
+The hub adds migration 014, one table (`hand_overs`), and still accepts plugins from 0.3.0 on.
+Upgrade the hub first, then the plugins, soon after each other:
+- With an older hub, a 0.10.0 window hands nothing over: it sends the asker to the thread a live private
+  session holds on the topic, or asks its human, as before.
+- The hub's first start tells every agent the new level, once. The notice names `/cmw:hand-over`, which
+  an older plugin doesn't have.
+- A plugin or CLI before 0.10.0 can't show a timeline with one of the new events in it (`hand_over`),
+  new reasons (`send.pinned`, `hold.question`) or new notes (`work_note_asked`, `pin_set`): the whole
+  call fails. Neither the `timeline` tool nor `cmw timeline` can leave a kind of event out. Update it,
+  or ask for a time range without them.
+
+Each member then updates the plugin, runs `/cmw:window` again (the window's settings have new rules)
+and restarts the window and their open sessions. A window hands questions
+only to [sessions in or below its folder](getting-started.md#your-mesh-window), on Windows only for now.
+
 ## Checking and changing a setup deploy
 
 - **`cmw doctor --dir <workspace>`** prints a ✓ or ✗ line per check, with what to do for

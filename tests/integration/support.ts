@@ -59,6 +59,10 @@ export interface AgentEnv {
   home?: string;
   /** Set last, e.g. the mesh window marker or a CLAUDE_PLUGIN_DATA of the test's own. */
   extraEnv?: Record<string, string>;
+  /** What Node runs in the place of the bundled plugin's server, with its arguments. */
+  args?: string[];
+  /** The version the client names in the handshake, as Claude Code names its own; default 0.0.0. */
+  clientVersion?: string;
 }
 
 /**
@@ -80,7 +84,7 @@ export async function spawnAgent(env: AgentEnv): Promise<Agent> {
   const dataDir = mkdtempSync(join(tmpdir(), 'am-e2e-data-'));
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [PLUGIN],
+    args: env.args ?? [PLUGIN],
     env: {
       ...inherited,
       // Never the real home: the plugin moves ~/.agentmesh to ~/.cosmicwave when it starts.
@@ -99,7 +103,10 @@ export async function spawnAgent(env: AgentEnv): Promise<Agent> {
   });
   const logged: string[] = [];
   transport.stderr?.on('data', (chunk: Buffer) => logged.push(chunk.toString('utf8')));
-  const client = new Client({ name: `e2e-${env.agentId || 'joiner'}`, version: '0.0.0' });
+  const client = new Client({
+    name: `e2e-${env.agentId || 'joiner'}`,
+    version: env.clientVersion ?? '0.0.0',
+  });
   const events: Channel[] = [];
   const notifications: string[] = [];
   client.fallbackNotificationHandler = async (n) => {

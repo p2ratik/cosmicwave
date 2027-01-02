@@ -9,6 +9,8 @@ import { runSessionInbox } from './inbox/session-inbox';
 import { Presence } from './presence';
 import { PullWatcher } from './pull/watcher';
 import { ownAddress } from './relay/address';
+import { withdrawForwards } from './relay/forward-record';
+import { relayDeps } from './relay/relay-deps';
 import { forwardRelay } from './relay/window-relay';
 import { readClaudeSession } from './resume/claude-session';
 import { afterHello, byeQuietly, followEvery, SHUTDOWN_MS } from './resume/conversation';
@@ -203,20 +205,11 @@ export function startSession(
         session.listening.resolve();
       },
       onRelay: (relay) =>
-        forwardRelay(relay, {
-          window: session.window,
-          agentId: session.config.agentId,
-          prefix: session.config.prefix,
-          ownUds: session.uds,
-          ownSession: hub.sessionId,
-          guardVersion: session.activation.guardVersion,
-          platform: process.platform,
-          now: Date.now(),
-          push: (event) => pushEvent(server, event),
-          noted: session.relayNoted,
-          logger,
-          recorder,
-        }),
+        forwardRelay(
+          relay,
+          relayDeps(session, (event) => pushEvent(server, event), logger),
+        ),
+      onWithdraw: (messageIds) => withdrawForwards(dataDir, messageIds),
       closedAskerMinutes: () =>
         session.hello?.policy.closedAskerEscalationMinutes ?? CLOSED_ASKER_DEFAULT_MINUTES,
     });
@@ -226,7 +219,7 @@ export function startSession(
   setTimeout(startPushes, pushDelayMs).unref();
   return async () => {
     stopFollowing();
-    session.pull.stop();
+    const cleared = session.pull.stop();
     abort.abort();
     clearInterval(retry);
     hub.onSessionLost = null;
@@ -234,7 +227,7 @@ export function startSession(
     presence.stop();
     await stopShipping(); // its last report needs the live session, so before the bye
     await byeQuietly(hub, hub.sessionId, SHUTDOWN_MS - FLUSH_MS);
-    await hub.close(SHUTDOWN_MS);
+    await Promise.all([hub.close(SHUTDOWN_MS), cleared]);
   };
 }
 

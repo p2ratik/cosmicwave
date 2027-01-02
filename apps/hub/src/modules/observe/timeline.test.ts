@@ -202,6 +202,21 @@ describe('formatTimeline', () => {
     expect(lines([])).toEqual(['no events in this window']);
   });
 
+  it('says who handed a thread over and how that ended', () => {
+    const at = (time: string, phase: string, by: string) =>
+      ev({ source: 'hub', kind: 'hand_over', thread: 'thr-31', message: MSG, phase, by, at: time });
+    const out = lines([
+      at('2026-10-16T10:40:05.000Z', 'passed', 'window'),
+      at('2026-10-16T10:41:05.000Z', 'answered', 'window'),
+      at('2026-10-16T10:42:05.000Z', 'returned', 'hub'),
+    ]);
+    expect(out.slice(1)).toEqual([
+      '16:10:05  hand_over      thr-31 msg-…ABCD  passed by window',
+      '16:11:05  hand_over      thr-31 msg-…ABCD  answered · passed by window',
+      '16:12:05  hand_over      thr-31 msg-…ABCD  returned · passed by hub',
+    ]);
+  });
+
   it('prefixes the session when events come from more than one', () => {
     const out = lines([
       dropped('2026-10-16T10:40:05.000Z', { session: 's-aaaaaaaaaaaa' }),

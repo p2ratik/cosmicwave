@@ -117,6 +117,27 @@ describe('keepFacts', () => {
     expect(readNote(place, project, CONVERSATION)).toBeNull();
   });
 
+  it('so does one resumed when the start has no time for old files, and its new facts stay', () => {
+    const project = projectKey(repo);
+    const at = new Date(Date.now() - 31 * DAY).toISOString();
+    const other = CONVERSATION.replace('0b', '0a');
+    writeFacts(place, facts({ project, startedAt: at, lastPromptAt: at }));
+    writeNote(place, note({ project, at }));
+    writeFacts(place, facts({ project, conversation: other, startedAt: at, lastPromptAt: at }));
+    let clock = 0;
+    const slow = vi.spyOn(performance, 'now').mockImplementation(() => {
+      clock += 600;
+      return clock;
+    });
+    keepFacts(start(), env, home);
+    slow.mockRestore();
+    expect(readFactsOf(place, project, other)).not.toBeNull();
+    expect(kept()).toMatchObject({ prompts: 0, lastPromptAt: null });
+    expect(readNote(place, project, CONVERSATION)).toBeNull();
+    keepFacts(start({ session_id: other }), env, home);
+    expect(kept()).not.toBeNull();
+  });
+
   it('a full disk is no error, and the facts stay as they were', () => {
     keepFacts(start(), env, home);
     const before = kept();

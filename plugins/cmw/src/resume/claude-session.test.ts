@@ -1,4 +1,5 @@
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -14,6 +15,8 @@ import {
   CLAUDE_SESSION_SLACK_MS,
   claudeSessionFile,
   deleteClaudeSession,
+  leftConversation,
+  ownersTurn,
   pruneSessionRecords,
   readClaudeSession,
   writeClaudeSession,
@@ -33,7 +36,8 @@ describe('the conversation record', () => {
   it('writes, reads and deletes the record of a Claude Code process', () => {
     writeClaudeSession(dir, '4242', input, NOW);
     const file = join(dir, 'cc-4242.json');
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...input, at: NOW.toISOString() });
+    const at = NOW.toISOString();
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...input, owner: false, at });
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(readClaudeSession(dir, 4242, NOW.getTime())).toBe(UUID);
     expect(readClaudeSession(dir, 4243, NOW.getTime())).toBeNull();
@@ -51,6 +55,28 @@ describe('the conversation record', () => {
     expect(readClaudeSession(dir, 4242, NOW.getTime())).toBe(next);
     deleteClaudeSession(dir, '4242', next);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('stays when the process goes on, for the start that comes next', () => {
+    for (const reason of ['clear', 'resume']) {
+      writeClaudeSession(dir, 4242, input, NOW);
+      deleteClaudeSession(dir, 4242, UUID, reason);
+      expect(readClaudeSession(dir, 4242, NOW.getTime())).toBe(UUID);
+    }
+    deleteClaudeSession(dir, 4242, UUID, 'other');
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('names the conversation a process left only for a start that can follow one', () => {
+    const left = (source: unknown, pid: unknown = '4242') =>
+      leftConversation(dir, pid, source, NOW.getTime());
+    expect(left('clear')).toBeNull();
+    writeClaudeSession(dir, 4242, input, new Date(NOW.getTime() - 3600_000));
+    expect([left('clear'), left('resume'), left('clear', '4243')]).toEqual([UUID, null, null]);
+    for (const source of ['startup', 'compact', 'fork', undefined]) expect(left(source)).toBeNull();
+    for (const pid of [null, '../1']) expect(left('clear', pid)).toBeNull();
+    writeFileSync(join(dir, 'cc-4242.json'), JSON.stringify({ session_id: '../x' }));
+    expect(left('clear')).toBeNull();
   });
 
   it('writes nothing for a bad process id or conversation id', () => {
@@ -86,11 +112,75 @@ describe('the conversation record', () => {
     expect(readClaudeSession(dir, 4242, startedAt)).toBe(UUID);
   });
 
+  it('says that the owner began the turn only from a record of this process and server', () => {
+    const startedAt = NOW.getTime();
+    const turn = (pid = 4242) => ownersTurn(dir, pid, startedAt);
+    const typed = { session_id: UUID, source: 'prompt', owner: true };
+    expect(turn()).toBe(false);
+    writeClaudeSession(dir, 4242, typed, NOW);
+    expect([turn(), turn(4243)]).toEqual([true, false]);
+    writeClaudeSession(dir, 4242, typed, new Date(startedAt - 59_000));
+    expect(turn()).toBe(true);
+    writeClaudeSession(dir, 4242, typed, new Date(startedAt - 61_000));
+    expect(turn()).toBe(false);
+    writeClaudeSession(dir, 4242, input, NOW);
+    expect(turn()).toBe(false);
+    const at = NOW.toISOString();
+    for (const owner of ['true', 1, null, undefined]) {
+      const body = JSON.stringify({ session_id: UUID, source: 'prompt', owner, at });
+      writeFileSync(join(dir, 'cc-4242.json'), body);
+      expect(turn(), body).toBe(false);
+    }
+  });
+
+  it('without a conversation id it takes only the owner’s mark away', () => {
+    const typed = { session_id: UUID, source: 'prompt', owner: true };
+    writeClaudeSession(dir, 4242, typed, NOW);
+    const later = new Date(NOW.getTime() + 5_000);
+    writeClaudeSession(dir, 4242, { session_id: undefined, source: undefined }, later);
+    const record = JSON.parse(readFileSync(join(dir, 'cc-4242.json'), 'utf8'));
+    expect(record).toEqual({ ...typed, owner: false, at: NOW.toISOString() });
+  });
+
+  it('a compaction leaves the record of its own conversation as it is', () => {
+    const file = join(dir, 'cc-4242.json');
+    const start = new Date(NOW.getTime() + 90_000);
+    const compact = (session_id = UUID) =>
+      writeClaudeSession(dir, 4242, { session_id, source: 'compact' }, start);
+    for (const owner of [true, false]) {
+      writeClaudeSession(dir, 4242, { session_id: UUID, source: 'prompt', owner }, NOW);
+      const before = readFileSync(file, 'utf8');
+      compact();
+      expect(readFileSync(file, 'utf8')).toBe(before);
+    }
+    // A server that takes the prompt's record for a dead process's still does.
+    expect(readClaudeSession(dir, 4242, start.getTime())).toBeNull();
+    const next = '7d1e0c3a-2b4f-4e6a-8c9d-1a2b3c4d5e6f';
+    const at = start.toISOString();
+    writeClaudeSession(dir, 4242, { session_id: UUID, source: 'prompt', owner: true }, NOW);
+    compact(next);
+    const nobodys = { session_id: next, source: 'compact', owner: false, at };
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(nobodys);
+    rmSync(file);
+    compact();
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...nobodys, session_id: UUID });
+  });
+
+  // Every prompt waits for this write. Windows refuses to rename onto a folder as onto a busy file.
+  it('gives up soon when the record cannot be replaced', () => {
+    mkdirSync(join(dir, 'cc-4242.json'));
+    const began = Date.now();
+    expect(() => writeClaudeSession(dir, 4242, input, NOW)).toThrow();
+    expect(Date.now() - began).toBeLessThan(1_500);
+    expect(readdirSync(dir)).toEqual(['cc-4242.json']);
+  });
+
   it('prunes records older than a day, and nothing else', () => {
     const old = new Date(NOW.getTime() - 25 * 3600_000);
     const session = (id: string) => `mesh-bob-agent-s-${id.repeat(12)}.json`;
     const dead = ['cc-1.json', 'cc-2.json.tmp', `sess-${session('a')}`, `sess-${session('b')}.tmp`];
-    const live = ['cc-3.json', `sess-${session('c')}`];
+    dead.push('hold-1.json', 'hold-1.json.77.tmp');
+    const live = ['cc-3.json', 'hold-3.json', `sess-${session('c')}`];
     const others = [`pull-${session('a')}`, `push-${session('a')}`, 'events-bob-agent-7.jsonl'];
     others.push(`note-${UUID}.json`, 'guard-alive.json', 'sess-A.json');
     for (const name of [...dead, ...live, ...others]) {

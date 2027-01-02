@@ -1,3 +1,4 @@
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import { describe, expect, it, vi } from 'vitest';
 import type { Facts, Note } from './records';
 import { ago, facts, NOW, note } from './records.fixture';
@@ -8,8 +9,12 @@ const line = (state: string) =>
   `Cosmicwave: your work note is ${state}. Call work_note with what this session does now and what it can answer about; the note stays on this laptop, for your own mesh window.`;
 
 /** What a session's prompt gets, on a laptop with a window set up. */
-const ask = (f: Partial<Facts>, n: Note | null, windowSetUp = () => true) =>
-  askForNote({ facts: facts(f), note: n, windowSetUp, nowMs: NOW });
+const ask = (
+  f: Partial<Facts>,
+  n: Note | null,
+  windowSetUp = () => true,
+  pin: () => HandOverLevel | null = () => null,
+) => askForNote({ facts: facts(f), note: n, windowSetUp, pin, nowMs: NOW });
 
 describe('noteState', () => {
   // The note was written at prompt 3.
@@ -53,6 +58,11 @@ describe('askForNote', () => {
 
   it('never where no window is set up', () => {
     expect(ask({}, null, () => false)).toBeNull();
+  });
+
+  it('never while the laptop is pinned to off, which hands no session anything', () => {
+    expect(ask({}, null, undefined, () => 'off')).toBeNull();
+    expect(ask({}, null, undefined, () => 'answer')).toBe(line('missing'));
   });
 
   it('looks for a window only when the line would come', () => {

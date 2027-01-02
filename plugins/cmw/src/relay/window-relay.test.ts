@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLogger, type Logger } from '@cosmicwave/common';
@@ -10,7 +10,7 @@ import { newActivationState } from '../tools/activation';
 import { fakeHub } from '../tools/fake-hub';
 import { callTool } from '../tools/registry';
 import { GUARD_STAMP } from '../window/guard-stamp';
-import { FORWARD_TTL_MS, readForwards, sweepExpired } from './forward-record';
+import { claimForward, FORWARD_TTL_MS, readForwards, sweepExpired } from './forward-record';
 import type { LocalSession } from './local-session';
 import { pointerText } from './pointer';
 import { forwardRelay, type WindowRelayDeps } from './window-relay';
@@ -59,6 +59,8 @@ function deps(over: Partial<WindowRelayDeps> = {}): WindowRelayDeps {
     ownSession: 's-wwwwwwwwwwww',
     guardVersion: '0.6.0',
     platform: 'win32',
+    home: dataDir,
+    configDir: dataDir,
     now,
     push: async (event) => {
       pushed.push(event);
@@ -68,6 +70,12 @@ function deps(over: Partial<WindowRelayDeps> = {}): WindowRelayDeps {
     recorder,
     ...over,
   };
+}
+
+/** The relay of a new process of the window: it remembers nothing. */
+async function restart(): Promise<typeof forwardRelay> {
+  vi.resetModules();
+  return (await import('./window-relay')).forwardRelay;
 }
 
 const forwards = () => readdirSync(dataDir).filter((f) => f.startsWith('fwd-'));
@@ -167,16 +175,40 @@ describe('the mesh window forwarding a relay', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain(HEX);
   });
 
-  // Final review M1: a hub restart or a slow ack resends the relay; the window pushes it once.
-  it('pushes a pointer once: a fresh or claimed record answers already forwarded', async () => {
-    const again = { forwarded: true, reason: 'already forwarded' };
-    expect(await forwardRelay(RELAY, deps())).toEqual({ forwarded: true, reason: 'forwarded' });
+  const FORWARDED = { forwarded: true, reason: 'forwarded' };
+  const again = { forwarded: true, reason: 'already forwarded' };
+  const name = `fwd-${HEX}-${ID}.json`;
+
+  // A hub restart or a slow ack resends the relay; this window has the push already.
+  it('pushes a pointer once, sent or not', async () => {
+    expect(await forwardRelay(RELAY, deps())).toEqual(FORWARDED);
     expect(await forwardRelay(RELAY, deps())).toEqual(again);
-    writeFileSync(join(dataDir, `fwd-${HEX}-${ID}.json.claimed`), '');
-    rmSync(join(dataDir, `fwd-${HEX}-${ID}.json`));
+    expect(claimForward(dataDir, name)).toBe(true);
     expect(await forwardRelay(RELAY, deps())).toEqual(again);
     expect(pushed).toHaveLength(1);
-    expect(forwards()).toEqual([`fwd-${HEX}-${ID}.json.claimed`]);
+    expect(forwards()).toEqual([`${name}.claimed`]);
+  });
+
+  it('a window that restarted pushes it once more, on the record it finds', async () => {
+    await forwardRelay(RELAY, deps());
+    const record = readFileSync(join(dataDir, name), 'utf8');
+    const restarted = await restart();
+    expect(await restarted(RELAY, deps({ now: now + 1000 }))).toEqual(FORWARDED);
+    expect(await restarted(RELAY, deps({ now: now + 1000 }))).toEqual(again);
+    expect(pushed).toHaveLength(2);
+    expect(pushed[1]).toEqual(pushed[0]);
+    // It lives no longer for being pushed again, and the guard passes it once.
+    expect(readFileSync(join(dataDir, name), 'utf8')).toBe(record);
+    expect([claimForward(dataDir, name), claimForward(dataDir, name)]).toEqual([true, false]);
+    expect(await (await restart())(RELAY, deps())).toEqual(again);
+    expect(pushed).toHaveLength(2);
+  });
+
+  it('a push that failed is no push: the next one goes', async () => {
+    const push = () => Promise.reject(new Error('transport closed'));
+    expect(await forwardRelay(RELAY, deps({ push }))).toMatchObject({ forwarded: false });
+    expect(await forwardRelay(RELAY, deps())).toEqual(FORWARDED);
+    expect(pushed).toHaveLength(1);
   });
 
   it('pushes again once the unclaimed record has expired', async () => {

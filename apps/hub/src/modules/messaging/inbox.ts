@@ -14,10 +14,24 @@ export function mayTakeUnowned(
   return sessionId === null || messaging.deps.mayTakeUnowned(participantId, sessionId);
 }
 
+/** The `answerOnly` field of a read, if the session gets one; worked out before the read is noted. */
+export function onlyAnswers(
+  messaging: MessagingServiceImpl,
+  participantId: string,
+  sessionId: string | null,
+  threadId: number,
+): { answerOnly?: true } {
+  return sessionId !== null && messaging.handOvers.answerOnly(participantId, sessionId, threadId)
+    ? { answerOnly: true }
+    : {};
+}
+
 /**
  * The participant's unread threads this session may read: its own and the unowned
  * ones it may take (the rest only count as `waiting`), in `unreadThreads` order. Threads owned by the agent's other sessions are
- * only named (`otherSessions`) and stay unread. Without a session, every thread. `questions`: the
+ * only named (`otherSessions`) and stay unread. Without a session, every thread. A thread handed to a
+ * private session waits for that session's answer: nobody gets it here, that session's own inbox
+ * leaves it out altogether (a pointer brings it), and the others only name it. `questions`: the
  * selected threads this session holds only as a teammate's question, which its read leaves unread.
  */
 function selectUnread(
@@ -36,10 +50,10 @@ function selectUnread(
   const mayTake = mayTakeUnowned(messaging, participantId, sessionId);
   const unread = messaging.reads.unreadThreads(participantId).filter((entry) => {
     const owner = messaging.ownerOf(entry.threadId, participantId);
-    if (sessionId === null) return true;
+    if (sessionId === null && !owner?.handedOver) return true;
     if (owner?.sessionId === sessionId) {
       if (owner.question) questions.add(entry.threadId);
-      return true;
+      return !owner.handedOver;
     }
     if (owner === null) {
       if (mayTake) return true;
@@ -78,6 +92,7 @@ export function readInbox(
     const paused = sessionId !== null && messaging.deps.control.isPaused();
     const picked = unread.slice(0, limit);
     const threads = picked.map((entry) => {
+      const answerOnly = onlyAnswers(messaging, participantId, sessionId, entry.threadId);
       const messages = messaging.reads
         .unreadMessages(entry.threadId, participantId, perThread)
         .map((row) => messaging.toMessage(row));
@@ -98,6 +113,7 @@ export function readInbox(
         unread: entry.unread,
         messages: released ? messages.map((m) => ({ ...m, released })) : messages,
         fyi: entry.actions === 0,
+        ...answerOnly,
       };
     });
     return {

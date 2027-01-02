@@ -49,14 +49,18 @@ export class OrphanDecisions {
 
   /**
    * A closed asker's answer reached the mesh window, pushed (`delivered`) or read (`readReleased`):
-   * the owner's own reply is the decision and settles a running timer; anything else starts it.
+   * the owner's own reply is the decision and settles a running timer; anything else starts it,
+   * except the hub's own line about a conversation, which answers nothing.
    */
   reached(agentId: string, threadId: number, released: ReleasedMarker, message: MeshMessage): void {
+    const { hubId } = this.#messaging;
+    if (message.from.id === hubId && this.#messaging.thread(threadId).kind === 'conversation')
+      return;
     if (message.refs.decidesFor?.includes(agentId)) this.answered(agentId, threadId);
     else this.record(agentId, threadId, released.bySession);
   }
 
-  /** The owner answered in the thread: a running timer is settled without a ping. */
+  /** The owner decided, or the agent dealt with it: a running timer is settled without a ping. */
   answered(agentId: string, threadId: number): void {
     this.#rows.markOrphanEscalated(threadId, agentId, this.#ctx.clock.now().toISOString());
   }

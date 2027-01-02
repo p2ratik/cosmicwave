@@ -71,6 +71,8 @@ function windowIn(claudeFolder: string, over: Partial<WindowRelayDeps> = {}): Wi
     ownSession: 's-wwwwwwwwwwww',
     guardVersion: '0.6.0',
     platform: 'win32',
+    home: home,
+    configDir: home,
     now: Date.now(),
     push: async (event) => {
       pushed.push(event);
@@ -140,6 +142,17 @@ describe('the note when a relay finds no record', () => {
     await forwardRelay(RELAY, windowIn('.claude', { ownSession: 's-aaaaaaaaaaaa' }));
     await forwardRelay(RELAY, windowIn('.claude', { platform: 'linux' }));
     expect(pushed).toEqual([]);
+  });
+
+  it('is not sent for a hand-over, nor counted as sent', async () => {
+    const noted = new Set<string>();
+    const relay = { ...RELAY, handOver: { returnMinutes: 30 } };
+    const answer = await forwardRelay(
+      relay,
+      windowIn('.claude', { noted, guardVersion: '0.10.0' }),
+    );
+    expect(answer).toEqual({ forwarded: false, reason: 'not allowed on this laptop' });
+    expect([pushed, noted.size]).toEqual([[], 0]);
   });
 
   it('is tried again on the next relay when its push fails, and logs ids only', async () => {

@@ -68,6 +68,7 @@ function harness(fyi: FyiBuffer) {
     pushCheck: async () => {},
     onExpired: () => {},
     onListening: () => {},
+    onWithdraw: () => true,
     onRelay: async () => ({ forwarded: false, reason: 'not the mesh window' }),
     closedAskerMinutes: () => CLOSED_ASKER_DEFAULT_MINUTES,
   });

@@ -14,6 +14,8 @@ import type {
   PostInput,
   PostResult,
   PresenceService,
+  ReadHandOvers,
+  Said,
   SessionsService,
   ThreadOwner,
   ThreadRecord,
@@ -24,6 +26,7 @@ import { toMeshMessage, toThreadSummary } from './mappers';
 import { type MessageRow, MessagesRepo } from './messages.repo';
 import { type PostContext, postMessage } from './post';
 import { ReadsRepo } from './reads.repo';
+import { saidIn } from './said';
 import { ThreadsRepo } from './threads.repo';
 
 export interface MessagingDeps {
@@ -50,6 +53,8 @@ export class MessagingServiceImpl implements MessagingService {
   readonly #post: PostContext;
   #ownerOf: (threadId: number, agentId: string) => ThreadOwner | null = () => null;
   #releasedRead: ReleasedReader = () => null;
+  /** Wired once the hand-overs module exists. */
+  handOvers: ReadHandOvers = { read: () => {}, answerOnly: () => false };
 
   constructor(ctx: HubContext, deps: MessagingDeps) {
     this.ctx = ctx;
@@ -148,6 +153,15 @@ export class MessagingServiceImpl implements MessagingService {
     return row ? this.toMessage(row) : null;
   }
 
+  messageAt(seq: number): MeshMessage | null {
+    const row = this.messages.bySeq(seq);
+    return row ? this.toMessage(row) : null;
+  }
+
+  said(threadId: number, agentId: string): Said[] {
+    return saidIn(this.ctx, threadId, agentId, (id) => this.refOf(id).kind);
+  }
+
   summary(threadId: number): ThreadSummary {
     return toThreadSummary(this.thread(threadId), this.threads.participants(threadId));
   }
@@ -174,13 +188,19 @@ export class MessagingServiceImpl implements MessagingService {
     }
   }
 
+  retire(messageId: string): void {
+    this.reads.advanceAll(messageId);
+  }
+
   /**
    * The plugin reports these ids, so only messages addressed to the agent move its cursors.
    * A cursor never passes an unread action: the dispatcher would count it as read and never
-   * push it. Status items above that cap stay unread and ride along again.
+   * push it. Status items above that cap stay unread and ride along again. In a thread handed to a
+   * private session nothing moves: a status item may be waiting there below the one reported.
    */
   markSeen(agentId: string, messageIds: string[]): void {
     for (const { threadId, seq } of this.messages.latestAddressedTo(agentId, messageIds)) {
+      if (this.ownerOf(threadId, agentId)?.handedOver) continue;
       const action = this.reads.oldestUnreadAction(threadId, agentId);
       this.reads.advance(threadId, agentId, action === null ? seq : Math.min(seq, action - 1));
     }
@@ -200,6 +220,11 @@ export class MessagingServiceImpl implements MessagingService {
       .map((row) => ({ ...this.toMessage(row), class: 'status' }));
   }
 
+  unread(threadId: number, agentId: string): MeshMessage[] {
+    // SQLite reads a negative limit as none.
+    return this.reads.unreadMessages(threadId, agentId, -1).map((row) => this.toMessage(row));
+  }
+
   isRead(participantId: string, messageId: string): boolean {
     const at = this.messages.position(messageId);
     const cursor = at ? this.reads.cursor(at.threadId, participantId) : null;
@@ -217,6 +242,10 @@ export class MessagingServiceImpl implements MessagingService {
 
   setReleasedReader(reader: ReleasedReader): void {
     this.#releasedRead = reader;
+  }
+
+  setHandOvers(handOvers: ReadHandOvers): void {
+    this.handOvers = handOvers;
   }
 
   /**

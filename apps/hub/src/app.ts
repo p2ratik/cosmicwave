@@ -121,9 +121,10 @@ export async function createHub(options: HubOptions): Promise<Hub> {
     { health },
   );
   if (sessionTransport) {
-    const { sessions, messaging } = built.services;
+    const { sessions, handOvers, messaging } = built.services;
     dispatcher = new SessionDispatcher({
       sessions,
+      handOvers,
       messaging,
       transport: sessionTransport,
       logger,

@@ -10,6 +10,8 @@ import { makeStateDir, type PullState, pullStateFile } from './state';
 
 /** How often an active pull session refreshes its state file (the hook ignores files past 2 min). */
 export const POLL_MS = 30_000;
+/** The longest `stop` waits for a write that is under way; main.ts exits after a second. */
+const STOP_WAIT_MS = 500;
 
 export interface PullWatcherDeps {
   hub: Pick<HubClient, 'call' | 'sessionId'>;
@@ -53,6 +55,8 @@ export class PullWatcher {
   #running: Promise<void> | null = null;
   #again = false;
   #timer: NodeJS.Timeout | null = null;
+  #stopped = false;
+  #writing: Promise<void> | null = null;
 
   constructor(deps: PullWatcherDeps) {
     this.#deps = deps;
@@ -85,24 +89,38 @@ export class PullWatcher {
 
   /** Removes this process's file. Synchronous, so it also runs on the way out. */
   clear(): void {
-    if (this.#file) {
-      try {
-        rmSync(this.#file, { force: true });
-      } catch (err) {
-        this.#deps.logger.warn({ err }, 'could not remove a state file');
-      }
-    }
+    if (this.#file) this.#remove(this.#file);
     this.#file = null;
   }
 
+  #remove(file: string): void {
+    try {
+      rmSync(file, { force: true });
+    } catch (err) {
+      this.#deps.logger.warn({ err }, 'could not remove a state file');
+    }
+  }
+
   /** Writes this process's one file, removing the previous one when the name changes. */
-  async #writeFile(file: string, value: PullState | Heartbeat | LocalSession): Promise<void> {
+  #writeFile(file: string, value: PullState | Heartbeat | LocalSession): Promise<void> {
+    this.#writing = this.#write(file, value);
+    return this.#writing;
+  }
+
+  async #write(file: string, value: PullState | Heartbeat | LocalSession): Promise<void> {
+    if (this.#stopped) return;
     if (this.#file !== file) this.clear();
     if (!makeStateDir(this.#deps.dir)) return;
-    // Write then rename, so the hook never reads half a file.
-    await writeFile(`${file}.tmp`, JSON.stringify(value), { mode: 0o600 });
-    await rename(`${file}.tmp`, file);
     this.#file = file;
+    const staged = `${file}.tmp`;
+    try {
+      // Write then rename, so the hook never reads half a file.
+      await writeFile(staged, JSON.stringify(value), { mode: 0o600 });
+      if (!this.#stopped) await rename(staged, file);
+    } finally {
+      // `stop` ran meanwhile, and its `clear` came too early for this write.
+      if (this.#stopped) for (const left of [staged, file]) this.#remove(left);
+    }
   }
 
   async #heartbeat(sessionId: string): Promise<void> {
@@ -134,10 +152,20 @@ export class PullWatcher {
     await this.#writeFile(join(dir, name), record);
   }
 
-  stop(): void {
+  /**
+   * For good: nothing is written after it. What is there goes at once, before the first await, so
+   * that much also happens on the way out; the promise waits for a write that is under way to end
+   * and remove what it left, for at most STOP_WAIT_MS.
+   */
+  async stop(): Promise<void> {
+    this.#stopped = true;
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = null;
     this.clear();
+    await Promise.race([
+      this.#writing?.catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, STOP_WAIT_MS).unref()),
+    ]);
   }
 
   async #refresh(): Promise<void> {

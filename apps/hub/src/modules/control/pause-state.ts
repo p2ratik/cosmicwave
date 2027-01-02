@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { type Db, fromJson, toJson } from '../../db/database';
+import type { Db } from '../../db/database';
+import { readSetting, writeSetting } from './settings';
 
 /** The kill-switch state, stored as JSON under the `paused` settings key. */
 export const PauseState = z.object({
@@ -13,18 +14,6 @@ export type PauseState = z.infer<typeof PauseState>;
 const KEY = 'paused';
 
 /** Reads the pause state; a missing or unreadable row means "not paused". */
-export function readPauseState(db: Db): PauseState | null {
-  const row = db.get<{ value: string }>('SELECT value FROM settings WHERE key = $key', {
-    key: KEY,
-  });
-  const parsed = PauseState.safeParse(fromJson<unknown>(row?.value, null));
-  return parsed.success ? parsed.data : null;
-}
+export const readPauseState = (db: Db): PauseState | null => readSetting(db, KEY, PauseState);
 
-export function writePauseState(db: Db, state: PauseState): void {
-  db.run(
-    `INSERT INTO settings (key, value) VALUES ($key, $value)
-     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-    { key: KEY, value: toJson(state) },
-  );
-}
+export const writePauseState = (db: Db, state: PauseState): void => writeSetting(db, KEY, state);

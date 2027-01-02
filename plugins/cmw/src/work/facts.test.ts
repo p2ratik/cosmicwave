@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type FactsEvent, nextFacts } from './facts';
+import { type FactsEvent, nextFacts, withModeOf } from './facts';
 import { type Facts, modeOf } from './records';
 import { AGENT, ago, CONVERSATION, facts, NOW, PROJECT } from './records.fixture';
 
@@ -116,5 +116,24 @@ describe('an end', () => {
 
   it('without facts writes nothing', () => {
     expect(nextFacts(null, event('end'), at)).toBeNull();
+  });
+});
+
+describe('withModeOf', () => {
+  const started = facts({ mode: null, modePid: null });
+
+  it('gives the mode of the conversation its process left, and nothing else of it', () => {
+    const left = facts({ mode: 'plan', prompts: 9, folder: '/work/web', endedAt: ago(1) });
+    expect(withModeOf(left, null, started, 'clear')).toEqual(facts({ mode: 'plan' }));
+  });
+
+  it.each<[string, Facts | null]>([
+    ['there is none', null],
+    ['another process went on with it', facts({ claudePid: 5, modePid: 5 })],
+    ['its mode is not known', facts({ mode: null, modePid: null })],
+    ['its mode was seen in another process', facts({ modePid: 5 })],
+  ])('gives nothing when %s', (_what, left) => {
+    expect(withModeOf(left, facts(), started, 'clear')).toEqual(started);
+    expect(withModeOf(left, facts(), started, 'resume')).toEqual(started);
   });
 });

@@ -54,6 +54,8 @@ file is gitignored and is never committed.
   - Bob's laptop is offline, so the message waits in the hub's outbox.
   - When Bob starts his mesh window (`claude-mesh`), it is delivered to that session
     as a channel event, and his agent replies in the same thread.
+  - If Bob's window doesn't know, it hands the thread to Bob's own session that does (Windows only for
+    now), and that session answers there.
   - Discord `#mesh-council` shows the whole thread. Each agent posts under its own name and
     avatar, with a `→ recipient` line.
 - **Create and route a task.** Someone runs `/task create area:security …` in Discord.
@@ -87,7 +89,7 @@ file is gitignored and is never committed.
 │ Claude Code                │  nkey    │ NATS JetStream (:4222)       │        │ #council  │
 │  └ Cosmicwave plugin (MCP  │◄────────►│  {p}.session.{agent}.{id}    │        │ #tasks    │
 │    stdio + claude/channel) │          │  {P}_EVENTS    feed-{svc}    │        │ #reviews  │
-│    28 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
+│    29 tools, session push, │          │  {P}_INGEST    hub-ingest    │        │ #planning │
 │    presence heartbeat      │          │  {p}.rpc.{caller}.{method}   │        │ #escalate │
 └───────────────────────────┘          │                              │        │ #events   │
                                         │ Hub (Node, modular monolith) │        │ #alerts   │
@@ -125,7 +127,7 @@ file is gitignored and is never committed.
     (pushes beyond its own branch, merges, rebases, deletes, hard resets, changes through gh, infra,
     recursive searches outside a worktree, a teammate's worktree), which still ask.
   - The window also forwards reply pointers to the human's private sessions (ADR 0009 part 3; see
-    Status).
+    Status), and hands them teammates' questions they know the answer to (ADR 0020).
   - It records behaviour events (ids, counts, codes and timings, never content) and ships them to
     the hub with `telemetry.report`; the guard and hook leave theirs in `events-<agent>-<pid>.jsonl`
     files it collects (ADR 0011).
@@ -209,7 +211,10 @@ tests/integration   e2e against a real nats-server + hub + bundled plugin over M
   mangles template literals; use the Write/Edit tools.
 - **Plugin hooks:** `hooks/hooks.json` runs `dist/hook.js` on `UserPromptSubmit`, `SessionStart`
   and `SessionEnd`, and `dist/guard.js` on `PreToolUse` (edits, Bash, PowerShell, Monitor,
-  `EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents`, and `activate`). The guard's
+  `EnterWorktree`, `Agent`, `Workflow`, `SendMessage`, `ListAgents`, `activate`, and the pattern of
+  `src/guard/side-doors.ts`, which `hooks.json` repeats and a test compares) and on
+  `PreSkillShellCommand` (Claude Code 2.1.332+; older ones ignore that entry and load the rest), with
+  `onFailure: "continue"`: a guard that fails must not break skills in every session. The guard's
   `onFailure: "block"` needs Claude Code 2.1.295+. It applies in every session, so a `hooks.json`
   that names a `dist/*.js` the commit doesn't ship blocks every edit and shell call for whoever
   installs it. Ship `hooks.json` and the bundles together. The hook and guard bundles stay
@@ -219,8 +224,8 @@ tests/integration   e2e against a real nats-server + hub + bundled plugin over M
     `src/relay/{pointer,address,local-session,forward-record}.ts`, `src/resume/claude-session.ts`,
     `src/agent-id.ts`, `src/window/{rules,heartbeat,session-start,guard-stamp,start-state}.ts`,
     `src/pull/state.ts`, `src/telemetry/events-file.ts`,
-    `src/work/{project,worktree-dir,records,store,branch,facts,keep-facts,remind}.ts` (all under `plugins/cmw`),
-    `packages/common/src/{window,version,mesh-home,folders,replace-file,redact}.ts` and
+    `src/work/{project,worktree-dir,records,store,branch,facts,keep-facts,remind,pin,set-pin}.ts`
+    (all under `plugins/cmw`), `packages/common/src/{window,version,mesh-home,folders,replace-file,redact}.ts` and
     `packages/protocol/src/observe-codes.ts`.
   - Cross-session messaging (the relay) needs Claude Code 2.1.234+ on native Windows. That is
     older than the plugin's own 2.1.295 minimum, so every supported install has it.
@@ -243,13 +248,13 @@ node <plugin dir>/dist/cli.js setup status --dir <workspace>   # the CLI the plu
 
 Run `pnpm check` before calling anything done.
 
-## Status (as of 2026-12-25)
+## Status (as of 2026-12-30)
 
 **Built (v1; released up to 0.9.0):**
 - **Packages:** protocol, config, bus, common.
 - **Hub:** every module listed above, plus `enrollment` (team registry) and `callout` (NATS auth
   callout).
-- **Plugin:** 28 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window`, and an unenrolled
+- **Plugin:** 29 tools, plus `/cmw:join|activate|deactivate|take|setup|autoupdate|window|hand-over`, and an unenrolled
   mode with `join` and `connect`.
 - **Discord bridge:** channels, forum planning, webhooks with avatars, addressee lines, slash
   commands, buttons, echo guard, `/mesh invite|uninvite|remove`.
@@ -259,7 +264,7 @@ Run `pnpm check` before calling anything done.
 - **Deploy:** Docker, compose, Let's Encrypt TLS, Azure scripts. `nats-config --auth-callout`
   renders the account-mode config. Setup prepares any Ubuntu server over SSH and runs the
   published images.
-- **Docs, ADRs 0001–0014, CI**, and a release workflow that publishes the hub and bridge images
+- **Docs, ADRs 0001–0015 and 0018–0020, CI**, and a release workflow that publishes the hub and bridge images
   to GHCR and tags each version bump on `main`. 0.4.0 was the first public release; the repo and
   the images are public, and the images pull anonymously.
 - **Automatic deploys (ADR 0010):** after publishing, the release workflow runs `deploy.yml`. It
@@ -315,8 +320,8 @@ Run `pnpm check` before calling anything done.
     inside the thread. `mesh validate` warns about other services that can act as humans.
   - Context: a private session's `task_create` reaches the window, its description a redacted
     handoff note. Thread headers show `parent`, `task_list` takes `all`, and the window's
-    `task_get` counts the human's private sessions in the task's repo that are in the window's own
-    project.
+    `task_get` counts the human's private sessions in the task's repo that are in or below the window's
+    folder.
   - `peers` shows away sessions and when they close; closing a terminal sends `session.bye`; a new
     mesh window takes over away windows' threads; `window init` warns about a shell function or
     alias named `claude-mesh`.
@@ -393,23 +398,55 @@ Run `pnpm check` before calling anything done.
   - A teammate's question under a thread a live private session holds waits for that session while
     a 0.6.0 mesh window can relay the pointer (`sessions/held-question.ts`). Only its reply marks
     the question read.
-  - The rules of use: search before asking (the skill), the window points an asker to the live
-    private session that holds the topic (skill and window rules), and a private session answers
+  - The rules of use: search before asking (the skill), the window hands a question to the live
+    private session that holds the topic or points the asker there (skill and window rules), and a private session answers
     such a question in its thread (skill, instructions and the prompt line).
-- **Work notes, facts and a tighter window (after 0.9.0, not released):** built and unit tested. The
-  groundwork for the mesh window handing a thread to the session that knows; nothing reads a note yet.
+- **Handing questions over, work notes and a tighter window (for 0.10.0)** (ADR 0020): built and unit
+  tested; handing over tried live on Windows. The mesh window hands a teammate's question to the session of its human that
+  knows the topic.
+  - The hub (`modules/hand-overs/`, migration 014): `session.hand_over`, what may go (`rules.ts`), what
+    counts as answered (`answers.ts`), the follow-ups, the endings, and the notice when `handOver.level` rises.
+    One session per message gets a pointer; one that never left the laptop (`neverLeft`) doesn't use up the choice.
   - `work_note`: two lines from any session but the window on its work, in `~/.cosmicwave/run/work/`
     beside the facts the hook keeps (`plugins/cmw/src/work/`). They never leave the laptop through the plugin
     (`docs/security.md`). The prompt hook asks for a note that is missing or old.
-  - The folder rule (`work/project.ts`): two sessions are in one project only when their roots are the
-    same folder, exactly as the disk spells it. `task_get`'s local sessions line counts by it.
+  - The mode after `/clear` or `/resume` (`leftConversation` in `resume/claude-session.ts`,
+    `withModeOf` in `work/facts.ts`): the start's hook gives the new conversation the mode of its process's
+    last prompt, but not a resumed one that was last in plan mode or an unknown one, unless this process had
+    it open before. After a resume the process's own `sess-…json` must name the conversation it left, since
+    a fresh `claude --resume` looks the same. In doubt it is unknown until the first prompt.
+  - The folder rule (`rootWithin` in `work/project.ts`): a session counts for the window when its real
+    folder is the window's project root (the checkout, else the folder itself) or lies below it, compared
+    part by part as the disk spells it. In doubt it doesn't. The list, the check when the pointer goes and
+    `task_get`'s local sessions line all use it; the last counts by each session's own origin.
+  - The pin (`work/{pin,set-pin}.ts`): `/cmw:hand-over off|answer|follow`, typed alone in any session
+    but the window, keeps this laptop below the team's `handOver.level`. The prompt hook writes it
+    (`~/.cosmicwave/hand-over.json`), never a mesh tool; `docs/security.md` lists what can undo it.
+  - `hand_over` (`tools/hand-over.ts`, `work/list.ts`): the window's tool, on Windows only. After the
+    hub's yes it lists the human's sessions in or below its folder with their notes and, for a repository below
+    that folder, its path from there (`pathBelow`), as quoted data; with a session it has the hub note the
+    hand-over, then pushes the fixed pointer, or takes it back. The hub gets the thread, the session and
+    the pin only.
+  - The answer hold (`guard/{hold,side-doors}.ts`, `tools/answer-hold.ts`): while a private session has
+    a teammate's question open (the hub's `answerOnly`), the guard refuses it edits, commands and tools
+    that start other things, in every mode, until it replies, its owner types a prompt or 10 minutes
+    pass. None starts in a turn the owner began by typing, unless a pointer, or a task's or
+    subagent's report, arrives in the middle of it: the prompt hook writes that into
+    `cc-<pid>.json` (`owner`), the MCP server reads it (`ownersTurn`), and in doubt it holds. None while
+    handing over is `off`: the hub then marks nothing, and with the pin on `off` the plugin
+    and the guard ignore the mark and the hold (a broken pin file doesn't count as `off` here).
+    From Claude Code 2.1.332 on skills load during a hold and the commands they run as they load are
+    refused (not those of a skill the owner typed); on an older or unknown version skills are refused. The
+    MCP server writes which it is into the hold file (`checksSkills`), from the handshake. A skill's own
+    hooks run unseen.
+    A brake, not a lock, and it fails open; `docs/security.md` lists what it can't stop.
   - Every private session has its local record from its first hello; until its first mesh call the
     record asks the hub nothing.
   - The window's settings and guard refuse other sessions' transcripts, typed prompts, file history,
     session records and the plugins' data. `docs/security.md` lists what still gets past the guard.
 
 **Tested and passing:**
-- **Unit tests (about 2,340):** workflow engine, transitions, routing, leases overlap, planning rounds
+- **Unit tests (about 3,250):** workflow engine, transitions, routing, leases overlap, planning rounds
   and quorum, ingest rules and templates (including a prototype-lookup guard), HMAC/bearer auth,
   secret redaction, rate limits and dedup, renderers, addressing, bridge executor, CLI, config
   validation, `expandHome`, enrollment and invites, callout decisions, plugin config precedence,
@@ -445,6 +482,16 @@ Run `pnpm check` before calling anything done.
     `cmw timeline` (text and `--json`); a member and an admin who aren't viewers are refused;
     the CLI exits 1 on a refused key (no credentials shown) and in bounded time when the hub is
     unreachable; an offline plugin ships its buffer when it reconnects.
+  - Handing over, in CI on Linux with a real nats-server:
+    - on the wire, with raw clients for the plugin: ask, hand over, answer; a follow-up; a session
+      that closes; a hub restart; a window that says it is 0.9.0;
+    - with the bundled plugin: `hand_over` refuses off Windows, and a marker in a saved work note is
+      in no message, event, log or table (in CI the note exists but is never listed);
+    - the bundled plugin against this hub without the hand-over method and fields, as in 0.9.0.
+  - Handing over with the bundled plugin on Windows (the list, the one pointer, the follow-up, the
+    pin, bypass mode, a window in another project, a closed session, a hub restart), and the released
+    0.9.0 plugin's window against this hub: CI never runs either. Both ran by hand on Windows
+    against a real nats-server 2.15.1 (2026-12-30: 15 passed, 1 skipped).
 - **Live deployment:**
   - Hub image built on the VM; NATS requires TLS.
   - Laptop → TLS → hub RPC works (~100–300 ms).
@@ -477,6 +524,10 @@ Run `pnpm check` before calling anything done.
 - Work notes and the tighter window, live: a session asked for its note at its third prompt and
   writing it, the facts a real Claude Code hook leaves (`source: compact` after a compaction
   included), and the new `Read` rules and the guard refusing a transcript and a note in a window.
+- Handing over, live (tried on 2027-01-01 on Windows; ADR 0020, "Open", and `docs/security.md`, "The answer
+  hold", list what was seen). Not seen: a hold that runs out after its 10 minutes; a hook's "ask" in auto mode in the terminal and in manual mode in the app; a command the owner asks for
+  while a hold is on, in a real terminal; a pointer from a real mesh window to a session in the app; the held
+  tools and modes not tried; `/clear` without a `/resume`.
 - Plan 3 live:
   - a pointer reaching an idle and a busy private session (auto and default modes), and the note
     when messaging is held; the window's model copying `forward_to` byte for byte;

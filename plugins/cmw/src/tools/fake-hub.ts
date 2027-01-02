@@ -36,8 +36,12 @@ export function fakeHub(answers: Record<string, unknown>, notes: Record<string, 
     window: NO_WINDOW,
     teamPolicy: () => null,
     closedAskerMinutes: () => CLOSED_ASKER_DEFAULT_MINUTES,
+    hold: { open: () => true, answering: (_thread, _status, send) => send() },
     recorder: new Recorder({ max: () => 500, on: true }),
     work: { place: () => null, project: () => null, branch: () => null, conversation: () => null },
+    relay: () => {
+      throw new Error('this test has no laptop for its window');
+    },
   };
   return { deps, calls };
 }

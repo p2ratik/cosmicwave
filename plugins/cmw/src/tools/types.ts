@@ -1,10 +1,12 @@
 import type { z } from 'zod';
 import type { HubClient } from '../hub';
 import type { FyiBuffer } from '../inbox/fyi';
+import type { WindowRelayDeps } from '../relay/window-relay';
 import type { Recorder } from '../telemetry/recorder';
 import type { MeshWindowContext } from '../window/context';
 import type { Place } from '../work/records';
 import type { ActivationState } from './activation';
+import type { AnswerHold } from './answer-hold';
 
 export interface ToolDeps {
   /** Hub calls; each tool call gets its own view, so its result carries only its own notes. */
@@ -25,6 +27,8 @@ export interface ToolDeps {
   teamPolicy(): string | null;
   /** How long the hub waits on a closed asker's answer before it pings the owner (from hello). */
   closedAskerMinutes(): number;
+  /** Keeps this session to answering while a teammate's question it read is open. */
+  hold: AnswerHold;
   /** Timeline events: each tool call and activation step records its outcome here. */
   recorder: Recorder;
   /** Where this session's work note goes; each is asked at the call, because it can change. */
@@ -37,6 +41,8 @@ export interface ToolDeps {
     /** Claude Code's conversation id, or null while it is unknown. */
     conversation(): string | null;
   };
+  /** What the mesh window hands a thread over with; asked at the call, because it can change. */
+  relay(): WindowRelayDeps;
 }
 
 /** A refusal shown to Claude verbatim as an error (no code prefix). */

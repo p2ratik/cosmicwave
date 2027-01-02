@@ -11,7 +11,7 @@ Prefix `p` (default `mesh`), stream names use its upper-case form (`MESH_…`).
 | --- | --- | --- | --- |
 | `{p}.rpc.{caller}.{method}` | request/reply | every participant | Calls into the hub. The caller id in the subject is enforced by NATS permissions. |
 | `{p}.presence.{agent}` | core publish | agents | Heartbeats `{ repo?, branch?, session? }`; `session` must be a hub-issued id or the heartbeat is ignored. The hub also ignores ids that are not agents on the team now (mesh.yaml or joined by invite). The plugin sends one right after every subscribe. |
-| `{p}.session.{agent}.{session}` | core request/reply | hub | Deliveries to one session (`SessionInbound`: `deliver`), its activation code (`check`), a reply pointer for the mesh window to forward (`relay`), and the notice that the hub no longer knows it (`expired`). |
+| `{p}.session.{agent}.{session}` | core request/reply | hub | Deliveries to one session (`SessionInbound`: `deliver`), its activation code (`check`), a reply pointer for the mesh window to forward (`relay`), the pointers it must drop (`withdraw`), and the notice that the hub no longer knows it (`expired`). |
 | `{p}.ack.{agent}.>` | core reply | agents | The session's `SessionAck`, sent on a hub-generated reply subject. |
 | `{p}.evt.{type}` | stream `{P}_EVENTS` (limits: 7 days, `hub.streams.eventsMaxMB`, oldest dropped) | hub | Activity feed; bridges read it with consumer `feed-{service}`. |
 | `{p}.ingest.{source}` | stream `{P}_INGEST` (work queue: 7 days, `hub.streams.ingestMaxMB`, oldest dropped) | hub, ingest services | External events; consumer `hub-ingest`. |
@@ -75,20 +75,22 @@ per caller and method, so one interaction may use the same key for, say, `invite
 
 | Method | Callers | Purpose |
 | --- | --- | --- |
-| `session.hello` | agent, service | Register a session. Params carry `clientVersion` (up to 32 characters), `repo` and `branch` (300), `previousSessionId` (a hub-issued id), `meshWindow` (optional; true when the launcher's marker matched, see [Routing](#routing)) and `claudeSessionId` (optional; Claude Code's conversation id, a UUID, see [Sessions and liveness](#sessions-and-liveness)). The hub stores `meshWindow` when it creates the session. A hello that reuses its session can set the stored flag (a window started before the hub had migration 007) but never clears it, and it updates the stored `clientVersion`. The result has self, git policy, team policy, `policy.closedAskerEscalationMinutes` (`relay.closedAskerEscalationMinutes`; read as 15 from an older hub), `unreadThreads`, `sessionId`, `reclaimed` (the threads given back to this session) and `observability` (`{ enabled, maxBufferedEvents }`, see [Observability](#observability)). Plugins older than 0.3.0 are refused with an update instruction. |
+| `session.hello` | agent, service | Register a session. Params carry `clientVersion` (up to 32 characters), `repo` and `branch` (300), `previousSessionId` (a hub-issued id), `meshWindow` (optional; true when the launcher's marker matched, see [Routing](#routing)) and `claudeSessionId` (optional; Claude Code's conversation id, a UUID, see [Sessions and liveness](#sessions-and-liveness)). The hub stores `meshWindow` when it creates the session. A hello that reuses its session can set the stored flag (a window started before the hub had migration 007) but never clears it, and it updates the stored `clientVersion`. The result has self, git policy, team policy, `policy.closedAskerEscalationMinutes` (`relay.closedAskerEscalationMinutes`; read as 15 from an older hub), `policy.handOver` (`{ level }`, the team's `handOver.level`; absent from an older hub, and a level the plugin doesn't know reads as absent, so it still connects), `unreadThreads`, `sessionId`, `reclaimed` (the threads given back to this session) and `observability` (`{ enabled, maxBufferedEvents }`, see [Observability](#observability)). Plugins older than 0.3.0 are refused with an update instruction. |
 | `session.check` | agent | Have the hub send this session a test message carrying an activation code (see [Sessions and liveness](#sessions-and-liveness)). Fails with `unavailable` when nothing answers on the session subject. |
 | `session.activate` | agent | Turn this session on: `{ mode, code, description }`. `mode` is `push` (default) or `pull`. Push needs the code from the latest check; a wrong or stale code is refused with `invalid_request`. Pull needs no code (see [Pull mode](#pull-mode)). The result's `delivery` says which. A mesh window that activates closes the agent's away mesh windows and takes their threads; the result's `tookOver` lists them (empty from a hub before 0.6.0), and the plugin tells Claude to read each one. |
 | `session.deactivate` · `session.describe` | agent | Turn this session off (it releases everything it owns at once, and the hub forgets its pending activation code), or change its description |
 | `session.take` | agent | Move a thread or task (`threadId` or `taskId`, exactly one) to this session |
+| `session.hand_over` | agent | Hand a thread from the agent's mesh window to its private session that knows the topic: `{ threadId, sessionId?, atMost? }`. Without `sessionId` it only asks whether the thread may be handed over. `atMost` is a hand-over level (`off`, `answer`), the most this laptop allows; the lower of it and `handOver.level` counts. The result is `{ passed }`: null when no session was named, else `{ relay, open, repeated }`. `relay` is the pointer the window forwards (see [Reply pointers](#reply-pointers)), `open` is false when that hand-over has already ended, and `repeated` is true when this message was handed over to that session before. The window gets one choice per message; after a pointer that never left the laptop another session may be named, each at most once (see [Reply pointers](#reply-pointers)). The params hold ids only, and any other key is refused, so a session's work note can't travel in the call. |
+| `session.hand_over_undo` | agent | End a hand-over whose pointer could not be sent: `{ threadId }`, strict too. Answers `{ ok: true }`. |
 | `session.bye` | agent, service | Close this session and release what it owns |
 | `presence.set` | agent | Declare online / busy / away with a note |
 | `peers.list` | any | Participants with presence and load |
 | `message.send` | agent, human | Start a thread (`to`) or post into one (`threadId`). `toSession` picks one of the recipient's active sessions and `repo` (a `GitRef`) names the repo the message is about. `toSession` needs exactly one agent in `to` and an active session of that agent. |
-| `thread.get` · `thread.list` · `thread.close` | any / any / agent, human | Read and manage threads. An agent session's `thread.get` advances the agent's read cursor only for a thread that session owns, and never while the mesh is paused (the result then carries the note "The mesh is paused: nothing was marked read."). On any other thread it only looks. A call with no session (a human, a service) still marks read, paused or not. |
+| `thread.get` · `thread.list` · `thread.close` | any / any / agent, human | Read and manage threads. An agent session's `thread.get` advances the agent's read cursor only for a thread that session owns, and never while the mesh is paused (the result then carries the note "The mesh is paused: nothing was marked read."). On any other thread it only looks. A call with no session (a human, a service) still marks read, paused or not. `thread.get`'s result has `answerOnly: true` when the calling session may only answer there (see [Reads](#reads)). |
 | `thread.search` | agent | Find threads by the words in their subjects and messages: `{ query, kind?, participant?, openOnly?, limit? }`, a query of up to 200 characters and at most 20 threads (default 10). Up to 8 words are taken (runs of letters and digits, 64 characters each), and every one must appear in the subject, or in one message, in any order; case, accents and English endings are ignored. There are no phrases or operators. `participant` may be `me`; left out, everyone's threads are searched. Threads whose subject matches come first, then those with the most matching messages. Each has the `thread` as `thread.get` describes it, `subjectTrust`, `matchedSubject`, `matches`, an `excerpt` of the newest matching message (matched words in `[` `]`, with its sender, time and trust) and `heldBy`, the caller's own session that holds it (never another agent's). Only the newest 500 matching messages and 5,000 matching subjects are looked at, before the filters apply; `olderMatchesSkipped` says when there were more, so add words. Marks nothing read, claims nothing, and costs a rate-limit token. See [Thread search](security.md#thread-search). |
 | `inbox.peek` | agent | What `inbox.get` would return for this session, as `{ threads, actions, from, external, waiting }`: unread threads, how many need action, up to 5 sender ids (newest first), whether any unread message is external, and `waiting`, the unowned unread threads this session may not take (not counted in `threads`). Marks nothing read. Free, like every read. |
 | `messages.seen` | agent | Report the status items the plugin showed: `{ messageIds }`, 1 to 500. Marks only the caller's own deliveries read, never past an unread action; other ids are ignored. Always answers `{ ok: true }`. |
-| `inbox.get` | agent | Unread messages; marks them read (see [Reads](#reads)). Threads that need action come first, then FYI threads; each thread entry has an `fyi` flag. A session sees its own threads, plus the unowned ones only if it may take unowned work (see [Reads](#reads)); threads other sessions of the agent own (directly, or through the thread's parent or the task the thread itself is linked to; unlike routing, a message's `refs.taskId` does not count) stay unread and are only named, in `otherSessions` as `{ threadId, sessionId, liveness }`, so the human can `take` one. `waiting` counts the unowned unread threads this session may not take; `paused` is true while the mesh is paused, when nothing is marked read or claimed (threads are still returned). The hub also says both in the call's `notes`, so every plugin version shows them (see [Reads](#reads)). |
+| `inbox.get` | agent | Unread messages; marks them read (see [Reads](#reads)). Threads that need action come first, then FYI threads; each thread entry has an `fyi` flag, and `answerOnly: true` when this session may only answer there (as in `thread.get`). A session sees its own threads, plus the unowned ones only if it may take unowned work (see [Reads](#reads)); threads other sessions of the agent own (directly, or through the thread's parent or the task the thread itself is linked to; unlike routing, a message's `refs.taskId` does not count) stay unread and are only named, in `otherSessions` as `{ threadId, sessionId, liveness }`, so the human can `take` one. `waiting` counts the unowned unread threads this session may not take; `paused` is true while the mesh is paused, when nothing is marked read or claimed (threads are still returned). The hub also says both in the call's `notes`, so every plugin version shows them (see [Reads](#reads)). |
 | `escalate` | agent | Ask a human (owner by default), in a new escalation thread or, with `threadId`, inside an existing one. The post is addressed to that human, so the bridge pings them there. When they have no Discord account mapped, the call's notes say nobody was pinged. |
 | `task.create` · `task.get` · `task.list` | any | Tasks |
 | `task.act` | agent, human | Apply a workflow action. `prUrl` and `branch` (a `GitRef`; with `submit`, the PR's branch) are stored on the task, and the review request shows them. |
@@ -134,11 +136,18 @@ pending until the plugin acks. Why: [ADR 0006](adr/0006-per-session-delivery.md)
   longer knows; the plugin then says `session.hello` again. `{ type: 'check', code }` is a request
   carrying the activation code (below). `{ type: 'relay', threadId, messageId, from, forSession }`
   is a request to the mesh window: a reply pointer to forward
-  (see [Reply pointers](#reply-pointers)).
+  (see [Reply pointers](#reply-pointers)). It carries `handOver: { returnMinutes }` when the
+  thread was handed to `forSession`, with the minutes it has to answer; an older plugin drops
+  the field. `{ type: 'withdraw', messageIds }` (1 to 100 ids) is a request to a mesh window on
+  0.10.0 or later (`HAND_OVER_MIN_VERSION`): the hand-overs of those messages ended, so it drops
+  their pointers. An older plugin can't parse it: it logs a warning and sends no ack.
 - **Ack:** `SessionAck`, `{ delivered: [id…] }`, sent after the plugin pushed those messages into
   Claude Code (`{ delivered: [] }` after it pushed a check). The hub chose the reply subject,
   `{p}.ack.{agent}.<token>`. It keeps only ids it sent, and a malformed reply counts as a failure.
-  A relay's ack is `{ delivered: [], forwarded, reason }` (`reason` up to 200 characters).
+  A relay's ack is `{ delivered: [], forwarded, reason }` (`reason` up to 200
+  characters). A withdrawal's is `{ delivered: [], withdrawn }`. Only `withdrawn: true` means done:
+  `false` (a pointer's file was in use, or the window failed at it), an ack without the field, or
+  one the hub can't read means the hub asks again.
 - **Released:** a `SessionDelivery` to a mesh window on 0.6.0 or later may carry
   `released: { bySession, closedAt, claudeSessionId }`: the thread's private asker has closed (see
   [Closed askers](#closed-askers)). `claudeSessionId` is null when the hub never learned it.
@@ -298,6 +307,25 @@ Who may read, and mark read, which threads ([ADR 0009](adr/0009-mesh-window.md))
   inactive session claims its conversations). A follow-up the asker sent after it stays unread
   and relays as in any thread the session owns. A question read and left stays unread, so when the session
   goes away or closes it reaches the mesh window.
+- **`answerOnly: true`** on a thread (`apps/hub/src/modules/hand-overs/answer-only.ts`) tells a
+  private session that somebody else's words wait there: it is told to answer and do nothing else for
+  them. The plugin ends what it shows of such a thread with that rule, unless this laptop's pin is `off`.
+  It is about the whole thread, not the page returned, and is worked out before the read counts.
+  - It comes with a thread that was ever handed to the session, and with a teammate's question under
+    a thread the session owns, while anything there waits for this agent's answer: from an agent, a
+    human, or outside (`trust: external`). It is absent when all that waits is the agent's owner's own
+    decision (`refs.decidesFor`). The hub's own lines never count.
+  - A hand-over that ran out, or a closed thread, does not end it. This agent's answer does, whichever
+    session gives it, and so does `session.take` by the reading session.
+  - A private session that comes back under a new id, by `previousSessionId` or its conversation id (see
+    [Sessions and liveness](#sessions-and-liveness)), keeps it: what was handed to the closed session
+    counts as handed to the new one. No later message follows to it by that.
+  - The hub looks at the newest 200 messages. While an older one could still wait, the field is set.
+  - While `handOver.level` is `off` nobody gets it. A plugin whose laptop is pinned to `off` ignores it; the
+    hub doesn't know that pin.
+  - A mesh window, an active session and the thread's own owner never get it. A session becomes the owner
+    of a question under its thread with its first word there, a `working` or an escalation included.
+    An older hub sends none.
 - **A closed asker's thread** (see [Closed askers](#closed-askers)), read by an active 0.6.0 mesh
   window with `inbox.get` or `thread.get`, comes back with each message marked `released`, as its
   push would be, and claims nothing. The unread action items the read hands over count as that
@@ -378,8 +406,10 @@ live in memory, so a hub restart may send one more (the window pushes it only on
 Relays never hold up a flush. An away owner gets none until it is live again.
 
 The window's plugin answers `forwarded: true` once it has pushed the pointer. A resend of a pointer
-it already pushed (its guard record is still fresh, or was claimed) gets `forwarded: true` with
-reason "already forwarded" and no second push. Otherwise it answers `forwarded: false` with a
+that this process pushed (its guard record is still fresh), or that the guard passed (its record was
+claimed), gets `forwarded: true` with reason "already forwarded" and no second push. A window that
+restarted never saw the push: if the guard has not passed the pointer, this second request has it
+checked and pushed there once more, on the record it has, so it still passes once. Otherwise it answers `forwarded: false` with a
 reason: it isn't the verified window, the platform has no verified address pattern (only Windows
 has one in 0.6.0), its guard isn't 0.6.0, the asking session is the window itself, the window
 finds no record for it ("no record for that session") or only one not written in the last two
@@ -389,6 +419,58 @@ logs the answer and relies on nothing else: the private session's prompt hook ke
 unread threads until it reads them (for a teammate's question, until it replies). The hook finds
 that session by its Claude Code process (the MCP server's parent), which is verified on Windows; on Linux and macOS it relies on the MCP
 server being a child of the Claude Code process.
+
+A hand-over has a pointer of its own (`apps/hub/src/modules/hand-overs/pointers.ts`), with
+`handOver` set. The window's plugin sends the first one itself, right after `session.hand_over` (the
+tool `hand_over`); when it can't, it calls `session.hand_over_undo`. The
+hub sends it, at its next tick, to the longest-active ready push window on 0.10.0 or later when it is
+owed one: after a pause or a hub restart, every open hand-over is. While the session isn't live, or
+the mesh is paused, it waits. `forwarded: false` ends the hand-over as `refused`; with no answer the
+hub tries again at the next tick.
+
+After an undo the window may name another session for the same message, but not that one again. Only an
+undo allows this, and only while the window was given the pointer once. After a repeated
+`session.hand_over`, a pause or a hub restart, an earlier push may have got there: the choice is then
+used, and the pointer withdrawn, as it is when the hub's own send is refused. The line in the thread is
+posted at the first try only.
+
+Before it pushes one, the window's plugin also checks what only its laptop knows: the pin, that the
+session is in or below the window's folder, that it is still there, and its permission mode
+([security.md](security.md#reply-pointers-the-relay)). When any of that fails, or the pointer can't
+be written down or pushed, the reason is always `not allowed on this laptop`, so the hub learns
+nothing about the session. A window whose guard is older than 0.10.0 refuses every hand-over, saying
+so, and still forwards ordinary pointers.
+
+After the session answered, the hub passes a teammate's next messages in that thread to it as well
+(`apps/hub/src/modules/hand-overs/follow-ups.ts`): a new hand-over, `by: "hub"`, for all that waits
+there, whose pointer goes at once. Nobody is told. The hub checks each time, before a flush delivers
+anything, and gives the messages to the window instead unless all of this holds:
+- the thread's last hand-over ended with the session's answer, not `declined`, at most two hours
+  before the oldest of these messages;
+- since then no other session of the agent replied there, nobody took the thread, nothing external was
+  posted in it, and the window got no question of a teammate there: once it did, whatever the reason,
+  it gets the next ones too, until it hands one over again;
+- none of what waits is external, or a decision of the agent's owner (`refs.decidesFor`). Such a
+  decision alone does not keep a teammate's later question from the session;
+- the thread is still open, the level allows it, the session is live and private, and no other
+  session holds the thread;
+- a ready push window on 0.10.0 or later runs. If an older one takes its place before the pointer
+  went, the hand-over ends as `refused` and the messages go to it.
+
+A `working` or `info` message alone starts none. While a hand-over is open, a message of the owner's,
+or an external one, to the agent ends it (`owner`, `external`): the hub withdraws the pointer, then
+delivers everything that waits to the window, in order. If the session answers before that happens,
+its answer marks nothing read from that message on.
+
+When a hand-over ends, the hub has that window drop its pointer, so that a session isn't sent to a
+question that is closed. It asks at each tick (also while the mesh is paused) and before it delivers
+anything to the agent, naming up to 100 messages at a time, until the window confirms:
+- After `withdrawn: false` it asks for each message alone. A thread whose pointer is not confirmed
+  gets no delivery and no other pointer until the hub asks again, at the next tick; the agent's
+  other threads do.
+- With no answer in the time a delivery has, the window counts as away, as after a failed delivery.
+- A window before 0.10.0 is not asked, and nothing waits for it or for a window that isn't running.
+  The next newer window is asked first, before anything is delivered to it.
 
 ### Closed askers
 
@@ -460,8 +542,8 @@ Reported with `telemetry.report`:
 | `tool` | plugin | `tool`, `outcome` (`ok`, `refused`, a hub error code, or `internal`), `ms`, and the `thread`, `task` or `plan` it named |
 | `delivery` | plugin | `message`, `thread`, `stage` (`received`, `pushed`, `push_failed`, `deduped`, `held`), `sinceReceivedMs` |
 | `relay` | plugin, guard | `message`, `thread`, `stage`: `pushed` (the window pushed the pointer), `claimed` (the guard passed its `SendMessage`), `expired` (its record expired unclaimed). `denied` is in the schema but not recorded: a refused `SendMessage` is a `guard` event. `reason` is reserved: nothing sets it yet |
-| `guard` | guard | `tool`, `decision` (`deny`, `ask`), `reason`, and `key` for `send.unknown_key` |
-| `hook` | hook | `note` (`note_shown`, `pull_shown`, `pointer_labelled`, `window_labelled`, `not_mesh_labelled`, `work_note_asked`, `error`) and an optional `unread` count |
+| `guard` | guard | `tool`, `decision` (`deny`, `ask`), `reason`, and `key` for `send.unknown_key`. For hand-overs: `send.pinned` (the laptop's own limit no longer allows the pointer) and `hold.question` (outside the window: refused while the session has a teammate's question open; for a command that a skill runs as it loads, `tool` is `Bash` or `PowerShell`) |
+| `hook` | hook | `note` (`note_shown`, `pull_shown`, `pointer_labelled`, `window_labelled`, `not_mesh_labelled`, `work_note_asked`, `pin_set`, `error`) and an optional `unread` count |
 | `dropped` | plugin | `count`: events the plugin lost (a gap marker) |
 
 The hub's own:
@@ -472,6 +554,7 @@ The hub's own:
 | `delivery` | `message`, `thread`, `stage`: `sent`, `acked`, `failed` (`code` `unreachable` or `not_acked`), `no_session` (once per waiting message, session null). A message goes again on every flush until its session acks it, so its `sent` and each `failed` code are recorded at most once per message and session an hour |
 | `relay` | `message`, `thread`, `stage`: `sent`, `forwarded`, `not_forwarded`; session is the window's. A pointer the window never answers goes again on every flush; its `sent` is recorded at most once per message and window an hour. `reason` is reserved: nothing sets it yet |
 | `orphan` | `thread`, `phase`: `recorded`, `escalated`, `settled` (a closed asker's decision) |
+| `hand_over` | `thread`, `message`, `by` (`window`, or `hub` for a follow-up), `phase`: `passed`, or how it ended (`HAND_OVER_ENDINGS`): `answered`, `declined`, `returned` (no answer in time), `gone` (the session closed, went away or was activated), `refused` (its pointer could not be sent), `owner` (the owner wrote there), `external` (outside content was posted there), `taken` (with `session.take`), `window` (the window replied itself), `over` (the thread closed), `level` (the team's level no longer allows it). A plugin or CLI older than 0.10.0 can't read a timeline that holds one ([what to do](#observetimeline)) |
 | `rpc` | `method`, `caller`, `code`: failed calls only, never `telemetry.report` or an unknown method. At most `maxEventsPerMinute` per caller a minute |
 | `auth` | `event` (`denied` with a `reason`, or `budget_hit`), stored under `hub.serviceId`. `denied` only when the refusal log warns (once per address and reason per 10 minutes); at most `maxEventsPerMinute` a minute for all clients together |
 

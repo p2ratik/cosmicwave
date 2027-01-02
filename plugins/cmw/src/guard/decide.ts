@@ -5,6 +5,7 @@
 // deny and ask carries the reason code the timeline records (a constant, never anything the call
 // carried). The live `permission_mode` of the call decides auto mode, not the policy's `mode`, so a
 // human who switches with Shift+Tab gets that mode's rules.
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import type { WindowPolicy } from '@cosmicwave/common/window';
 import type { ReasonCode } from '@cosmicwave/protocol/observe-codes';
 import { checkoutTop, freeSlot, remoteRefExists } from './checkout';
@@ -14,6 +15,7 @@ import { inForeignWorktree, searchStaysInWorktree } from './places';
 import { recursiveSearch, risky } from './risky';
 import { secretUse } from './secrets';
 import { type ForwardReader, LIST_AGENTS, sendMessage } from './send';
+import { isSideDoor } from './side-doors';
 
 export const ACTIVATE_TOOL = 'mcp__plugin_cmw_mesh__activate';
 export const FILE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
@@ -27,6 +29,8 @@ export interface GuardContext {
   configDir?: string | null;
   /** The window's forward records; without them every SendMessage is refused. */
   forwards?: ForwardReader;
+  /** Reads this laptop's hand-over pin; called only when a hand-over's pointer is sent. */
+  pin?: () => HandOverLevel | null;
   now?: number;
 }
 
@@ -155,6 +159,8 @@ export function decide(input: unknown, ctx: GuardContext): GuardDecision {
   // agent outside every local hook, or in a worktree Claude Code makes without asking.
   if (tool === 'Agent') return 'isolation' in args ? deny(ISOLATED, 'tool.agent_isolated') : PASS;
   if (tool === 'SendMessage') return sendMessage(args, ctx);
+  // Asked about for held sessions only (guard/hold.ts): here they go to Claude Code's own rules.
+  if (isSideDoor(tool)) return PASS;
   const unknown = `mesh window: the guard does not know ${tool}, so it is refused`;
   return FIXED.get(tool) ?? deny(unknown, 'tool.unknown');
 }

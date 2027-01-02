@@ -3,13 +3,6 @@ import { createRequire as __createRequire } from 'node:module'; const require = 
 // src/guard.ts
 import { homedir as homedir3 } from "node:os";
 
-// ../../packages/common/src/version.ts
-var VERSION = "0.9.0";
-
-// ../../packages/common/src/window.ts
-import { readFileSync as readFileSync2 } from "node:fs";
-import { posix as posix2, win32 as win322 } from "node:path";
-
 // ../../packages/common/src/mesh-home.ts
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -27,22 +20,27 @@ function meshHome(home = homedir(), exists) {
   return join(home, homeDirName(home, exists));
 }
 
+// ../../packages/common/src/version.ts
+var VERSION = "0.10.0";
+
 // ../../packages/common/src/window.ts
+import { readFileSync as readFileSync2 } from "node:fs";
+import { posix as posix2, win32 as win322 } from "node:path";
 var MESH_WINDOW_ENV = "COSMICWAVE_MESH_WINDOW";
 var PLUGIN_CHANNEL = "plugin:cmw@cosmicwave";
 var CHANNEL_FLAG = `--dangerously-load-development-channels ${PLUGIN_CHANNEL}`;
 var RESTART = `claude ${CHANNEL_FLAG}`;
 var launcherName = (platform) => platform === "win32" ? "mesh-window.cmd" : "mesh-window";
 function windowFiles(home, platform) {
-  const { join: join7 } = platform === "win32" ? win322 : posix2;
-  const dir = join7(home, homeDirName(home));
+  const { join: join9 } = platform === "win32" ? win322 : posix2;
+  const dir = join9(home, homeDirName(home));
   return {
     dir,
-    policy: join7(dir, "mesh-window.json"),
-    settings: join7(dir, "mesh-window.settings.json"),
-    launcher: join7(dir, launcherName(platform)),
-    emptyHooks: join7(dir, "empty-git-hooks"),
-    bin: join7(dir, "bin")
+    policy: join9(dir, "mesh-window.json"),
+    settings: join9(dir, "mesh-window.settings.json"),
+    launcher: join9(dir, launcherName(platform)),
+    emptyHooks: join9(dir, "empty-git-hooks"),
+    bin: join9(dir, "bin")
   };
 }
 var WINDOW_MODES = ["auto", "manual"];
@@ -707,12 +705,14 @@ function udsHex(address, platform) {
 import {
   closeSync,
   existsSync as existsSync2,
+  lstatSync as lstatSync4,
   openSync,
   readdirSync as readdirSync3,
-  readFileSync as readFileSync6,
+  readFileSync as readFileSync7,
   renameSync as renameSync2,
   rmSync as rmSync2,
   statSync,
+  unlinkSync,
   writeFileSync as writeFileSync2
 } from "node:fs";
 import { join as join3 } from "node:path";
@@ -722,6 +722,10 @@ import { mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync5 }
 import { basename, dirname, join as join2 } from "node:path";
 var STATE_MAX_AGE_MS = 2 * 6e4;
 var PARTICIPANT_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
+function isFresh(at, now, maxAge = STATE_MAX_AGE_MS) {
+  const age = now - (typeof at === "string" ? Date.parse(at) : Number.NaN);
+  return age >= 0 && age <= maxAge;
+}
 function pullStateDirs(env, home) {
   const dirs = [env.CLAUDE_PLUGIN_DATA, join2(meshHome(home), "run")];
   return [...new Set(dirs.filter((d) => !!d))];
@@ -735,6 +739,19 @@ function makeStateDir(dir) {
     return error.code === "EEXIST";
   }
   return true;
+}
+
+// src/work/project.ts
+import { lstatSync as lstatSync3, readFileSync as readFileSync6, realpathSync as realpathSync2 } from "node:fs";
+
+// src/work/worktree-dir.ts
+var MAX_GIT_FILE = 4096;
+
+// src/work/project.ts
+function smallLine(file, max = MAX_GIT_FILE) {
+  const stat = lstatSync3(file);
+  if (!stat.isFile() || stat.size > max) return void 0;
+  return readFileSync6(file, "utf8").replace(/(?<![\r\n])[\r\n]+$/, "");
 }
 
 // src/relay/pointer.ts
@@ -751,19 +768,46 @@ function pointerText({ from, threadId, messageId }) {
 // src/relay/forward-record.ts
 var FORWARD_TTL_MS = 24 * 36e5;
 var HEX = /^[0-9a-f]{32}$/;
-function forwardFile(hex, messageId) {
-  return HEX.test(hex) && MESSAGE_ID.test(messageId) ? `fwd-${hex}-${messageId}.json` : null;
+var CLAIMED = ".claimed";
+var ORDINARY = "fwd";
+var HAND_OVER = "hand";
+var RECORD = /^(fwd|hand)-([0-9a-f]{32})-(.+)\.json$/;
+var MAX_BYTES = 1024;
+function forwardFile(hex, messageId, handOver = false) {
+  const kind2 = handOver ? HAND_OVER : ORDINARY;
+  return HEX.test(hex) && MESSAGE_ID.test(messageId) ? `${kind2}-${hex}-${messageId}.json` : null;
 }
-function candidate(dir, name, hex, now) {
+var wholeMinutes = (v) => Number.isInteger(v) && v > 0;
+function readRecord(dir, name) {
+  const [, kind2, hex = ""] = RECORD.exec(name) ?? [];
+  if (!kind2) return null;
+  const handOver = kind2 === HAND_OVER;
+  const file = join3(dir, name);
   try {
-    const v = JSON.parse(readFileSync6(join3(dir, name), "utf8"));
-    const fields = { from: v.from, threadId: v.threadId, messageId: v.messageId };
-    const ok = typeof v.expiresAt === "number" && now <= v.expiresAt && // Nothing in the file is trusted: a hand-written far-future expiry must not live forever.
-    v.expiresAt - now <= FORWARD_TTL_MS && pointerText(fields) !== null && forwardFile(hex, fields.messageId) === name;
-    return ok ? [{ name, fields }] : [];
+    const text = handOver ? smallLine(file, MAX_BYTES) ?? "" : readFileSync7(file, "utf8");
+    const v = JSON.parse(text);
+    const { from, threadId, messageId, expiresAt, returnMinutes } = v;
+    const fields = { from, threadId, messageId };
+    const ok = typeof expiresAt === "number" && pointerText(fields) !== null && forwardFile(hex, fields.messageId, handOver) === name;
+    if (!ok) return null;
+    if (!handOver) return { name, fields, expiresAt, ttl: FORWARD_TTL_MS };
+    if (!wholeMinutes(returnMinutes)) return null;
+    const ttl = Math.min(returnMinutes * 6e4, FORWARD_TTL_MS);
+    return { name, fields, handOver, expiresAt, ttl };
   } catch {
-    return [];
+    return null;
   }
+}
+function fresh(dir, name, now) {
+  const record = readRecord(dir, name);
+  const ok = record && now <= record.expiresAt && record.expiresAt - now <= record.ttl;
+  return ok ? record : null;
+}
+function candidate(dir, name, now) {
+  const record = fresh(dir, name, now);
+  if (!record) return [];
+  const { fields, handOver } = record;
+  return [{ name, fields, ...handOver && { handOver } }];
 }
 function readForwards(dir, hex, now) {
   if (!HEX.test(hex)) return [];
@@ -773,18 +817,31 @@ function readForwards(dir, hex, now) {
   } catch {
     return [];
   }
-  return names.filter((n) => n.startsWith(`fwd-${hex}-`) && n.endsWith(".json")).flatMap((n) => candidate(dir, n, hex, now));
+  return names.filter((n) => RECORD.exec(n)?.[2] === hex).flatMap((n) => candidate(dir, n, now));
 }
-var CLAIMED = ".claimed";
 function claimForward(dir, name) {
   try {
     closeSync(openSync(join3(dir, `${name}${CLAIMED}`), "wx", 384));
   } catch {
     return false;
   }
+  if (name.startsWith(`${HAND_OVER}-`)) {
+    if (deleted(join3(dir, name)) === "now") return true;
+    removeForward(dir, `${name}${CLAIMED}`);
+    return false;
+  }
   if (!existsSync2(join3(dir, name))) return false;
   removeForward(dir, name);
   return true;
+}
+function deleted(file) {
+  try {
+    if (!lstatSync4(file).isFile()) return "before";
+    unlinkSync(file);
+    return "now";
+  } catch (error) {
+    return error.code === "ENOENT" ? "before" : "busy";
+  }
 }
 function removeForward(dir, name) {
   try {
@@ -830,12 +887,28 @@ function sendMessage(args, ctx) {
   if (!contentOf(args.content, message)) return denied("send.content_mismatch");
   if (!shortLabel(args.summary)) return denied("send.bad_summary");
   if (!ctx.forwards) return denied("send.no_record");
-  const record = ctx.forwards.read(hex, ctx.now ?? Date.now()).find((c) => pointerText(c.fields) === message);
-  if (!record) return denied("send.no_record");
-  if (!ctx.forwards.claim(record.name)) return denied("send.claim_failed");
-  const { messageId, threadId } = record.fields;
-  return { kind: "pass", claimed: { message: messageId, thread: threadId } };
+  return forward(hex, message, ctx.forwards, ctx);
 }
+function forward(hex, message, forwards, { pin, now = Date.now() }) {
+  let code2 = "send.no_record";
+  for (const { name, fields, handOver } of forwards.read(hex, now)) {
+    if (pointerText(fields) !== message) continue;
+    if (handOver && (!pin || pin() === "off")) {
+      code2 = "send.pinned";
+    } else if (forwards.claim(name)) {
+      return { kind: "pass", claimed: { message: fields.messageId, thread: fields.threadId } };
+    } else {
+      code2 = "send.claim_failed";
+    }
+  }
+  return denied(code2);
+}
+
+// src/guard/side-doors.ts
+var SIDE_DOORS = /^(?:mcp__terminal__(?!(?:read_terminal|list_terminal_tabs)$)|mcp__ccd_(?!turn__)|mcp__computer-use__|mcp__scheduled-tasks__|(?:mcp__Claude_Browser__preview_start|CronCreate|ScheduleWakeup|RemoteTrigger|Skill)$)/;
+var ANSWERING = "cmw:mesh-collaboration";
+var isSideDoor = (tool) => SIDE_DOORS.test(tool);
+var sideDoor = (tool, args) => isSideDoor(tool) && !(tool === "Skill" && args.skill === ANSWERING);
 
 // src/guard/decide.ts
 var ACTIVATE_TOOL = "mcp__plugin_cmw_mesh__activate";
@@ -923,6 +996,7 @@ function decide(input2, ctx) {
   if (SHELLS.includes(tool)) return shell(tool, args, cwd, ctx, o, live);
   if (tool === "Agent") return "isolation" in args ? deny(ISOLATED, "tool.agent_isolated") : PASS;
   if (tool === "SendMessage") return sendMessage(args, ctx);
+  if (isSideDoor(tool)) return PASS;
   const unknown = `mesh window: the guard does not know ${tool}, so it is refused`;
   return FIXED.get(tool) ?? deny(unknown, "tool.unknown");
 }
@@ -942,8 +1016,66 @@ function guardEvent(input2, d) {
   return d.kind === "pass" && d.claimed ? { kind: "relay", stage: "claimed", ...d.claimed } : null;
 }
 
+// src/guard/hold.ts
+import { readFileSync as readFileSync8, rmSync as rmSync3, statSync as statSync2 } from "node:fs";
+import { join as join4 } from "node:path";
+var HOLD_MS = 10 * 6e4;
+var MAX_BYTES2 = 8192;
+var HELD_TOOLS = [
+  "Edit",
+  "Write",
+  "MultiEdit",
+  "NotebookEdit",
+  "Bash",
+  "PowerShell",
+  "Monitor",
+  "Workflow",
+  "Agent",
+  "SendMessage",
+  "EnterWorktree"
+];
+function holdFile(dir, pid) {
+  const id = /^[1-9]\d{0,9}$/.exec(String(pid))?.[0];
+  return id ? join4(dir, `hold-${id}.json`) : null;
+}
+function readHold(file) {
+  try {
+    const found = statSync2(file);
+    if (!found.isFile() || found.size > MAX_BYTES2) return null;
+    const value = JSON.parse(readFileSync8(file, "utf8"));
+    if (value?.version !== 1 || !Array.isArray(value.threads)) return null;
+    const threads = value.threads.filter(
+      (t) => typeof t === "string" && THREAD_ID.test(t)
+    );
+    const checksSkills = value.checksSkills === true;
+    return threads.length > 0 ? { threads, at: value.at, checksSkills } : null;
+  } catch {
+    return null;
+  }
+}
+function openHold(dir, pid, nowMs, pinnedOff2 = () => false) {
+  const file = holdFile(dir, pid);
+  const hold = file === null ? null : readHold(file);
+  if (!hold || !isFresh(hold.at, nowMs, HOLD_MS) || pinnedOff2()) return null;
+  const [thread] = hold.threads;
+  return thread === void 0 ? null : { thread, checksSkills: hold.checksSkills };
+}
+var isObject2 = (v) => typeof v === "object" && v !== null;
+function holdRefusal(input2, thread, checksSkills = false) {
+  if (!isObject2(input2) || typeof input2.tool_name !== "string") return null;
+  const { tool_name: tool, tool_input: args } = input2;
+  if (tool === "Skill" && checksSkills) return null;
+  if (input2.hook_event_name === "PreSkillShellCommand" && input2.invoked_by === "user") return null;
+  if (!HELD_TOOLS.includes(tool) && !sideDoor(tool, isObject2(args) ? args : {})) return null;
+  if (typeof input2.agent_id === "string" && input2.agent_id !== "") {
+    return `Cosmicwave: a teammate's question is open, and the main session has to answer it first (${thread}). Do not reply there yourself: stop and report back to the main session.`;
+  }
+  return `Cosmicwave: this session has a teammate's question open (${thread}). Answer it with reply, or say it is not yours, then carry on.`;
+}
+
 // src/guard/io.ts
 var UNMARKED_STDIN_MS = 1e3;
+var HELD_STDIN_MS = 3e4;
 function readAll(stream, capMs) {
   return new Promise((resolve4, reject) => {
     const chunks = [];
@@ -963,28 +1095,29 @@ function readAll(stream, capMs) {
     });
   });
 }
+var permission = (permissionDecision, permissionDecisionReason) => JSON.stringify({
+  hookSpecificOutput: {
+    hookEventName: "PreToolUse",
+    permissionDecision,
+    permissionDecisionReason
+  }
+});
+var refusalOutput = (reason) => permission("deny", reason);
 function hookOutput(d) {
   if (d.kind === "deny") return { exitCode: 2, stdout: "", stderr: d.reason };
-  if (d.kind === "ask") {
-    const hookSpecificOutput = {
-      hookEventName: "PreToolUse",
-      permissionDecision: "ask",
-      permissionDecisionReason: d.reason
-    };
-    return { exitCode: 0, stdout: JSON.stringify({ hookSpecificOutput }), stderr: "" };
-  }
+  if (d.kind === "ask") return { exitCode: 0, stdout: permission("ask", d.reason), stderr: "" };
   return { exitCode: 0, stdout: "", stderr: "" };
 }
 
 // src/telemetry/events-file.ts
 import { randomUUID } from "node:crypto";
-import { appendFileSync, readdirSync as readdirSync4, readFileSync as readFileSync8, statSync as statSync2, unlinkSync } from "node:fs";
+import { appendFileSync, readdirSync as readdirSync4, readFileSync as readFileSync10, statSync as statSync3, unlinkSync as unlinkSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
 
 // src/agent-id.ts
-import { readFileSync as readFileSync7 } from "node:fs";
-import { join as join4 } from "node:path";
+import { readFileSync as readFileSync9 } from "node:fs";
+import { join as join5 } from "node:path";
 function usable(value) {
   const trimmed = value?.trim();
   if (!trimmed || trimmed.startsWith("${")) return void 0;
@@ -1018,7 +1151,7 @@ function parseSavedAgent(value) {
 function hookAgentId(env, home) {
   let saved = null;
   try {
-    saved = parseSavedAgent(JSON.parse(readFileSync7(join4(meshHome(home), "agent.json"), "utf8")));
+    saved = parseSavedAgent(JSON.parse(readFileSync9(join5(meshHome(home), "agent.json"), "utf8")));
   } catch {
   }
   return resolveAgentId(
@@ -1048,8 +1181,8 @@ function appendEvent(dataDir, event, agent = null) {
   try {
     if (agent !== null && !PARTICIPANT_ID.test(agent)) return;
     const name = agent === null ? `${process.pid}` : `${agent}-${process.pid}`;
-    const file = join5(dataDir, `events-${name}.jsonl`);
-    const size = statSync2(file, { throwIfNoEntry: false })?.size;
+    const file = join6(dataDir, `events-${name}.jsonl`);
+    const size = statSync3(file, { throwIfNoEntry: false })?.size;
     const full = size === void 0 ? waiting(dataDir, agent) >= MAX_EVENT_FILES : size >= MAX_EVENTS_FILE_BYTES;
     if (full || !makeStateDir(dataDir)) return;
     appendFileSync(file, `${JSON.stringify(event)}
@@ -1074,19 +1207,39 @@ function leaveEvent(source, session, fields) {
 }
 
 // src/window/guard-stamp.ts
-import { readFileSync as readFileSync9, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
-import { join as join6 } from "node:path";
+import { readFileSync as readFileSync11, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { join as join7 } from "node:path";
 var GUARD_STAMP = "guard-alive.json";
 function writeGuardStamp(dir, now, version) {
   if (!makeStateDir(dir)) return;
-  const file = join6(dir, GUARD_STAMP);
+  const file = join7(dir, GUARD_STAMP);
   const staged = `${file}.${process.pid}.tmp`;
   writeFileSync3(staged, JSON.stringify({ at: now.toISOString(), version }), { mode: 384 });
   renameSync3(staged, file);
 }
 
+// src/work/pin.ts
+import { join as join8 } from "node:path";
+var MAX_BYTES3 = 1024;
+var fileIn = (dir) => join8(dir, "hand-over.json");
+function pinFile(dir) {
+  try {
+    const { version, level } = JSON.parse(smallLine(fileIn(dir), MAX_BYTES3) ?? "");
+    return version === 1 && (level === "answer" || level === "off") ? level : "broken";
+  } catch (error) {
+    return error.code === "ENOENT" ? null : "broken";
+  }
+}
+function readPin(dir) {
+  const pin = pinFile(dir);
+  return pin === "broken" ? "off" : pin;
+}
+var pinnedOff = (dir) => pinFile(dir) === "off";
+
 // src/guard.ts
 var FAILED = "mesh window: the guard failed on this call, so it is refused";
+var marked = !!process.env[MESH_WINDOW_ENV];
+var decides = marked && process.argv[2] !== "side-door";
 var input = null;
 function parse(text) {
   try {
@@ -1095,10 +1248,28 @@ function parse(text) {
     return null;
   }
 }
-async function main(marked2) {
-  const text = await readAll(process.stdin, marked2 ? null : UNMARKED_STDIN_MS);
+async function elsewhere() {
+  const home = homedir3();
+  const [dir = "."] = pullStateDirs(process.env, home);
+  const off = () => pinnedOff(meshHome(home));
+  const hold = marked ? null : openHold(dir, process.env.CLAUDE_PID, Date.now(), off);
+  const text = await readAll(process.stdin, hold ? HELD_STDIN_MS : UNMARKED_STDIN_MS);
   process.stdin.destroy();
-  if (!marked2) return 0;
+  const call = hold && parse(text);
+  const reason = hold && holdRefusal(call, hold.thread, hold.checksSkills);
+  if (reason) {
+    process.stdout.write(refusalOutput(reason));
+    leaveEvent(
+      "guard",
+      null,
+      () => guardEvent(call, { kind: "deny", reason, code: "hold.question" })
+    );
+  }
+  return 0;
+}
+async function inWindow() {
+  const text = await readAll(process.stdin, null);
+  process.stdin.destroy();
   const env = process.env;
   const home = homedir3();
   const platform = process.platform;
@@ -1107,7 +1278,8 @@ async function main(marked2) {
   const forwards = forwardReader(dir);
   input = parse(text);
   const configDir = env.CLAUDE_CONFIG_DIR;
-  const decision = decide(input, { marked: marked2, policy, home, platform, configDir, forwards });
+  const pin = () => readPin(meshHome(home));
+  const decision = decide(input, { marked, policy, home, platform, configDir, forwards, pin });
   if (decision.kind === "stamp") writeGuardStamp(dir, /* @__PURE__ */ new Date(), VERSION);
   const out = hookOutput(decision);
   process.stdout.write(out.stdout);
@@ -1115,15 +1287,14 @@ async function main(marked2) {
   leaveEvent("guard", null, () => guardEvent(input, decision));
   return out.exitCode;
 }
-var marked = !!process.env[MESH_WINDOW_ENV];
-main(marked).then(
+(decides ? inWindow() : elsewhere()).then(
   (code2) => {
     process.exitCode = code2;
   },
   () => {
-    if (marked) process.stderr.write(FAILED);
-    process.exitCode = marked ? 2 : 0;
+    if (decides) process.stderr.write(FAILED);
+    process.exitCode = decides ? 2 : 0;
     const failed = { kind: "deny", reason: FAILED, code: "guard.error" };
-    if (marked) leaveEvent("guard", null, () => guardEvent(input, failed));
+    if (decides) leaveEvent("guard", null, () => guardEvent(input, failed));
   }
 );

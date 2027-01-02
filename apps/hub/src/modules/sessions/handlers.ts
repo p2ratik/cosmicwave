@@ -87,6 +87,7 @@ export function sessionHandlers(
           instructions: ctx.loaded.policyText,
           git: config.git,
           closedAskerEscalationMinutes: config.relay.closedAskerEscalationMinutes,
+          handOver: { level: config.handOver.level },
         },
         unreadThreads: messaging.unreadThreadCount(agentId),
         sessionId: session.id,

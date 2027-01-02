@@ -3,7 +3,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { meshHome } from '@cosmicwave/common/mesh-home';
 import { hookAgentId } from './agent-id';
-import { type PromptLine, promptContext, unreadInput } from './hook/prompt';
+import { clearHold } from './guard/hold';
+import { byOwner, type PromptLine, promptContext, unreadInput } from './hook/prompt';
 import {
   announce,
   isStateFile,
@@ -15,6 +16,7 @@ import {
 import { type LocalSession, ownLocalSession, readLocalSessions } from './relay/local-session';
 import {
   deleteClaudeSession,
+  leftConversation,
   pruneSessionRecords,
   writeClaudeSession,
 } from './resume/claude-session';
@@ -23,6 +25,7 @@ import { anyFresh, isHeartbeatFile, windowAddresses } from './window/heartbeat';
 import { sessionStartOutput } from './window/session-start';
 import { windowStartState } from './window/start-state';
 import { keepFacts } from './work/keep-facts';
+import { setPin } from './work/set-pin';
 
 /**
  * The plugin's UserPromptSubmit / SessionStart / SessionEnd hook (dist/hook.js, ADR 0008):
@@ -30,11 +33,15 @@ import { keepFacts } from './work/keep-facts';
  * of context saying so. A private session gets its reply note, or on a cross-session turn a label
  * saying whether it is a verified pointer from its mesh window (one that never used the mesh gets
  * only the label of a verified pointer). Session start and each prompt record the conversation id
- * for the MCP server and session end deletes it. Each run also keeps a few facts about any session
- * but the mesh window in a file on the laptop (work/keep-facts.ts), never the prompt's text, and now
- * and then a prompt there gets a line that asks for the session's work note. It prints nothing
- * otherwise, never fails the prompt and always exits 0. Each line it adds leaves a timeline event
- * (which line and a count, never the prompt). Node built-ins only: it runs on every prompt.
+ * for the MCP server, with whether the prompt may be the owner's, and session end deletes it, except on
+ * `/clear` and `/resume`, where the next start replaces it. Each
+ * run also keeps a few facts about any session but the mesh window in a file on the laptop
+ * (work/keep-facts.ts), never the prompt's text, and now and then a prompt there gets a line that asks
+ * for the session's work note. A prompt that is exactly `/cmw:hand-over off`, `answer` or `follow` sets
+ * this laptop's pin (work/pin.ts). A prompt its owner may have typed ends the hold of a session with a
+ * teammate's question open (guard/hold.ts). It prints nothing otherwise, never fails the prompt and
+ * always exits 0. A line it adds leaves a timeline event (which line and a count, never the prompt).
+ * Node built-ins only: it runs on every prompt.
  */
 
 const EVENTS = new Set(['UserPromptSubmit', 'SessionStart', 'SessionEnd']);
@@ -130,27 +137,38 @@ function promptLine(prompt: unknown, dirs: readonly string[]): Added | null {
 /**
  * The conversation id by `CLAUDE_PID`, for this process's MCP server; best effort. Written at each
  * prompt too: a server that started late (a join, a restart) takes the start's record for a dead
- * process's, and the hook can't tell when that server started.
+ * process's, and the hook can't tell when that server started. A prompt also says whether it may be
+ * the owner's; a start, or an input that can't be read, never does. A compaction is no new turn: it
+ * leaves its conversation's record as the last prompt wrote it. Returns the conversation this process
+ * left, at a start that follows one.
  */
-function recordConversation(event: string, dir: string, input: Input | null): void {
+function recordConversation(dir: string, input: Input | null): string | null {
   const pid = process.env.CLAUDE_PID;
+  const event = input?.hook_event_name;
+  let left: string | null = null;
   try {
     if (event === 'SessionEnd') {
-      deleteClaudeSession(dir, pid, input?.session_id);
-      return;
+      deleteClaudeSession(dir, pid, input?.session_id, input?.reason);
+      return null;
     }
     const prompt = event === 'UserPromptSubmit';
-    if (!prompt) pruneSessionRecords(dir, Date.now());
+    if (event === 'SessionStart') {
+      left = leftConversation(dir, pid, input?.source, Date.now());
+      pruneSessionRecords(dir, Date.now());
+    }
     const source = prompt ? 'prompt' : input?.source;
-    writeClaudeSession(dir, pid, { session_id: input?.session_id, source }, new Date());
+    const owner = prompt && byOwner(input?.prompt);
+    writeClaudeSession(dir, pid, { session_id: input?.session_id, source, owner }, new Date());
   } catch {
     // A full disk or a locked folder must not cost the session its context.
   }
+  return left;
 }
 
 type Input = {
   hook_event_name?: unknown;
   source?: unknown;
+  reason?: unknown;
   prompt?: unknown;
   session_id?: unknown;
 };
@@ -168,6 +186,12 @@ function pullLine(states: readonly PullState[], dirs: readonly string[]): string
   const session = own?.hubSessionId ?? null;
   leaveEvent('hook', session, () => ({ kind: 'hook', note: 'pull_shown', unread }));
   return line;
+}
+
+/** UserPromptSubmit: the line that answers `/cmw:hand-over`, once its pin is written. */
+function pinLine(prompt: unknown, dirs: readonly string[]): Added | null {
+  const line = setPin(prompt, process.env, homedir());
+  return line && added(line, ownSession(dirs, Date.now()));
 }
 
 /** The line that asks a session for its work note. */
@@ -188,6 +212,7 @@ function prompted(event: string, pull: string | null, all: readonly (Added | nul
   }
   for (const { line, session } of lines) {
     const { note, unread } = line;
+    if (!note) continue;
     leaveEvent('hook', session, () => ({ kind: 'hook', note, unread }));
   }
 }
@@ -214,12 +239,20 @@ async function main(): Promise<void> {
   const text = await readStdin();
   const input = parse(text) as Input | null;
   const dirs = pullStateDirs(process.env, homedir());
+  const [dir] = dirs;
+  // First, and for an input that can't be read too: the last prompt's record must not outlive it.
+  const left = dir ? recordConversation(dir, input) : null;
   const unread = input === null ? unreadLine(text, dirs) : null;
   const event = unread ? 'UserPromptSubmit' : input?.hook_event_name;
   if (typeof event !== 'string' || !EVENTS.has(event)) return;
-  const [dir] = dirs;
-  if (dir) recordConversation(event, dir, input);
-  const keep = () => keepFacts(input, process.env, homedir());
+  // Whoever types at the session decides there, so a teammate's open question stops holding it. An
+  // input that could not be read (input is null) has no prompt, and ends nothing.
+  if (dir && event === 'UserPromptSubmit' && byOwner(input?.prompt)) {
+    clearHold(dir, process.env.CLAUDE_PID);
+  }
+  // Before the work note's line, which a pin on `off` stops.
+  const pin = event === 'UserPromptSubmit' ? pinLine(input?.prompt, dirs) : null;
+  const keep = () => keepFacts(input, process.env, homedir(), left);
   // A prompt's output needs it. A start's does not, and a start tidies old files first.
   const ask = event === 'SessionStart' ? null : keep();
   if (event === 'SessionEnd') return;
@@ -232,7 +265,8 @@ async function main(): Promise<void> {
   );
   const pull = pullLine(states, dirs);
   if (event !== 'SessionStart') {
-    prompted(event, pull, [unread ?? promptLine(input?.prompt, dirs), askLine(ask, dirs)]);
+    const label = unread ?? promptLine(input?.prompt, dirs);
+    prompted(event, pull, [pin, label, askLine(ask, dirs)]);
     return;
   }
   await started(input?.source, pull);

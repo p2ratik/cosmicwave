@@ -2,6 +2,7 @@ import type { HubContext } from '../context';
 import type {
   ControlService,
   EnrollmentService,
+  HandOvers,
   HubModule,
   IngestService,
   LeaseService,
@@ -15,6 +16,7 @@ import type {
 } from '../contracts';
 import { createControlModule } from '../modules/control';
 import { createEnrollmentModule } from '../modules/enrollment';
+import { createHandOversModule } from '../modules/hand-overs';
 import { createIngestModule, type IngestTransport } from '../modules/ingest';
 import { createLeaseModule } from '../modules/leases';
 import { createMessagingModule, type MessagingModule } from '../modules/messaging';
@@ -32,6 +34,7 @@ export interface HubServices {
   presence: PresenceService;
   messaging: MessagingService;
   sessions: SessionsService;
+  handOvers: HandOvers;
   leases: LeaseService;
   tasks: TaskService;
   planning: PlanningService;
@@ -50,15 +53,16 @@ export interface BuiltModules {
  * Builds every module in dependency order. Enrollment comes first because it
  * sets `ctx.index`. Cycles (control needs counts from later modules; presence
  * needs task load and sessions; messaging checks session picks; sessions locate
- * tasks and plans) are closed with callbacks that only run after construction.
+ * tasks and plans, and ask what is handed over) are closed with callbacks that
+ * only run after construction.
  */
 export function buildModules(
   ctx: HubContext,
   transport: IngestTransport | null,
   nats: {
     kick: ((agentId: string) => Promise<void>) | null;
-    /** Reaches sessions for activation checks; absent without NATS. */
-    sessionTransport?: Pick<SessionTransport, 'check'> | null;
+    /** Reaches sessions for activation checks and hand-over pointers; absent without NATS. */
+    sessionTransport?: Pick<SessionTransport, 'check' | 'relay' | 'withdraw'> | null;
   },
   http: { health?: () => Promise<{ ok: boolean }> } = {},
 ): BuiltModules {
@@ -67,6 +71,7 @@ export function buildModules(
   let tasks: TaskService | null = null;
   let planning: PlanningService | null = null;
   let presenceService: PresenceService | null = null;
+  let handOverService: HandOvers | null = null;
 
   const enrollment = createEnrollmentModule(ctx, {
     kick: nats.kick,
@@ -95,6 +100,7 @@ export function buildModules(
     presence: presence.service,
     locate: (taskId) => tasks?.locate(taskId) ?? null,
     threadOf: (planId) => planning?.threadOf(planId) ?? null,
+    handOvers: () => handOverService,
     transport: nats.sessionTransport ?? null,
   });
   sessions = sessionsModule.service;
@@ -102,6 +108,15 @@ export function buildModules(
   messaging.service.setReleasedReader((...read) => sessionsModule.service.readReleased(...read));
   presence.service.setSessionReader((agentId) => sessionsModule.service.activeSessions(agentId));
   presence.service.setReadyReader((agentId) => sessionsModule.service.reach(agentId));
+  const handOvers = createHandOversModule(ctx, {
+    messaging: messaging.service,
+    sessions,
+    control: control.service,
+    presence: presence.service,
+    transport: nats.sessionTransport ?? null,
+  });
+  handOverService = handOvers.service;
+  messaging.service.setHandOvers(handOvers.service);
   const leases = createLeaseModule(ctx);
   const taskModule = createTaskModule(ctx, {
     messaging: messaging.service,
@@ -134,6 +149,7 @@ export function buildModules(
     presence,
     messaging,
     sessionsModule,
+    handOvers,
     leases,
     taskModule,
     planningModule,
@@ -147,6 +163,7 @@ export function buildModules(
       presence: presence.service,
       messaging: messaging.service,
       sessions,
+      handOvers: handOvers.service,
       leases: leases.service,
       tasks,
       planning,

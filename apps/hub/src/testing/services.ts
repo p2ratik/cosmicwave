@@ -2,11 +2,13 @@ import type { LoadedConfig } from '@cosmicwave/config';
 import type { MessageRefs, ReplyStatus, SessionDelivery } from '@cosmicwave/protocol';
 import type {
   ControlService,
+  HandOvers,
   MessagingService,
   PresenceService,
   SessionsService,
 } from '../contracts';
 import { createControlModule } from '../modules/control';
+import { createHandOversModule } from '../modules/hand-overs';
 import { createMessagingModule } from '../modules/messaging';
 import { hubRecorder } from '../modules/observe/hub-event';
 import { createPresenceModule } from '../modules/presence';
@@ -39,9 +41,10 @@ export function createServiceHarness(
     online?: string[];
     delivery?: DeliveryPort;
     mayTakeUnowned?: (agentId: string, sessionId: string) => boolean;
+    kept?: Parameters<typeof createTestHarness>[2];
   } = {},
 ): ServiceHarness {
-  const base = createTestHarness(loaded, options.delivery);
+  const base = createTestHarness(loaded, options.delivery, options.kept);
   const control = createControlModule(base.ctx, {
     peers: () => [],
     counts: () => ({ openThreads: 0, openTasks: 0, activePlans: 0 }),
@@ -80,6 +83,7 @@ export function createServiceHarness(
 
 export interface DispatchHarness extends ServiceHarness {
   sessions: SessionsService;
+  handOvers: HandOvers;
   orphans: OrphanDecisions;
   transport: FakeTransport;
   dispatcher: SessionDispatcher;
@@ -87,14 +91,20 @@ export interface DispatchHarness extends ServiceHarness {
 
 /**
  * The service harness plus the real sessions module. The outbox delivers
- * through a SessionDispatcher over a FakeTransport, as production does over NATS.
+ * through a SessionDispatcher over a FakeTransport, as production does over NATS. With `kept` it
+ * is the next hub over the same database.
  */
-export function createDispatchHarness(): DispatchHarness {
+export function createDispatchHarness(
+  loaded?: LoadedConfig,
+  kept?: Parameters<typeof createTestHarness>[2],
+): DispatchHarness {
   const transport = new FakeTransport();
   // Built once the services it routes with exist; the outbox only calls it on flush.
   let dispatcher: SessionDispatcher | null = null;
   let sessionsService: SessionsService | undefined;
-  const h = createServiceHarness(undefined, {
+  let handOverService: HandOvers | null = null;
+  const h = createServiceHarness(loaded, {
+    kept,
     mayTakeUnowned: takeUnownedReader(() => sessionsService),
     delivery: {
       deliver: (agentId, messages) => {
@@ -108,21 +118,32 @@ export function createDispatchHarness(): DispatchHarness {
     presence: h.presence,
     locate: () => null,
     threadOf: () => null,
+    handOvers: () => handOverService,
     transport,
   }).service;
   sessionsService = sessions;
+  const handOvers = createHandOversModule(h.ctx, {
+    messaging: h.messaging,
+    sessions,
+    control: h.control,
+    presence: h.presence,
+    transport,
+  }).service;
+  handOverService = handOvers;
+  h.messaging.setHandOvers(handOvers);
   h.presence.setReadyReader((id) => sessions.reach(id));
   h.messaging.setOwnerReader(ownerReader(sessions));
   h.messaging.setReleasedReader((...read) => sessions.readReleased(...read));
   dispatcher = new SessionDispatcher({
     sessions,
+    handOvers,
     messaging: h.messaging,
     transport,
     logger: h.ctx.logger,
     record: hubRecorder(h.ctx),
   });
   const { orphans } = sessions as SessionsServiceImpl;
-  return { ...h, sessions, orphans, transport, dispatcher };
+  return { ...h, sessions, handOvers, orphans, transport, dispatcher };
 }
 
 /** The dispatch harness with helpers for alice-agent writing to bob-agent's sessions. */

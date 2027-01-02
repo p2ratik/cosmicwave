@@ -1,7 +1,13 @@
+import { HAND_OVER_LEVELS } from '@cosmicwave/common/hand-over';
+import { z } from 'zod';
 import type { HubContext } from '../../context';
-import type { ControlService } from '../../contracts';
+import type { ControlService, KeptLevel } from '../../contracts';
 import { readPauseState, writePauseState } from './pause-state';
 import { RefsRepo } from './refs.repo';
+import { readSetting, writeSetting } from './settings';
+
+const LEVEL_KEY = 'hand_over_level';
+const Kept = z.object({ level: z.enum(HAND_OVER_LEVELS), notice: z.string().nullable() });
 
 /** Kill switch (pause/resume) and external-id refs for bridges. */
 export class ControlServiceImpl implements ControlService {
@@ -49,6 +55,14 @@ export class ControlServiceImpl implements ControlService {
     });
     outbox.kick();
     return released;
+  }
+
+  handOverLevel(): KeptLevel | null {
+    return readSetting(this.#ctx.db, LEVEL_KEY, Kept);
+  }
+
+  setHandOverLevel(kept: KeptLevel): void {
+    writeSetting(this.#ctx.db, LEVEL_KEY, kept);
   }
 
   setRef(system: string, entityType: string, entityId: string, ref: string): void {
