@@ -401,8 +401,8 @@ Run `pnpm check` before calling anything done.
   - The rules of use: search before asking (the skill), the window hands a question to the live
     private session that holds the topic or points the asker there (skill and window rules), and a private session answers
     such a question in its thread (skill, instructions and the prompt line).
-- **Handing questions over, work notes and a tighter window (for 0.10.0)** (ADR 0020): built, unit
-  tested and tried live on Windows. The mesh window hands a teammate's question to the session of its human that
+- **Handing questions over, work notes and a tighter window (for 0.10.0)** (ADR 0020): built and unit
+  tested; handing over tried live on Windows. The mesh window hands a teammate's question to the session of its human that
   knows the topic.
   - The hub (`modules/hand-overs/`, migration 014): `session.hand_over`, what may go (`rules.ts`), what
     counts as answered (`answers.ts`), the follow-ups, the endings, and the notice when `handOver.level` rises.
@@ -430,7 +430,8 @@ Run `pnpm check` before calling anything done.
   - The answer hold (`guard/{hold,side-doors}.ts`, `tools/answer-hold.ts`): while a private session has
     a teammate's question open (the hub's `answerOnly`), the guard refuses it edits, commands and tools
     that start other things, in every mode, until it replies, its owner types a prompt or 10 minutes
-    pass. None starts in a turn the owner began by typing, unless a pointer arrives in the middle of it: the prompt hook writes that into
+    pass. None starts in a turn the owner began by typing, unless a pointer, or a task's or
+    subagent's report, arrives in the middle of it: the prompt hook writes that into
     `cc-<pid>.json` (`owner`), the MCP server reads it (`ownersTurn`), and in doubt it holds. None while
     handing over is `off`: the hub then marks nothing, and with the pin on `off` the plugin
     and the guard ignore the mark and the hold (a broken pin file doesn't count as `off` here).
@@ -523,8 +524,8 @@ Run `pnpm check` before calling anything done.
 - Work notes and the tighter window, live: a session asked for its note at its third prompt and
   writing it, the facts a real Claude Code hook leaves (`source: compact` after a compaction
   included), and the new `Read` rules and the guard refusing a transcript and a note in a window.
-- Handing over, live (seen on 2027-01-01 on Windows; `docs/security.md`, "The answer hold", lists what was):
-  a hook's "ask" in auto mode in the terminal and in manual mode in the app; a command the owner asks for
+- Handing over, live (tried on 2027-01-01 on Windows; ADR 0020, "Open", and `docs/security.md`, "The answer
+  hold", list what was seen). Not seen: a hold that runs out after its 10 minutes; a hook's "ask" in auto mode in the terminal and in manual mode in the app; a command the owner asks for
   while a hold is on, in a real terminal; a pointer from a real mesh window to a session in the app; the held
   tools and modes not tried; `/clear` without a `/resume`.
 - Plan 3 live:
