@@ -168,6 +168,20 @@ export class SessionsRepo {
     );
   }
 
+  /**
+   * The agent's latest other session of that conversation, no mesh window, that was active to the end:
+   * closed, or away by now. Only the tasks it was handed before resume (`resumable` has the rest).
+   */
+  lastActive(agentId: string, claudeSessionId: string, exceptId: string): SessionRow | undefined {
+    return this.#db.get<SessionRow>(
+      `SELECT * FROM sessions WHERE agent_id = $agentId AND claude_session_id = $cid AND id <> $exceptId
+         AND mesh_window = 0
+         AND ((liveness = 'closed' AND private_at_close = 0) OR (liveness = 'away' AND active = 1))
+         ORDER BY COALESCE(closed_at, away_since) DESC, rowid DESC LIMIT 1`,
+      { agentId, cid: claudeSessionId, exceptId },
+    );
+  }
+
   /** The agent's latest closed session whose `released` holds the thread. */
   releasedBy(agentId: string, threadId: number): ReleasedBy | undefined {
     return this.#db.get<ReleasedBy>(
@@ -205,6 +219,21 @@ export class SessionsRepo {
        WHERE agent_id = $agentId AND liveness = 'closed'
          AND EXISTS (SELECT 1 FROM json_each(released) WHERE value = $threadId)`,
       { threadId, agentId },
+    );
+  }
+
+  /** The session neither owns the thread any more nor, if it closed, counts as who released it. */
+  letGo(threadId: number, agentId: string, sessionId: string): void {
+    this.#db.run(
+      `DELETE FROM thread_owners
+       WHERE thread_id = $threadId AND agent_id = $agentId AND session_id = $sessionId`,
+      { threadId, agentId, sessionId },
+    );
+    this.#db.run(
+      `UPDATE sessions SET released =
+         (SELECT json_group_array(value) FROM json_each(released) WHERE value <> $threadId)
+       WHERE id = $sessionId AND EXISTS (SELECT 1 FROM json_each(released) WHERE value = $threadId)`,
+      { threadId, sessionId },
     );
   }
 

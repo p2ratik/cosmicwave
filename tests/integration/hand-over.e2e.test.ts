@@ -5,12 +5,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { Hub } from '../../apps/hub/src/app';
 import { ANSWER_ONLY_RULE, VERIFIED } from '../../plugins/cmw/src/hook/prompt';
 import {
+  arrived,
   laptops,
   PLUGIN_RUNS,
   type PrivateSession,
-  pushed,
+  pointers,
+  texts,
   threadOf,
-  WINDOW_ADDRESS,
 } from './hand-over-laptop';
 import { NEEDS_YOU, NO_ANSWER, PASSED_ON, startHub, ticked } from './hand-over-support';
 import type { Agent } from './support';
@@ -42,12 +43,6 @@ describe.skipIf(!PLUGIN_RUNS || process.platform !== 'win32')(
       if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
     });
 
-    const pointers = (win: Agent, threadId: string) =>
-      pushed(win, threadId).filter((e) => e.meta.kind === 'relay');
-    const texts = (win: Agent, threadId: string) =>
-      pushed(win, threadId)
-        .filter((e) => e.meta.kind !== 'relay')
-        .map((e) => e.content);
     const settled = (...agents: Agent[]) =>
       ticked(hub, () => Promise.all(agents.map((x) => x.call('peers', {}))));
 
@@ -95,8 +90,7 @@ describe.skipIf(!PLUGIN_RUNS || process.platform !== 'win32')(
       await handOver(win, threadId, priv.id);
       const [pointer] = pointers(win, threadId);
       expect(pointer?.meta.forward_to).toBe(priv.address);
-      const message = `<cross-session-message from="${WINDOW_ADDRESS}">\n${pointer?.content}\n</cross-session-message>`;
-      expect(await priv.prompt(message)).toBe(VERIFIED(threadId));
+      expect(await priv.prompt(arrived(pointer))).toBe(VERIFIED(threadId));
 
       await answers(priv, alice, threadId, 'Three times.');
       await settled(alice, win, priv, other);

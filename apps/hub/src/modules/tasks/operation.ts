@@ -29,6 +29,8 @@ export class Operation {
   rootThreadId: number | null = null;
   /** One-line notes for the caller's RPC result. */
   readonly notes: string[] = [];
+  /** The tasks its transitions moved; their hand-overs hear of it once everything is posted. */
+  readonly moved = new Set<number>();
   readonly #messaging: MessagingService;
   readonly #isExternalThread: (threadId: number) => boolean;
   readonly #posts: QueuedPost[] = [];

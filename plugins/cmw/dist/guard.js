@@ -21,7 +21,7 @@ function meshHome(home = homedir(), exists) {
 }
 
 // ../../packages/common/src/version.ts
-var VERSION = "0.10.0";
+var VERSION = "0.11.0";
 
 // ../../packages/common/src/window.ts
 import { readFileSync as readFileSync2 } from "node:fs";
@@ -694,6 +694,9 @@ var SEARCH = [
 var PIPED = /(?<![\w-])(?:get-childitem|gci|ls|dir)\s[^;\n]*?-r[a-z]*(?=\s|\|)[^;\n]*?\|\s*(?:select-string|sls)\b/i;
 var recursiveSearch = (command) => segments(command).some((s) => SEARCH.some((r) => r.test(s))) || PIPED.test(unfold(command));
 
+// ../../packages/common/src/hand-over.ts
+var allows = (level, kind2) => level === "work" || level === "answer" && kind2 === "question";
+
 // src/relay/address.ts
 var WINDOWS_UDS = /^uds:\\\\\.\\pipe\\LOCAL\\cc-msg-([0-9a-f]{32})$/;
 function udsHex(address, platform) {
@@ -786,14 +789,14 @@ function readRecord(dir, name) {
   try {
     const text = handOver ? smallLine(file, MAX_BYTES) ?? "" : readFileSync7(file, "utf8");
     const v = JSON.parse(text);
-    const { from, threadId, messageId, expiresAt, returnMinutes } = v;
+    const { from, threadId, messageId, expiresAt, returnMinutes, task } = v;
     const fields = { from, threadId, messageId };
     const ok = typeof expiresAt === "number" && pointerText(fields) !== null && forwardFile(hex, fields.messageId, handOver) === name;
     if (!ok) return null;
     if (!handOver) return { name, fields, expiresAt, ttl: FORWARD_TTL_MS };
-    if (!wholeMinutes(returnMinutes)) return null;
+    if (!wholeMinutes(returnMinutes) || task !== void 0 && task !== true) return null;
     const ttl = Math.min(returnMinutes * 6e4, FORWARD_TTL_MS);
-    return { name, fields, handOver, expiresAt, ttl };
+    return { name, fields, handOver: task ? "task" : "question", expiresAt, ttl };
   } catch {
     return null;
   }
@@ -893,7 +896,7 @@ function forward(hex, message, forwards, { pin, now = Date.now() }) {
   let code2 = "send.no_record";
   for (const { name, fields, handOver } of forwards.read(hex, now)) {
     if (pointerText(fields) !== message) continue;
-    if (handOver && (!pin || pin() === "off")) {
+    if (handOver && !allows(pin ? pin() ?? "work" : "off", handOver)) {
       code2 = "send.pinned";
     } else if (forwards.claim(name)) {
       return { kind: "pass", claimed: { message: fields.messageId, thread: fields.threadId } };

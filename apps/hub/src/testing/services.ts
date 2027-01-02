@@ -3,9 +3,11 @@ import type { MessageRefs, ReplyStatus, SessionDelivery } from '@cosmicwave/prot
 import type {
   ControlService,
   HandOvers,
+  HubModule,
   MessagingService,
   PresenceService,
   SessionsService,
+  TaskService,
 } from '../contracts';
 import { createControlModule } from '../modules/control';
 import { createHandOversModule } from '../modules/hand-overs';
@@ -17,6 +19,7 @@ import { SessionDispatcher } from '../modules/sessions/dispatcher';
 import type { OrphanDecisions } from '../modules/sessions/orphans';
 import { ownerReader, takeUnownedReader } from '../modules/sessions/readers';
 import type { SessionsServiceImpl } from '../modules/sessions/sessions.service';
+import { createTaskModule } from '../modules/tasks';
 import type { DeliveryPort } from '../ports';
 import { FakeLeases, FakeTransport } from './fakes';
 import { createTestHarness, type TestHarness } from './harness';
@@ -84,13 +87,14 @@ export function createServiceHarness(
 export interface DispatchHarness extends ServiceHarness {
   sessions: SessionsService;
   handOvers: HandOvers;
+  tasks: HubModule<TaskService>;
   orphans: OrphanDecisions;
   transport: FakeTransport;
   dispatcher: SessionDispatcher;
 }
 
 /**
- * The service harness plus the real sessions module. The outbox delivers
+ * The service harness plus the real sessions, hand-overs and tasks modules. The outbox delivers
  * through a SessionDispatcher over a FakeTransport, as production does over NATS. With `kept` it
  * is the next hub over the same database.
  */
@@ -103,6 +107,7 @@ export function createDispatchHarness(
   let dispatcher: SessionDispatcher | null = null;
   let sessionsService: SessionsService | undefined;
   let handOverService: HandOvers | null = null;
+  let taskService: TaskService | null = null;
   const h = createServiceHarness(loaded, {
     kept,
     mayTakeUnowned: takeUnownedReader(() => sessionsService),
@@ -116,7 +121,7 @@ export function createDispatchHarness(
   const sessions = createSessionsModule(h.ctx, {
     messaging: h.messaging,
     presence: h.presence,
-    locate: () => null,
+    locate: (id) => taskService?.locate(id) ?? null,
     threadOf: () => null,
     handOvers: () => handOverService,
     transport,
@@ -127,9 +132,15 @@ export function createDispatchHarness(
     sessions,
     control: h.control,
     presence: h.presence,
+    taskFacts: (id) => taskService?.handOverFacts(id) ?? null,
     transport,
   }).service;
   handOverService = handOvers;
+  const tasks = createTaskModule(h.ctx, {
+    ...{ messaging: h.messaging, presence: h.presence, leases: h.leases, handOvers },
+    isActiveSessionOf: (agentId, id) => sessions.activeSessions(agentId).some((s) => s.id === id),
+  });
+  taskService = tasks.service;
   h.messaging.setHandOvers(handOvers);
   h.presence.setReadyReader((id) => sessions.reach(id));
   h.messaging.setOwnerReader(ownerReader(sessions));
@@ -143,12 +154,12 @@ export function createDispatchHarness(
     record: hubRecorder(h.ctx),
   });
   const { orphans } = sessions as SessionsServiceImpl;
-  return { ...h, sessions, handOvers, orphans, transport, dispatcher };
+  return { ...h, sessions, handOvers, tasks, orphans, transport, dispatcher };
 }
 
 /** The dispatch harness with helpers for alice-agent writing to bob-agent's sessions. */
-export function createBobDispatchHarness() {
-  const h = createDispatchHarness();
+export function createBobDispatchHarness(loaded?: LoadedConfig) {
+  const h = createDispatchHarness(loaded);
   /** A bob-agent session, activated at the clock's current time. */
   const active = () => {
     const id = h.sessions.open('bob-agent', { clientVersion: '0.2.0' }).session.id;

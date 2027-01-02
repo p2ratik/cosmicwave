@@ -148,7 +148,7 @@ export function sessionHandlers(
       const threadId = params.threadId
         ? internalId('thread', params.threadId)
         : taskThread(deps, params.taskId ?? '');
-      const { previous } = sessions.take(call.actor.id, own(call), threadId);
+      const { previous } = sessions.take(call.actor.id, own(call), threadId, params.atMost);
       return { threadId: threadKey(threadId), previousSession: previous };
     },
   };

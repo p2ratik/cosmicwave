@@ -9,11 +9,12 @@ import type { HandOverRow } from './hand-overs.repo';
  * was dealt with too. So nothing below the page that the session was not shown before (`read_seq`)
  * may still wait: not to be delivered (this agent has read as far), nor for this agent's answer,
  * because the session's answer would then also answer a question that only the window had seen.
- * What others said to each other there, or what was answered, is no gap.
+ * What others said to each other there, or what was answered, is no gap. Nor is what waits for an answer
+ * in the thread of a task under way: a reply there answers nothing, so that would be for good.
  */
 export function leavesNoGap(
   below: Below | null,
-  row: Pick<HandOverRow, 'read_seq'>,
+  row: Pick<HandOverRow, 'read_seq' | 'taken_at'>,
   said: readonly Said[],
   rows: readonly HandOverRow[],
 ): boolean {
@@ -23,6 +24,7 @@ export function leavesNoGap(
   // Older than `said`, a message this agent was never given could be hidden.
   if (seen < oldest && below.seq > seen) return false;
   if (said.some((m) => m.toMe && !m.mine && m.seq > seen && m.seq <= below.seq)) return false;
+  if (row.taken_at !== null) return true;
   const answered = answeredTo(said, rows);
   // An open question older than `said` could be hidden: then only what was answered is no gap.
   if (answered < oldest) return below.seq <= answered;

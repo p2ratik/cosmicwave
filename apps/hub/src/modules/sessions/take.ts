@@ -1,4 +1,5 @@
 import { MeshError } from '@cosmicwave/common';
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import { threadKey } from '../../core/ids';
 import type { SessionsRepo } from './sessions.repo';
 import type { SessionsDeps } from './sessions.service';
@@ -10,7 +11,13 @@ import type { SessionsDeps } from './sessions.service';
 export function takeThread(
   repo: SessionsRepo,
   { messaging, handOvers }: SessionsDeps,
-  by: { agentId: string; sessionId: string; threadId: number; at: string },
+  by: {
+    agentId: string;
+    sessionId: string;
+    threadId: number;
+    atMost: HandOverLevel | undefined;
+    at: string;
+  },
 ): string | null {
   const { agentId, sessionId, threadId, at } = by;
   messaging.thread(threadId);
@@ -19,6 +26,17 @@ export function takeThread(
   }
   const owner = repo.owner(threadId, agentId);
   if (owner !== sessionId) repo.setOwner(threadId, agentId, sessionId, at);
-  handOvers?.()?.taken(agentId, threadId);
+  handOvers?.()?.taken(by);
   return owner;
+}
+
+/** A session activated in the middle of tasks it was handed keeps them, as by `take`. DB only. */
+export function keepTasks(
+  repo: SessionsRepo,
+  { handOvers }: SessionsDeps,
+  { agentId, sessionId, at }: { agentId: string; sessionId: string; at: string },
+): void {
+  for (const threadId of handOvers?.()?.activated(agentId, sessionId) ?? []) {
+    repo.setOwner(threadId, agentId, sessionId, at);
+  }
 }

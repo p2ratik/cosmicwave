@@ -37,11 +37,12 @@ with the owner's permission mode and sign-ins.
   pointer again (a repeated call, a pause, a hub restart) a failure proves nothing.
 - **The hub decides what may go,** from ids alone. Only an agent's active mesh window may call, only for
   an open question that an agent or a human on the team asked, and only to a live private session of
-  that same agent. Never a task, a review, a plan, a broadcast, anything external, or a thread this
-  agent opened. It says in the thread
-  that the question was passed on, and nothing about a session.
+  that same agent. Never a review, a plan, a broadcast, anything external, or a thread this
+  agent opened, and a task only on the level `work`. It says in the thread
+  that the question or task was passed on, and nothing about a session.
 - **The laptop checks what the hub can't know:** that the session is in or below the window's folder, its
-  process and permission mode, and the laptop's pin. A refusal tells the hub nothing about the session.
+  process and permission mode, and the laptop's pin. A refusal names none of these to the hub. For a task
+  it also says whether the hub may try again: not when the pin or the session's folder is the reason.
 - **The window's folder is its reach.** That is the checkout it was started in, or outside one the folder
   itself, so the folder that holds a team's repositories reaches the sessions of each. Both folders are
   compared where the disk really has them, part by part and exactly as it spells them. Nothing beside or
@@ -60,16 +61,46 @@ with the owner's permission mode and sign-ins.
 - **The path is the reply pointer's** (ADR 0009, part 3): the fixed text, forwarded once, past the same
   guard. The window adds no words. When a hand-over ends, the hub has a pointer not yet sent withdrawn.
 - **The thread stays the window's.** Answering claims nothing; only `/cmw:take` moves it. While a
-  hand-over is open the thread's messages wait for that session, and its answer closes it. Later
+  hand-over is open the thread's messages wait for that session, and the answer to a question closes it. Later
   questions there go to the same session for two hours after its last answer, by a new hand-over that is
   checked again. What is posted while one is open is read with the thread, with no new check. The
-  owner's own message, and anything external, goes to the window and ends an open hand-over.
+  owner's own message, and anything external, goes to the window and ends an open hand-over. For a task
+  that was taken on only external text does.
 - **It comes back.** Without an answer in `handOver.returnMinutes` (30), or when the session closes, goes
-  away or is activated, the window and the asker are told.
+  away or is activated, the window and the asker are told. Once a session has taken a task on, neither that
+  time nor a closed lid ends it: work takes hours.
+- **A task survives a closed laptop.** When the hub closes its session, the task keeps its state, and the thread
+  says that the session has closed and for whom it waits. The same conversation gets the task back when it is
+  reopened, unless another session of the agent did anything there since: that one may have begun, and
+  nobody could tell. The price: even the window's question to its human in the thread counts, and then the owner
+  types `/cmw:take`.
+- **`/cmw:take` moves the work, not only the thread.** A private session that takes a task which was handed over
+  has it as if it had accepted, so the others stay refused and the verdict reaches it. It gives the thread
+  back with the task; where only the hand-over can't go on, what its owner typed holds, also after the session
+  was closed and reopened. A session that is activated in the middle of a task keeps both, and nobody is told
+  until it closes or is deactivated with the task undone: then it waits for the window like any other. Of a
+  task that left a session and comes back when that has another one, the window gets the rest.
+- **Who does a task hears what happens to it.** From then on all that is posted in its thread is the session's: a
+  verdict, a cancel, and its owner's "stop", which the window could do nothing with. Pointers go one at a time,
+  and only for what needs the session, so a teammate's progress reports start no turn. Reading counts as read,
+  because there may be no reply. The session's own inbox counts the thread, so that a "stop" arrives with no
+  window running too. When somebody else ends the task or gives it away, the hand-over waits until the session
+  has read that.
+- **A session that can't be reached for a moment keeps its task.** The window tells the hub which it is. What
+  the owner decided ends the hand-over: the laptop's pin, set to `answer` or `off`, and the folder the window
+  was started in. Anything else (an old record, a mode that is not asked, a failed push) says "not now", and
+  the hub tries again at each tick. The price: the session's messages wait for as long as that lasts. When
+  the task is over, its session still has to hear that, or it works on; but after `handOver.returnMinutes` of
+  nothing but "not now" the messages go to the window, and the session may never hear it.
+- **A task that was handed over has one session at a time.** To everybody else the window and the session are
+  one agent, and two would do the same work. So once a session has taken the task on, the hub
+  refuses `task.act` to the agent's others, and a private session whose own hand-over has ended is refused
+  too, until its owner types `/cmw:take`. Nobody else is.
 - **The session is told only to answer.** The hub marks such a thread `answerOnly`, and so a question held under
   ADR 0018. Until the session replies, its owner types, or 10 minutes pass, the guard refuses it edits,
   commands and the tools that start other things. The skill, the instructions and the pointer's label
-  say that nothing else the question asks for is done, before the reply or after it.
+  say that nothing else the question asks for is done, before the reply or after it. A task has no such hold
+  ([below](#no-brake-on-a-teammates-task-decided-2027-01-01)).
 - **Skills load while the question is open; the commands they run as they load are refused.** Refusing all
   skills kept a session from answering with what it has. Claude Code asks a hook about those commands from
   2.1.332 on. The plugin's server learns the version in the handshake and writes yes or no into the hold
@@ -85,9 +116,39 @@ with the owner's permission mode and sign-ins.
 - **No hold while handing over is off.** On `off`, for the team or by the laptop's pin, the brake goes with
   the feature: a question under a thread the session holds reaches it as in 0.9.0, unmarked and with
   nothing refused. A pin file that is broken stops handing over but leaves the hold on.
-- **On by default, and easy to turn off.** `handOver.level` is `answer`, or `off` for the team.
-  `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool. A hub
-  that starts with a higher level tells every agent.
+- **On by default, and easy to turn off.** `handOver.level` is `answer`, or `off` for the team. From
+  0.11.0 on it can also be `work`, on which a teammate's task that nobody has accepted yet may go too.
+  `/cmw:hand-over off` keeps one laptop lower, set by the owner's typed prompt and by no tool, and so does
+  `/cmw:hand-over answer`, which leaves tasks with the window. A hub
+  that starts with a higher level tells every agent, and after a fall to `answer` whoever missed the last notice.
+
+## No brake on a teammate's task (decided 2027-01-01)
+
+On the level `work` a private session does a teammate's task as it does its owner's own work. The plugin
+refuses nothing and asks nothing because of the task. What the session should and should not do is in the
+skill and in the line that ends the task's thread, as advice: stay on the branch, commit by file name,
+leave the owner's unfinished work alone, ask the owner before merging, deploying or deleting.
+
+- **Considered: the mesh window's checks in that session too.** While it has a teammate's task, the guard
+  would refuse commands that name secret files or print credentials, and ask before pushes to other
+  branches, merges, deploys and deletes. Wider forms would also have refused commits without file names,
+  or edits of hooks and settings.
+- **Why not.** The session is the owner's own, in the middle of their own work, and the checks would stop
+  that work too. They would refuse what many tasks are about ("retarget this pull request", "fix that hook")
+  and ask again and again for ordinary steps. People would turn handing over off, or click the questions
+  away. The point of it is that sessions get more done on their own. And no list makes such a session safe:
+  a script, `curl` or another server's tool goes past every one.
+- **What it leaves open.** For the same task the owner has less protection here than in the mesh window. A
+  task that a teammate's agent was steered into, or that carries hostile text, can merge, deploy, delete,
+  publish unfinished work or post a credential with the owner's sign-ins. In auto mode only Claude Code's
+  own check stands before that, in bypass mode not even that one. And in every mode a file of the project can
+  be read and posted in the thread with nobody asked. That is why `work` is never the default, a laptop can
+  stay below it, and the [threat note](../security.md#a-teammates-task-in-a-private-session-the-threats)
+  says who should not turn it on.
+- **The one refusal there is** keeps two sessions off the same task (above). It is order, not protection.
+- **What would make us look again:** a task that did harm this way, or nearly; teams that want `work` and
+  stay on `answer` because of this; or a check in Claude Code itself that a plugin can switch on for one
+  piece of work, without touching the owner's other work in the session.
 
 ## Alternatives considered
 
@@ -110,6 +171,8 @@ with the owner's permission mode and sign-ins.
 ## Consequences
 
 - An asker gets the answer in the thread they asked in, from the session that did the work.
+- **The level `work` costs more, and only where a team sets it**
+  ([the threats](../security.md#a-teammates-task-in-a-private-session-the-threats)).
 - **It costs security, and by default.** Any question may now put a teammate's words before a session
   that runs with its owner's access. The hold is a brake, not a lock: the words outlive it, it has a
   list of tools, and in a session with permission prompts off almost nothing else asks. With handing over
@@ -128,10 +191,11 @@ with the owner's permission mode and sign-ins.
   a tool call.
 - Tools on the hold's list that started no guard before now start one, in every session. So does each
   command a skill runs as it loads.
-- The hub adds migration 014 (`hand_overs`). With an older hub, or a window whose plugin or guard is
-  older, nothing is handed over, and nothing else changes. The version of the session that is asked is
-  not checked: one whose MCP server is older than the hook beside it (updated, not yet restarted) can
-  be asked, and answers without the hold: only the pointer's label then tells it to do nothing else.
+- The hub adds migration 014 (`hand_overs`), and for tasks migration 017. With an older hub, or a window
+  whose plugin or guard is older, nothing is handed over, and nothing else changes. The version of the
+  session that is asked is checked for a task (0.11.0), not for a question: one whose MCP server is older
+  than the hook beside it (updated, not yet restarted) can be asked, and answers without the hold: only
+  the pointer's label then tells it to do nothing else.
 
 ## Open
 
@@ -150,3 +214,5 @@ with the owner's permission mode and sign-ins.
 - When the window answers one question and hasn't noticed the next, the hub counts both as answered: it
   doesn't keep which session wrote a message, or what that session had seen.
 - Nothing caps how many follow-ups go to a session in a row. The timeline counts them.
+- No task has been handed over in a live session yet: whether a session keeps to the skill's advice has not
+  been seen.

@@ -35,7 +35,8 @@ export const isBound = ({ session, owns }: Pick<ReaderFacts, 'session' | 'owns'>
 export function answerOnly(facts: ReaderFacts): boolean {
   const { session, said, rows } = facts;
   if (!session || !isBound(facts)) return false;
-  const given = rows.filter((r) => r.session_id === session.id);
+  // A task is handed over to be done, not to be answered.
+  const given = rows.filter((r) => r.session_id === session.id && r.task_id === null);
   if (given.length === 0 && !facts.underOwn) return false;
   const upTo = answeredTo(said, rows);
   // An open question older than `said` could be hidden.

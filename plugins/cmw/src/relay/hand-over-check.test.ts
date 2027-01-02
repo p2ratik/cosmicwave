@@ -68,8 +68,8 @@ it('a link is judged by where it leads when the pointer goes, not when the sessi
     const window = { ...deps.window, folder: plain };
     return handOverRefusal(l.record(record), { ...deps, window });
   };
-  // Nothing is filed under the project it leads to now; once something is, that one is outside.
-  expect(now({ projectDir: at })).toBe('facts');
+  // It leads outside now, whether or not something is filed under the project there.
+  expect(now({ projectDir: at })).toBe('project');
   l.writeFacts({ folder: at });
   expect(now({ projectDir: at })).toBe('project');
   // A record that names the old folder doesn't make the facts' folder count.
@@ -86,14 +86,15 @@ it('a record and facts in two repositories below the window are not one session'
   expect(handOverRefusal(l.record({ projectDir: app }), { ...deps, window })).toBe('project');
 });
 
-it('home, and a folder that is gone, are no project, so nothing matches there', () => {
+it('home, and a folder that is gone, are no project, so nothing matches there, facts or none', () => {
   expect(check(l.home, l.repo)).toBe('project');
   expect(check(join(l.base, 'gone'), l.repo)).toBe('project');
   l.writeFacts();
   const inHome = { projectDir: l.home };
   const deps = l.deps();
   const window = { ...deps.window, folder: l.home };
-  expect(handOverRefusal(l.record(inHome), { ...deps, window })).toBe('facts');
+  expect(handOverRefusal(l.record(inHome), { ...deps, window })).toBe('project');
+  expect(handOverRefusal(l.record(inHome), deps)).toBe('project');
 });
 
 it('facts that name a folder outside the project they are filed under change nothing', () => {

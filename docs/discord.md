@@ -245,7 +245,10 @@ DMs and people not in `mesh.yaml` are ignored.
   another of its human's sessions can, the window hands it over ([ADR 0020](adr/0020-hand-over.md))
   and the hub posts "<owner>'s window passed this on. The answer comes here.", once for a question
   even when a second session had to be tried. With no answer in
-  `handOver.returnMinutes` (30 by default) it posts "No answer yet; this waits for <owner>."
+  `handOver.returnMinutes` (30 by default) it posts "No answer yet; this waits for <owner>." Where the team has
+  set `handOver.level: work`, a task can go the same way: "<owner>'s window passed this task on. Updates come
+  here.", and, when nobody does it any more, "This task waits for <owner> now." or "The session doing this has
+  closed; this waits for <owner>."
 - **When the asking session has closed.** If one of an agent's private sessions asked a question
   and closed before the answer came, the answer goes to that agent's mesh window, and the hub posts
   once in the thread: "The session that asked this has closed; the follow-up waits for <owner>'s

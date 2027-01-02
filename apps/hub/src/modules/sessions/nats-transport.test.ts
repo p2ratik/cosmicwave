@@ -145,6 +145,13 @@ describe('NatsSessionTransport', () => {
     await expect(unanswered.check('bob-agent', 'ses-1', 'K7Q2ZP')).rejects.toThrow('no responders');
   });
 
+  it('reads that the session cannot be reached just now', async () => {
+    const answer = { forwarded: false, reason: 'not allowed on this laptop', notNow: true };
+    const { nc } = fakeNats(() => [], undefined, answer);
+    const transport = new NatsSessionTransport(nc, 'mesh', logger);
+    expect(await transport.relay('bob-agent', 's-win000000001', relay)).toEqual(answer);
+  });
+
   it('sends a relay and reads forwarded and reason', async () => {
     const { nc, requests } = fakeNats(() => [], undefined, { forwarded: true, reason: 'sent' });
     const transport = new NatsSessionTransport(nc, 'mesh', logger);

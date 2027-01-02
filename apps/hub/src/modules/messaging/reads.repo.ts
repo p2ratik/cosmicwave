@@ -38,13 +38,20 @@ export class ReadsRepo {
     );
   }
 
-  /** Up to the message for its whole thread, those off the team for now too: no delivery of it goes. */
-  advanceAll(messageId: string): void {
-    this.#db.run(
-      `UPDATE thread_participants SET last_read_seq = MAX(last_read_seq, m.seq)
-       FROM messages m WHERE m.id = $messageId AND thread_participants.thread_id = m.thread_id`,
-      { messageId },
-    );
+  /**
+   * Up to the message for its whole thread, those off the team for now too: no delivery of it goes.
+   * Returns whom that moved.
+   */
+  advanceAll(messageId: string): string[] {
+    return this.#db
+      .all<{ id: string }>(
+        `UPDATE thread_participants SET last_read_seq = m.seq
+         FROM messages m WHERE m.id = $messageId AND thread_participants.thread_id = m.thread_id
+           AND last_read_seq < m.seq
+         RETURNING participant_id AS id`,
+        { messageId },
+      )
+      .map((row) => row.id);
   }
 
   /** The participant's read cursor in the thread; null for non-participants. */

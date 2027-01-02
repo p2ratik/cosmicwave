@@ -17,9 +17,13 @@ export interface As {
 
 /**
  * The whole hub without NATS, called through its router: bob-agent has a mesh window `w` and a
- * private session `p`, and alice-agent asks. The caller stops `hub`.
+ * private session `p`, and alice-agent asks. Every session has the plugin `version` unless it says
+ * otherwise. The caller stops `hub`.
  */
-export async function createHandOverHub(overrides: Record<string, unknown> = {}) {
+export async function createHandOverHub(
+  overrides: Record<string, unknown> = {},
+  version = '0.10.0',
+) {
   const ports = new MemoryPorts();
   const clock = new ManualClock('2026-10-16T09:00:00.000Z');
   const hub = await createHub({
@@ -35,7 +39,7 @@ export async function createHandOverHub(overrides: Record<string, unknown> = {})
   const { db } = hub.context;
 
   const session = async (agent = 'bob-agent', hello: Partial<RpcParams<'session.hello'>> = {}) => {
-    const params = { clientVersion: '0.10.0', ...hello };
+    const params = { clientVersion: version, ...hello };
     const said = await hub.dispatch({ caller: agent, method: 'session.hello' }, params);
     return (said as RpcResult<'session.hello'>).sessionId;
   };

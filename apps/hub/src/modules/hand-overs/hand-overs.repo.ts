@@ -22,12 +22,18 @@ export interface HandOverRow {
   answer_seq: number | null;
   ended_at: string | null;
   ended: HandOverEnding | null;
-  /** 1: nothing more follows this row to its session. */
+  /** 1: nothing more follows this row to its session, nor does its task come back to it. */
   stopped: number;
   /** 1: the window must still drop this row's pointer. */
   withdraw: number;
   /** 1: the window was given this row's pointer more than once. */
   resent: number;
+  /** The task that was handed over; null for a question. */
+  task_id: number | null;
+  /** When the session took the task on. */
+  taken_at: string | null;
+  /** The newest message of a task under way that the window was given a pointer to. */
+  pointer_seq: number | null;
 }
 
 export interface NewHandOver {
@@ -38,6 +44,8 @@ export interface NewHandOver {
   passedBy: PassedBy;
   at: string;
   dueAt: string;
+  /** Set when the thread is a task's. */
+  taskId?: number | null;
 }
 
 /**
@@ -59,10 +67,10 @@ export class HandOversRepo {
   insert(row: NewHandOver): HandOverRow | null {
     const { changes, lastInsertRowid } = this.#db.run(
       `INSERT INTO hand_overs
-         (agent_id, thread_id, message_seq, session_id, passed_by, created_at, due_at)
-       VALUES ($agentId, $threadId, $messageSeq, $sessionId, $passedBy, $at, $dueAt)
+         (agent_id, thread_id, message_seq, session_id, passed_by, created_at, due_at, task_id)
+       VALUES ($agentId, $threadId, $messageSeq, $sessionId, $passedBy, $at, $dueAt, $taskId)
        ON CONFLICT DO NOTHING`,
-      { ...row },
+      { ...row, taskId: row.taskId ?? null },
     );
     return changes > 0 ? this.#one('id = $id', { id: lastInsertRowid }) : null;
   }
@@ -71,6 +79,14 @@ export class HandOversRepo {
     return this.#one('agent_id = $agentId AND thread_id = $threadId AND ended_at IS NULL', {
       agentId,
       threadId,
+    });
+  }
+
+  /** The row as it is by now; null once it ended or went on with another session. */
+  still({ id, session_id: sessionId }: HandOverRow): HandOverRow | null {
+    return this.#one('id = $id AND session_id = $sessionId AND ended_at IS NULL', {
+      id,
+      sessionId,
     });
   }
 
@@ -86,6 +102,46 @@ export class HandOversRepo {
   allOpen(): HandOverRow[] {
     return this.#db.all<HandOverRow>(
       'SELECT * FROM hand_overs INDEXED BY hand_overs_open WHERE ended_at IS NULL ORDER BY id',
+    );
+  }
+
+  /** The agent's open rows that are a task's. */
+  openTasks(agentId: string): HandOverRow[] {
+    return this.#db.all<HandOverRow>(
+      `SELECT * FROM hand_overs INDEXED BY hand_overs_open
+       WHERE agent_id = $agentId AND ended_at IS NULL AND task_id IS NOT NULL`,
+      { agentId },
+    );
+  }
+
+  /** The rows of the tasks the session took on, open and closed, oldest first. */
+  takenOn(agentId: string, sessionId: string): HandOverRow[] {
+    return this.#db.all<HandOverRow>(
+      `SELECT * FROM hand_overs
+       WHERE agent_id = $agentId AND session_id = $sessionId AND taken_at IS NOT NULL ORDER BY id`,
+      { agentId, sessionId },
+    );
+  }
+
+  /**
+   * The row of a task under way is that session's, open again if it had closed. The window must drop
+   * the pointer to the former one before any other goes.
+   */
+  goOn(id: number, sessionId: string): void {
+    this.#db.run(
+      `UPDATE hand_overs SET session_id = $sessionId, ended = NULL, ended_at = NULL,
+         pointer_at = NULL, withdraw = 1
+       WHERE id = $id`,
+      { id, sessionId },
+    );
+  }
+
+  /** Only the first time counts. */
+  takeOn(id: number, at: string): void {
+    this.#db.run(
+      `UPDATE hand_overs SET taken_at = $at
+       WHERE id = $id AND ended_at IS NULL AND taken_at IS NULL`,
+      { id, at },
     );
   }
 
@@ -144,29 +200,47 @@ export class HandOversRepo {
     this.#db.run('UPDATE hand_overs SET pointer_at = $at WHERE id = $id', { id, at });
   }
 
+  /** The pointer to this message goes next: owed until the window has it. */
+  point(id: number, seq: number): void {
+    this.#db.run('UPDATE hand_overs SET pointer_seq = $seq, pointer_at = NULL WHERE id = $id', {
+      id,
+      seq,
+    });
+  }
+
   /** The window gets the pointer of this row once more: one of them may get there. */
   givenAgain(id: number): void {
     this.#db.run('UPDATE hand_overs SET resent = 1 WHERE id = $id', { id });
   }
 
-  /** Marks the thread's rows so far; a later row starts unmarked. */
+  /**
+   * Marks the thread's rows so far; a later row starts unmarked. Not an open one of a task: nothing
+   * follows that, and `setAside` marks it.
+   */
   stop(agentId: string, threadId: number): void {
     this.#db.run(
-      'UPDATE hand_overs SET stopped = 1 WHERE agent_id = $agentId AND thread_id = $threadId',
+      `UPDATE hand_overs SET stopped = 1 WHERE agent_id = $agentId AND thread_id = $threadId
+         AND (task_id IS NULL OR ended_at IS NOT NULL)`,
       { agentId, threadId },
     );
   }
 
-  /** The closed rows of one session become another's, marked as by `stop`. */
-  move(agentId: string, from: string, to: string): void {
+  /** The open row of a task that left its session: it ends if the task comes back (`taskEndOf`). */
+  setAside(id: number): void {
+    this.#db.run('UPDATE hand_overs SET stopped = 1 WHERE id = $id', { id });
+  }
+
+  /** The closed rows of one session, or only those of the tasks it did, become another's, as by `stop`. */
+  move(agentId: string, from: string, to: string, tasksOnly = false): void {
     this.#db.run(
       `UPDATE hand_overs SET session_id = $to, stopped = 1
-       WHERE agent_id = $agentId AND session_id = $from AND ended_at IS NOT NULL`,
-      { agentId, from, to },
+       WHERE agent_id = $agentId AND session_id = $from AND ended_at IS NOT NULL
+         AND ($all = 1 OR taken_at IS NOT NULL)`,
+      { agentId, from, to, all: tasksOnly ? 0 : 1 },
     );
   }
 
-  /** Closed rows whose pointer the window (of this agent, or of any) must still drop, oldest first. */
+  /** Rows whose pointer the window (of this agent, or of any) must still drop, oldest first. */
   toWithdraw(agentId: string | null = null): HandOverRow[] {
     return this.#db.all<HandOverRow>(
       `SELECT * FROM hand_overs INDEXED BY hand_overs_withdraw
@@ -190,12 +264,24 @@ export class HandOversRepo {
     );
   }
 
-  /** Every open row: a new due time, and its pointer owed again. */
+  /**
+   * Every open row: a new due time, and its pointer owed again. A task that was taken on needs neither:
+   * its session got there.
+   */
   refresh(dueAt: string): void {
     this.#db.run(
       `UPDATE hand_overs SET due_at = $dueAt, pointer_at = NULL, resent = 1
-       WHERE ended_at IS NULL`,
+       WHERE ended_at IS NULL AND taken_at IS NULL`,
       { dueAt },
+    );
+  }
+
+  /** The last pointer of each task under way gets its full time to be read again. */
+  keepPointers(now: string): void {
+    this.#db.run(
+      `UPDATE hand_overs SET pointer_at = $now
+       WHERE ended_at IS NULL AND taken_at IS NOT NULL AND pointer_at IS NOT NULL`,
+      { now },
     );
   }
 

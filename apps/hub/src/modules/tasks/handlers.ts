@@ -1,7 +1,9 @@
 import { MeshError, redactSecrets } from '@cosmicwave/common';
+import type { Task, TaskDoneBy } from '@cosmicwave/protocol';
 import type { RpcHandlerMap } from '../../contracts';
 import { internalId } from '../../core/ids';
 import type { TaskServiceImpl } from './tasks.service';
+import type { TaskModuleDeps } from './types';
 
 type TaskHandlers = Pick<
   RpcHandlerMap,
@@ -20,8 +22,22 @@ const taskId = (raw: string) => internalId('task', raw);
  */
 export function taskHandlers(
   tasks: TaskServiceImpl,
-  isActiveSessionOf?: (agentId: string, sessionId: string) => boolean,
+  isActiveSessionOf?: TaskModuleDeps['isActiveSessionOf'],
+  handOvers?: TaskModuleDeps['handOvers'],
 ): TaskHandlers {
+  /**
+   * Adds to a task the session of this agent that does it. Here and not in `TaskViews`: the feed takes its
+   * tasks from there, and nobody else may see it.
+   */
+  const withDoneBy = (agentId: string) => {
+    const doneBy = handOvers?.doneBy(agentId);
+    return <T extends Task>(task: T): T & TaskDoneBy => {
+      const session = doneBy?.get(taskId(task.id));
+      // Its session may not have read yet that the task is over.
+      const mine = session !== undefined && !task.terminal && task.assignee === agentId;
+      return mine ? { ...task, doneBy: session } : task;
+    };
+  };
   return {
     'task.create': (params, call) =>
       tasks.create(
@@ -48,31 +64,48 @@ export function taskHandlers(
           : call.notes,
       ),
 
-    'task.get': (params, call) => tasks.get(taskId(params.taskId), call.actor),
+    'task.get': (params, { actor, session }) => {
+      const task = withDoneBy(actor.id)(tasks.get(taskId(params.taskId), actor));
+      const threadId = internalId('thread', task.threadId);
+      const handed = session !== null && handOvers?.handedTask(actor.id, session, threadId);
+      return handed ? { ...task, handedTask: true } : task;
+    },
 
     'task.list': (params, call) => {
       const assignee = params.assignee === 'me' ? call.actor.id : params.assignee;
-      return {
-        tasks: tasks.list({
-          assignee: assignee && assignee !== 'unassigned' ? assignee : null,
-          unassigned: assignee === 'unassigned',
-          states: params.state ?? null,
-          area: params.area ?? null,
-          planId: params.planId ? internalId('plan', params.planId) : null,
-          includeTerminal: params.includeTerminal,
-          limit: params.limit,
-        }),
-      };
+      const found = tasks.list({
+        assignee: assignee && assignee !== 'unassigned' ? assignee : null,
+        unassigned: assignee === 'unassigned',
+        states: params.state ?? null,
+        area: params.area ?? null,
+        planId: params.planId ? internalId('plan', params.planId) : null,
+        includeTerminal: params.includeTerminal,
+        limit: params.limit,
+      });
+      return { tasks: found.map(withDoneBy(call.actor.id)) };
     },
 
-    'task.act': (params, call) =>
-      tasks.act(
-        taskId(params.taskId),
+    /**
+     * With a session the router runs it in one transaction: whether the session may act, the move, and
+     * what the move does to a hand-over.
+     */
+    'task.act': (params, call) => {
+      const id = taskId(params.taskId);
+      const { actor, session } = call;
+      const at = session === null ? null : tasks.locate(id);
+      const why = session && at ? handOvers?.mayAct(actor.id, session, at.threadId) : null;
+      if (why) throw new MeshError('forbidden', why);
+      const task = tasks.act(
+        id,
         params.action,
         { note: params.note, prUrl: params.prUrl, branch: params.branch, to: params.to },
-        call.actor,
+        actor,
         call.notes,
-      ),
+      );
+      if (params.action === 'accept' && session !== null)
+        handOvers?.accepted(actor.id, session, id);
+      return task;
+    },
 
     /** A stand-alone PR review: the requester (if an agent) owns it; reviewers are picked or given. */
     'review.request': (params, call) => {

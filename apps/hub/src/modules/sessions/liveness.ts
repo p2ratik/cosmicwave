@@ -1,7 +1,11 @@
 import { DAY_MS } from '@cosmicwave/common';
 import type { HubContext } from '../../context';
+import type { HandOvers } from '../../contracts';
 import { recordHub } from '../observe/hub-event';
 import type { SessionRow, SessionsRepo } from './sessions.repo';
+
+/** Told which threads a session that was active no longer has. */
+type Left = Pick<HandOvers, 'left'> | null | undefined;
 
 /** Closed sessions are kept this long (a returning process reclaims from its closed one), then deleted. */
 const CLOSED_RETENTION_MS = 30 * DAY_MS;
@@ -18,12 +22,14 @@ export function releaseAndClose(
   repo: SessionsRepo,
   sessionId: string,
   at: string,
+  handOvers: Left = null,
   phase: 'closed' | 'evicted' = 'closed',
 ): number[] {
   const row = repo.get(sessionId);
   const released = repo.releaseOwned(sessionId);
   repo.close(sessionId, at, row?.active === 0 && row.mesh_window === 0);
   if (row) recordHub(ctx, row.agent_id, sessionId, { kind: 'session', phase });
+  if (row?.active === 1) handOvers?.left(row.agent_id, sessionId, released);
   return released;
 }
 
@@ -56,6 +62,7 @@ export function expireSessions(
   ctx: HubContext,
   repo: SessionsRepo,
   now: Date,
+  handOvers: Left,
 ): { away: number; closed: number } {
   const { offlineAfterSeconds, ownershipGraceMinutes } = ctx.loaded.config.presence;
   const at = now.toISOString();
@@ -65,7 +72,7 @@ export function expireSessions(
     const stale = repo.staleLive(staleBefore);
     for (const row of stale) markAwayRecorded(ctx, repo, row.id, at);
     const expired = repo.awayBefore(graceBefore);
-    for (const row of expired) releaseAndClose(ctx, repo, row.id, at);
+    for (const row of expired) releaseAndClose(ctx, repo, row.id, at, handOvers);
     return { away: stale.length, closed: expired.length };
   });
   if (result.away || result.closed) ctx.logger.info(result, 'sessions expired');
@@ -94,9 +101,10 @@ export function evictStalest(
   repo: SessionsRepo,
   agentId: string,
   at: string,
+  handOvers: Left,
 ): number {
   const keep = ctx.loaded.config.limits.maxSessionsPerAgent - 1;
   const evicted = stalest(repo.listLive(agentId), keep);
-  for (const row of evicted) releaseAndClose(ctx, repo, row.id, at, 'evicted');
+  for (const row of evicted) releaseAndClose(ctx, repo, row.id, at, handOvers, 'evicted');
   return evicted.length;
 }

@@ -21,7 +21,8 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    ask them to confirm their private sessions use the same one. If they don't, stop: they run
    `/cmw:window` in a session under that folder instead.
 3. Ask for the team folder (default "$ARGUMENTS", else the current folder). Say what the choice
-   decides: a window hands a teammate's question only to the user's own sessions in or below its folder,
+   decides: a window hands a teammate's question (or task, on the team's hand-over level `work`) only to the
+   user's own sessions in or below its folder,
    and counts only those. Started inside a checkout, that is every session in that checkout. Started in
    the folder that holds all the repos, it is every session in any of them. Say the risk of that too: a
    question about one repo can then reach a session that works in another, and its answer goes to the
@@ -59,7 +60,10 @@ You ask a few questions and run one CLI step; the CLI writes the files.
    it is `accept`. With `hold` or `refuse` in any other mode a question is still handed over, but the
    pointer is held or dropped, so without an answer it comes back to the window after 30 minutes (the
    team's `handOver.returnMinutes`). Only Windows hands over; there and elsewhere a Cosmicwave line on
-   the session's next prompt says that one of the other two waits. Say that
+   the session's next prompt says that one of the other two waits. If the hand-over level is `work` (the
+   instructions say so), say also that a teammate's task can go to such a session, which then does it in
+   their checkout with their permissions and sign-ins and no extra check by the plugin, and that
+   `/cmw:hand-over answer` keeps tasks with the window on this laptop. Say that
    `/cmw:hand-over off`, typed in any session but the window, turns handing over off on this laptop.
    Questions under threads their sessions hold still come then, and the plugin no longer refuses those
    sessions edits and commands while one is open.

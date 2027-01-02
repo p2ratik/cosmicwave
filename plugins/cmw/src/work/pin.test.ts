@@ -11,8 +11,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { pinCommand, pinnedOff, readPin, writePin } from './pin';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
+import { type PinCommand, type PinLevel, pinCommand, pinnedOff, readPin, writePin } from './pin';
 
 describe('pinCommand', () => {
   it.each([
@@ -51,7 +51,8 @@ describe('pinCommand', () => {
     ['with a tab after it', '/cmw:hand-over follow\t'],
     ['with an unseen character after it', '/cmw:hand-over follow\u200b'],
     ['with no word', '/cmw:hand-over'],
-    ['with a word it does not know', '/cmw:hand-over work'],
+    ['with a word it does not know', '/cmw:hand-over everything'],
+    ["with a level only the team's setting has", '/cmw:hand-over work'],
     ['with two spaces', '/cmw:hand-over  follow'],
     ['in capitals', '/cmw:hand-over FOLLOW'],
     ['without the plugin name', '/hand-over follow'],
@@ -60,6 +61,12 @@ describe('pinCommand', () => {
   ])('is not the command: %s', (_, prompt) => {
     expect(pinCommand(prompt)).toBeNull();
   });
+});
+
+it('a pin is off or answer, by its type too: no other level may pass for no pin', () => {
+  expectTypeOf<PinLevel>().toEqualTypeOf<'off' | 'answer'>();
+  expectTypeOf<PinCommand>().toEqualTypeOf<'off' | 'answer' | 'follow'>();
+  expectTypeOf(readPin).returns.toEqualTypeOf<'off' | 'answer' | null>();
 });
 
 describe('the pin file', () => {
@@ -113,7 +120,8 @@ describe('the pin file', () => {
     ['null', 'null'],
     ['of another version', '{"version":2,"level":"answer"}'],
     ['without a level', '{"version":1}'],
-    ['with a level it does not know', '{"version":1,"level":"work"}'],
+    ['with a level it does not know', '{"version":1,"level":"everything"}'],
+    ["with a level only the team's setting has", '{"version":1,"level":"work"}'],
     ['with the command that removes it', '{"version":1,"level":"follow"}'],
     ['with a level in a list', '{"version":1,"level":["answer"]}'],
     ['with off in a list', '{"version":1,"level":["off"]}'],

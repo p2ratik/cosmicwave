@@ -60,6 +60,8 @@ export const messagingMethods = {
        * teammate's question under a thread it owns: it answers there, and does nothing else for it.
        */
       answerOnly: z.literal(true).optional(),
+      /** The thread is a task's that was handed to the calling session. */
+      handedTask: z.literal(true).optional(),
     }),
   }),
   'thread.list': defineMethod({
@@ -141,6 +143,8 @@ export const messagingMethods = {
           fyi: z.boolean().default(false),
           /** As in `thread.get`: this session only answers there. */
           answerOnly: z.literal(true).optional(),
+          /** As in `thread.get`: this task was handed to this session. */
+          handedTask: z.literal(true).optional(),
         }),
       ),
       remainingThreads: z.number().int().nonnegative(),

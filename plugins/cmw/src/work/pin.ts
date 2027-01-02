@@ -4,13 +4,17 @@
 // already steers still can (docs/security.md). Built-ins only: the hook's bundle imports this.
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import { replaceFile } from '@cosmicwave/common/replace-file';
 import { makeStateDir } from '../pull/state';
 import { smallLine } from './project';
 
-/** A level, or `follow`: no pin, so the team's level counts. */
-export type PinCommand = HandOverLevel | 'follow';
+/**
+ * What a pin can say. Not the team's level type, which has more: a level above `answer` is no limit
+ * a laptop can set, and must not pass for having no pin.
+ */
+export type PinLevel = 'off' | 'answer';
+/** A pin, or `follow`: no pin, so the team's level counts. */
+export type PinCommand = PinLevel | 'follow';
 
 /** The whole prompt, so that the command inside a message, a log or a longer text is no command. */
 const COMMAND = /^\/cmw:hand-over (off|answer|follow)[ \r\n]*$/;
@@ -28,7 +32,7 @@ const fileIn = (dir: string) => join(dir, 'hand-over.json');
 
 /** What the pin's file in the mesh's folder `dir` says: null without one, `broken` when it can't be
  * read or says something else. Never throws. */
-export function pinFile(dir: string): HandOverLevel | 'broken' | null {
+export function pinFile(dir: string): PinLevel | 'broken' | null {
   try {
     const { version, level } = JSON.parse(smallLine(fileIn(dir), MAX_BYTES) ?? '');
     return version === 1 && (level === 'answer' || level === 'off') ? level : 'broken';
@@ -39,7 +43,7 @@ export function pinFile(dir: string): HandOverLevel | 'broken' | null {
 
 /** The pin that counts for handing over, or null for none. A broken file is `off`: its owner wanted
  * less than the team's level. */
-export function readPin(dir: string): HandOverLevel | null {
+export function readPin(dir: string): PinLevel | null {
   const pin = pinFile(dir);
   return pin === 'broken' ? 'off' : pin;
 }

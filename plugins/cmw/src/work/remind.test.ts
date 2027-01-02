@@ -1,5 +1,5 @@
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import { describe, expect, it, vi } from 'vitest';
+import type { PinLevel } from './pin';
 import type { Facts, Note } from './records';
 import { ago, facts, NOW, note } from './records.fixture';
 import { askForNote, noteState } from './remind';
@@ -13,7 +13,7 @@ const ask = (
   f: Partial<Facts>,
   n: Note | null,
   windowSetUp = () => true,
-  pin: () => HandOverLevel | null = () => null,
+  pin: () => PinLevel | null = () => null,
 ) => askForNote({ facts: facts(f), note: n, windowSetUp, pin, nowMs: NOW });
 
 describe('noteState', () => {

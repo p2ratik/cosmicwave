@@ -1,6 +1,6 @@
 // When a session is asked for its work note. Pure and built-ins only: the hook's bundle
 // imports this, and it runs on every prompt.
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
+import type { PinLevel } from './pin';
 import type { Facts, Note } from './records';
 
 /** A session's first prompts rarely say what its work is. */
@@ -31,7 +31,7 @@ export interface AskInput {
   /** Whether this agent has a mesh window on this laptop. It reads files, so it is asked last. */
   windowSetUp: () => boolean;
   /** This laptop's own hand-over limit, a file too. On `off` nobody would use the note. */
-  pin: () => HandOverLevel | null;
+  pin: () => PinLevel | null;
   nowMs: number;
 }
 

@@ -1,16 +1,55 @@
-/** Asks the rule about a session that reads a thread, with what the hub knows about both. */
-import type { MessagingService, SessionsService } from '../../contracts';
+/** What the hand-overs note and say when a session reads a thread. */
+import type { Below, MessagingService, SessionsService } from '../../contracts';
 import { heldQuestion } from '../sessions/held-question';
 import { answerOnly, isBound } from './answer-only';
 import type { Side } from './endings';
-import type { HandOversRepo } from './hand-overs.repo';
-import { overtakes } from './waiting';
+import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
+import { leavesNoGap } from './pages';
+import { answeredUpTo, isOutside, overtakes } from './waiting';
 
 interface Deps {
   messaging: MessagingService;
   sessions: SessionsService;
 }
 
+/**
+ * What the session was shown of a task it took on counts as read: there may be no reply to count it by.
+ * Never past outside text, which the window must still get, and all behind it.
+ */
+export function markShown(messaging: MessagingService, row: HandOverRow): void {
+  const side = { agentId: row.agent_id, threadId: row.thread_id };
+  const said = messaging.said(side.threadId, side.agentId);
+  const read = answeredUpTo(messaging, side, said, row.read_seq, isOutside);
+  if (read) messaging.markRead(side.agentId, [read.id]);
+}
+
+/**
+ * Noted on the session's last row there, ended or not: it may read late, and still answer. Never
+ * once a word of this agent is on the row: that would seem to answer what was read only after it.
+ * Nor when something below the page still waits (`leavesNoGap`). `marks`: for a task under way this read
+ * is what marks the messages.
+ */
+export function noteRead(
+  messaging: MessagingService,
+  repo: HandOversRepo,
+  agentId: string,
+  sessionId: string,
+  threadId: number,
+  seq: number,
+  below: Below | null,
+  marks: boolean,
+): void {
+  const rows = repo.of(agentId, threadId);
+  const row = rows.findLast((r) => r.session_id === sessionId);
+  if (row?.answer_seq !== null) return;
+  const said = messaging.said(threadId, agentId);
+  if (!leavesNoGap(below, row, said, rows)) return;
+  repo.setRead(row.id, seq);
+  const now = repo.open(agentId, threadId);
+  if (marks && now?.id === row.id && now.taken_at !== null) markShown(messaging, now);
+}
+
+/** Asks the rule about the session, with what the hub knows about it and the thread. */
 export function readerAnswersOnly(
   { messaging, sessions }: Deps,
   repo: HandOversRepo,

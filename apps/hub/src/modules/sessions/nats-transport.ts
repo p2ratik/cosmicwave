@@ -121,8 +121,8 @@ export class NatsSessionTransport implements SessionTransport {
     const reply = await this.#ask(agentId, sessionId, JSON.stringify(relay));
     const ack = SessionAck.safeParse(readJson(reply));
     if (!ack.success) return { forwarded: false, reason: 'unreadable ack' };
-    const { forwarded = false, reason = 'no reason given' } = ack.data;
-    return { forwarded, reason };
+    const { forwarded = false, reason = 'no reason given', notNow } = ack.data;
+    return { forwarded, reason, ...(notNow && { notNow }) };
   }
 
   /** Only a plain yes counts: an ack without the field, or one the hub cannot read, is not one. */

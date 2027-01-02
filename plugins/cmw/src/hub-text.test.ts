@@ -82,7 +82,7 @@ describe("the hub's names in the instructions", () => {
 describe('the join and connect results', () => {
   // The instructions are fixed before a mesh is known, so a new member reads it in join's result.
   it('joining says the level, and says nothing on an older hub', () => {
-    const at = (level?: 'off' | 'answer') => {
+    const at = (level?: 'off' | 'answer' | 'work') => {
       const h = hello();
       return meshFacts({ ...h, policy: { ...h.policy, ...(level && { handOver: { level } }) } });
     };
@@ -92,6 +92,15 @@ describe('the join and connect results', () => {
     expect(at('answer')).toContain('sessions with permission prompts off');
     expect(at('answer')).toContain('/cmw:hand-over off');
     expect(at('answer')).toContain('no longer refuses that session edits and commands');
+    // On `work` the same, and then what that level adds.
+    const work = at('work');
+    const same = at('answer').replace('level: answer.', 'level: work.');
+    expect(work.startsWith(`${same} `)).toBe(true);
+    const added = work.slice(same.length);
+    expect(added).toContain("a teammate's task that nobody has accepted yet");
+    expect(added).toContain('with their permissions and sign-ins');
+    expect(added).toContain('the plugin refuses and asks nothing extra there');
+    expect(added).toContain('/cmw:hand-over answer');
     expect(at('off')).toContain('Hand-over level: off.');
     expect(at()).not.toMatch(/hand-over/i);
   });

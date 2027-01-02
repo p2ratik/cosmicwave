@@ -255,6 +255,11 @@ export class TaskServiceImpl implements TaskService {
     return task ? { threadId: task.threadId, repo: task.repo } : null;
   }
 
+  handOverFacts(taskId: number) {
+    const task = this.repos.tasks.get(taskId);
+    return task ? this.views.handOverFacts(task) : null;
+  }
+
   /** One transaction; queued messages are posted in order before it commits. */
   #operation<T>(actor: Actor, notes: string[] | undefined, fn: (op: Operation) => T): T {
     const caller = notes && actor.kind === 'agent' ? actor.id : null;
@@ -264,6 +269,7 @@ export class TaskServiceImpl implements TaskService {
     const result = this.#ctx.db.transaction(() => {
       const value = fn(op);
       op.flush();
+      for (const id of op.moved) this.#deps.handOvers?.taskMoved(id);
       return value;
     });
     this.#ctx.outbox.kick();

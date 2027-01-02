@@ -177,6 +177,17 @@ export interface TaskActInput {
   to?: string | undefined;
 }
 
+/** What handing a task to a session of its assignee depends on. */
+export interface TaskHandOverFacts {
+  assignee: string | null;
+  createdBy: string;
+  trust: Trust;
+  /** Its assignee may `accept` it in the state it is in. */
+  mayAccept: boolean;
+  /** It is finished. */
+  terminal: boolean;
+}
+
 export interface TaskService {
   create(input: TaskCreateInput, actor: Actor): TaskDetail;
   act(taskId: number, action: string, input: TaskActInput, actor: Actor): TaskDetail;
@@ -185,6 +196,8 @@ export interface TaskService {
   activeLoad(): Map<string, number>;
   openCount(): number;
   locate(taskId: number): { threadId: number; repo: string | null } | null;
+  /** Null when there is no such task. */
+  handOverFacts(taskId: number): TaskHandOverFacts | null;
 }
 
 // ---------------------------------------------------------------- planning

@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { connectBus, RpcClient } from '@cosmicwave/bus';
 import { createLogger, type Logger } from '@cosmicwave/common';
+import type { HandOverLevel } from '@cosmicwave/common/hand-over';
 import {
   inboxPrefix,
   type RpcMethodName,
@@ -13,6 +15,7 @@ import {
   subjects,
 } from '@cosmicwave/protocol';
 import { vi } from 'vitest';
+import { actAs } from '../../apps/discord-bridge/src/rpc';
 import { createHub, type Hub } from '../../apps/hub/src/app';
 import { testTeamConfig } from '../../apps/hub/src/testing/fixtures';
 
@@ -23,14 +26,24 @@ export const NATS = process.env.COSMICWAVE_TEST_NATS ?? '';
 /** The hub's fixed words in a thread (apps/hub/src/modules/hand-overs/endings.ts), for Bob. */
 export const PASSED_ON = "Bob's window passed this on. The answer comes here.";
 export const NO_ANSWER = 'No answer yet; this waits for Bob.';
+export const TASK_PASSED_ON = "Bob's window passed this task on. Updates come here.";
+export const SESSION_CLOSED = 'The session doing this has closed; this waits for Bob.';
+export const TASK_WAITS = 'This task waits for Bob now.';
 export const NEEDS_YOU = 'This thread needs you again. Read it before you answer.';
 
 /** A hub that ticks each second; over the same `dataDir` it is the next one after a restart. */
-export async function startHub(prefix: string, dataDir: string, logger?: Logger): Promise<Hub> {
+export async function startHub(
+  prefix: string,
+  dataDir: string,
+  { level = 'answer', logger }: { level?: HandOverLevel; logger?: Logger } = {},
+): Promise<Hub> {
   const hub = await createHub({
     loaded: testTeamConfig({
       mesh: { name: 'hand-over-e2e', prefix },
       hub: { http: { enabled: false }, tickSeconds: 1 },
+      handOver: { level },
+      // A file runs dozens of sessions of one agent within a minute.
+      limits: { rpcBurst: 1000 },
     }),
     dataDir,
     nats: { servers: [NATS] },
@@ -122,6 +135,18 @@ export async function wireSession(
       await rpc.call('session.bye', {}, { session: id }).catch(() => undefined);
       await nc.close();
     },
+  };
+}
+
+/** The Discord bridge, through which the humans speak and act. */
+export async function wireBridge(prefix: string) {
+  const id = 'discord-bridge';
+  const nc = await connectBus({ servers: [NATS], name: id, inboxPrefix: inboxPrefix(id) });
+  const rpc = new RpcClient(nc, prefix, id, 10_000);
+  return {
+    /** That human, in one Discord action of theirs. */
+    as: (human: string) => actAs(rpc, human, randomUUID()),
+    close: () => nc.close(),
   };
 }
 

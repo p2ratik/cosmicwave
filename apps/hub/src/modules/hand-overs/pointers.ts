@@ -1,13 +1,21 @@
-import { MeshError } from '@cosmicwave/common';
-import type { MeshMessage, RelayAnswer, SessionDelivery, SessionRelay } from '@cosmicwave/protocol';
+import { isAtLeast, TASK_HAND_OVER_MIN_VERSION } from '@cosmicwave/common/version';
+import type { RelayAnswer, SessionDelivery } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
-import type { ControlService, MessagingService, SessionsService } from '../../contracts';
+import type {
+  ControlService,
+  MessagingService,
+  SessionsService,
+  TaskService,
+} from '../../contracts';
 import { threadKey } from '../../core/ids';
 import { hubRecorder, type RecordHub } from '../observe/hub-event';
 import type { SessionTransport } from '../sessions/dispatcher';
 import { longestActive, type RouteSession } from '../sessions/routing';
 import type { HandOverRow, HandOversRepo } from './hand-overs.repo';
-import { carries, gone } from './rules';
+import { messageOf, pointerOf } from './pointer';
+import { carries, reachable } from './rules';
+import { pointedTo } from './task-messages';
+import { TaskPointers } from './task-pointers';
 
 /** The most messages one `withdraw` names. */
 const BATCH = 100;
@@ -16,31 +24,10 @@ export interface PointersDeps {
   messaging: MessagingService;
   sessions: SessionsService;
   control: ControlService;
+  /** What handing a task over depends on; null when there is no such task. */
+  taskFacts: TaskService['handOverFacts'];
   /** Null without NATS: then no pointer goes, and nothing waits for one. */
   transport: Pick<SessionTransport, 'relay' | 'withdraw'> | null;
-}
-
-export function messageOf(messaging: MessagingService, row: HandOverRow): MeshMessage {
-  const message = messaging.messageAt(row.message_seq);
-  if (!message) throw new MeshError('internal', 'A hand-over names a message that is gone');
-  return message;
-}
-
-/** The pointer the window forwards to the session the thread was handed to. */
-export function pointerOf(
-  messaging: MessagingService,
-  row: HandOverRow,
-  returnMinutes: number,
-): SessionRelay {
-  const message = messageOf(messaging, row);
-  return {
-    type: 'relay',
-    threadId: threadKey(row.thread_id),
-    messageId: message.id,
-    from: message.from.id,
-    forSession: row.session_id,
-    handOver: { returnMinutes },
-  };
 }
 
 /** The window that forwards an agent's pointers and drops them again. */
@@ -59,10 +46,14 @@ export class Pointers {
   readonly #repo: HandOversRepo;
   readonly #refused: (row: HandOverRow) => void;
   readonly #record: RecordHub;
+  readonly #tasks: TaskPointers;
   /** Rows whose pointer is on its way: neither sent again nor withdrawn before that settles. */
   readonly #sending = new Set<number>();
-  /** Rows whose pointer the window could not drop: only the next tick asks again, not every flush. */
-  readonly #inUse = new Set<number>();
+  /**
+   * Rows that only the next tick tries again, not every flush: the window could not drop their pointer,
+   * or could not pass on the one of a task under way.
+   */
+  readonly #nextTick = new Set<number>();
   /** The withdrawal on its way to each agent's window. */
   readonly #asking = new Map<string, Promise<boolean>>();
 
@@ -78,6 +69,7 @@ export class Pointers {
     this.#repo = repo;
     this.#refused = refused;
     this.#record = hubRecorder(ctx);
+    this.#tasks = new TaskPointers(ctx, deps, repo);
   }
 
   /**
@@ -86,15 +78,18 @@ export class Pointers {
    */
   tick(): void {
     // Also of an agent whose window is being asked: this tick skips it, and its next flush asks.
-    this.#inUse.clear();
+    this.#nextTick.clear();
     const due = this.#repo.toWithdraw().filter((r) => !this.#asking.has(r.agent_id));
     for (const agentId of new Set(due.map((r) => r.agent_id))) {
       void this.#withdraw(agentId).then((dropped) => {
         if (dropped) this.#ctx.outbox.kick();
       });
     }
-    if (this.#deps.control.isPaused()) return;
-    for (const row of this.#repo.allOpen()) if (row.pointer_at === null) this.send(row);
+    const open = this.#deps.control.isPaused() ? [] : this.#repo.allOpen();
+    this.#tasks.forgetOthers(open);
+    for (const row of open) {
+      if (row.pointer_at === null || row.taken_at !== null) this.send(row);
+    }
   }
 
   /** `HandOvers.prepare`. */
@@ -152,13 +147,13 @@ export class Pointers {
   async #ask(agentId: string): Promise<boolean> {
     const rows = this.#repo
       .toWithdraw(agentId)
-      .filter((r) => !this.#sending.has(r.id) && !this.#inUse.has(r.id));
+      .filter((r) => !this.#sending.has(r.id) && !this.#nextTick.has(r.id));
     const window = this.#window(agentId);
     const { transport, messaging, sessions } = this.#deps;
     if (!window || !transport) return false;
     let silent = false;
     const ask = async (batch: HandOverRow[]): Promise<boolean> => {
-      const ids = batch.map((r) => messageOf(messaging, r).id);
+      const ids = batch.map((r) => messageOf(messaging, pointedTo(r)).id);
       try {
         return await transport.withdraw(agentId, window.id, ids);
       } catch (err) {
@@ -177,7 +172,7 @@ export class Pointers {
       }
       if (silent) return false;
       if (batch.length === 1) {
-        for (const row of batch) this.#inUse.add(row.id);
+        for (const row of batch) this.#nextTick.add(row.id);
         return false;
       }
       // The answer does not say which file was in use, and the other threads need not wait for it.
@@ -195,61 +190,107 @@ export class Pointers {
     return owed && carrier(sessions) === undefined;
   }
 
-  /** The pointer of an open row that is owed one, if it can go now; the next tick tries again. */
+  /**
+   * The pointer of an open row that is owed one, or the next of a task under way, if it can go now; the
+   * next tick tries again.
+   */
   send(row: HandOverRow): void {
     const { agent_id: agentId, thread_id: threadId } = row;
-    const { sessions, messaging } = this.#deps;
-    const window = this.#window(agentId);
-    if (!window || this.#sending.has(row.id)) return;
+    const { sessions, taskFacts } = this.#deps;
+    if (this.#sending.has(row.id)) return;
     // Just after a start the session may not be heard yet, and the window would refuse.
-    if (gone(row, sessions.openSessions(agentId))) return;
+    if (!reachable(row, sessions.openSessions(agentId))) {
+      // The laptop may have slept with the pointer unsent: owed again, it goes once more as it is, and a
+      // window that did pass it on says so.
+      if (row.taken_at !== null) this.#repo.setPointer(row.id, null);
+      this.#tasks.away(row);
+      return;
+    }
+    const window = this.#window(agentId);
+    if (!window) {
+      this.#tasks.away(row);
+      return;
+    }
+    // An older window would pass a task on as a question.
+    if (row.task_id !== null && !isAtLeast(window.clientVersion, TASK_HAND_OVER_MIN_VERSION))
+      return;
     // A withdrawal names a message, perhaps this one: it would drop the new pointer too.
     if (this.#repo.toWithdraw(agentId).some((r) => r.thread_id === threadId)) return;
-    const { returnMinutes } = this.#ctx.loaded.config.handOver;
-    void this.#relay(row, window.id, pointerOf(messaging, row, returnMinutes));
+    if (row.taken_at !== null) {
+      if (!this.#nextTick.has(row.id)) void this.#sendNext(row, window.id);
+      return;
+    }
+    // There is nothing left to offer: only its notice still waits to be read.
+    if (row.task_id !== null && taskFacts(row.task_id)?.terminal) return;
+    void this.#relay(row, window.id);
   }
 
   /** Never rejects. */
-  async #relay(row: HandOverRow, windowId: string, relay: SessionRelay): Promise<void> {
-    const { messageId: message, threadId: thread } = relay;
-    const log = { agent: row.agent_id, window: windowId, thread, message };
-    const at = { kind: 'relay', message, thread } as const;
+  async #sendNext(row: HandOverRow, windowId: string): Promise<void> {
+    this.#sending.add(row.id);
+    const next = await this.#tasks.next(row, windowId);
+    this.#sending.delete(row.id);
+    if (next === 'later') this.#nextTick.add(row.id);
+    else if (next) await this.#relay(next, windowId);
+  }
+
+  /** Never rejects. */
+  async #relay(row: HandOverRow, windowId: string): Promise<void> {
+    const thread = threadKey(row.thread_id);
+    const log = { agent: row.agent_id, window: windowId, thread };
     this.#sending.add(row.id);
     try {
+      const { returnMinutes } = this.#ctx.loaded.config.handOver;
+      const relay = pointerOf(this.#deps, row, returnMinutes);
+      const { messageId: message } = relay;
+      const at = { kind: 'relay', message, thread } as const;
       this.#record(row.agent_id, windowId, { ...at, stage: 'sent' });
       const answer = await this.#deps.transport
         ?.relay(row.agent_id, windowId, relay)
         .catch((err) => {
           this.#ctx.logger.warn(
-            { ...log, err },
+            { ...log, message, err },
             'relay pointer failed; the next tick sends it again',
           );
         });
-      this.#settle(row, answer ?? null);
-      if (!answer) return;
-      this.#ctx.logger.info({ ...log, ...answer }, 'relay answered');
+      const again = this.#settle(row, answer ?? null);
+      // Said again at each tick, it would fill the timeline.
+      if (!answer || again) return;
+      this.#ctx.logger.info({ ...log, message, ...answer }, 'relay answered');
       const stage = answer.forwarded ? 'forwarded' : 'not_forwarded';
       this.#record(row.agent_id, windowId, { ...at, stage });
     } catch (err) {
-      this.#ctx.logger.error({ ...log, err }, "a relay's answer could not be noted");
+      if (row.taken_at !== null) this.#nextTick.add(row.id);
+      this.#ctx.logger.error(
+        { ...log, err },
+        'a pointer could not be made or its answer not noted',
+      );
     } finally {
       this.#sending.delete(row.id);
     }
   }
 
-  /** Null: no answer. The window may have the pointer all the same. */
-  #settle(row: HandOverRow, answer: RelayAnswer | null): void {
-    this.#ctx.db.transaction(() => {
-      const open = this.#repo.open(row.agent_id, row.thread_id)?.id === row.id;
-      if (open && !answer) return;
-      if (open && answer?.forwarded) {
+  /** Null: no answer. The window may have the pointer all the same. Whether this one is tried again. */
+  #settle(row: HandOverRow, answer: RelayAnswer | null): boolean {
+    return this.#ctx.db.transaction(() => {
+      const now = this.#repo.still(row);
+      const open = now !== null;
+      const working = row.taken_at !== null;
+      if (open && (!answer || (working && answer.notNow && this.#tasks.again(row)))) {
+        if (working) this.#nextTick.add(row.id);
+        return true;
+      }
+      this.#tasks.forget(row);
+      // A session that took the task on since got an earlier one: the row goes on without this.
+      if (open && (answer?.forwarded || (now.taken_at !== null && !working))) {
         this.#repo.setPointer(row.id, this.#ctx.clock.now().toISOString());
-        return;
+        return false;
       }
       if (open) this.#refused(row);
       // However it ended, and even when this try was refused: an earlier one may have got there.
       this.#repo.oweWithdrawal(row.id);
       this.#ctx.outbox.kick();
+      return false;
     });
   }
 }

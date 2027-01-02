@@ -4,6 +4,7 @@ import { checkoutLine, isOwnerName } from '../window/checkouts';
 import { localSessionsLine } from '../window/local-sessions';
 import { projectOf } from '../work/project';
 import { formatTask, formatTaskLine } from './format';
+import { handedTaskRule } from './handed-task';
 import { defineTool, withKey } from './types';
 
 const Priority = z.enum(['low', 'normal', 'high', 'urgent']);
@@ -76,7 +77,8 @@ export const taskTools = [
         ...(args.plan_id ? { planId: args.plan_id } : {}),
         includeTerminal: args.include_done ?? false,
       });
-      return tasks.length > 0 ? tasks.map(formatTaskLine).join('\n') : 'No matching tasks.';
+      const lines = tasks.map((task) => formatTaskLine(task, hub.sessionId));
+      return lines.length > 0 ? lines.join('\n') : 'No matching tasks.';
     },
   }),
   defineTool({
@@ -85,9 +87,10 @@ export const taskTools = [
       'Full task details: state, branch, PR, reviews, history and the actions you can take now.',
     input: z.object({ task_id: z.string() }),
     mutating: false,
-    run: async (args, { hub, window, prefix, agentId }) => {
+    run: async (args, { hub, window, prefix, agentId, work }) => {
       const task = await hub.call('task.get', { taskId: args.task_id });
-      const out = formatTask(task);
+      const shown = formatTask(task, hub.sessionId);
+      const out = task.handedTask ? `${shown}\n\n${handedTaskRule(work)}` : shown;
       if (window.state !== 'verified') return out;
       const lines = [out, checkoutLine(task.repo, window.folder)];
       if (task.repo && isOwnerName(task.repo)) {

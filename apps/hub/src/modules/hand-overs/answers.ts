@@ -1,5 +1,6 @@
 /** What waits for this agent's answer in a thread, and what its words there answered. Pure: no I/O. */
 import type { Said } from '../../contracts';
+import { ASSIGN_TO_ACTIONS } from '../tasks/workflow/conventions';
 import type { HandOverRow } from './hand-overs.repo';
 
 /** What the agent said that can answer something: no progress report, no question to its human. */
@@ -78,3 +79,25 @@ export function unanswered(said: readonly Said[], rows: readonly HandOverRow[]):
 /** What the window hands over now: the newest message that still waits; its row covers the rest. */
 export const toPass = (said: readonly Said[], rows: readonly HandOverRow[]): Said | undefined =>
   unanswered(said, rows).filter(canPass).at(-1);
+
+/** `assigned`: the task was made with its assignee. Who claims a task gets no message. */
+const ASSIGNS = new Set([...ASSIGN_TO_ACTIONS, 'assigned']);
+
+/** The hub's newest brief to this agent about one of these actions, no line that only rides along. */
+const brief = (said: readonly Said[], actions: ReadonlySet<string>): Said | undefined =>
+  said.findLast(
+    (m) =>
+      m.kind === 'service' &&
+      m.messageKind === 'task' &&
+      m.toMe &&
+      m.action &&
+      actions.has(m.taskAction ?? ''),
+  );
+
+/** The hub's newest message that gave this agent the thread's task, none of its other notices. */
+export const assignment = (said: readonly Said[]): Said | undefined => brief(said, ASSIGNS);
+
+const CANCELS = new Set(['cancel']);
+
+/** What told this agent that the thread's task was cancelled; not every workflow does. */
+export const cancelNotice = (said: readonly Said[]): Said | undefined => brief(said, CANCELS);

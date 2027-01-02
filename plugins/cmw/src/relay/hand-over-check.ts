@@ -1,3 +1,4 @@
+import { allows, type HandOverKind } from '@cosmicwave/common/hand-over';
 import { meshHome } from '@cosmicwave/common/mesh-home';
 import { isAlive } from '../work/alive';
 import { acceptsMessages } from '../work/inbound';
@@ -7,6 +8,10 @@ import { readFactsOf, workPlace } from '../work/store';
 import { type Refusal, refusalOf } from '../work/target';
 import type { LocalSession } from './local-session';
 import type { WindowRelayDeps } from './window-relay';
+
+/** Whether this laptop's pin forbids to hand this over. */
+export const pinned = (kind: HandOverKind, home: string): boolean =>
+  !allows(readPin(meshHome(home)) ?? 'work', kind);
 
 /**
  * What only this laptop knows about a hand-over to the session of this fresh record: the pin, that
@@ -25,8 +30,9 @@ export function handOverRefusal(
   const { claudeSessionId } = record;
   const known = place && root && claudeSessionId;
   const facts = known ? readFactsOf(place, projectKey(root), claudeSessionId) : null;
-  if (!facts) return 'facts';
   const project = projectOf(window.folder, paths);
+  // Facts that come later change nothing for a folder that doesn't count, or is none.
+  if (!facts) return rootWithin(project, record.projectDir, paths) ? 'facts' : 'project';
   return refusalOf(facts, record, {
     within: (folder) => rootWithin(project, folder, paths),
     alive: isAlive(facts.claudePid),

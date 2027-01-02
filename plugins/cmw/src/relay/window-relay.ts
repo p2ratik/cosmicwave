@@ -6,6 +6,7 @@ import type { ChannelEvent } from '../inbox/render';
 import { recordRelayPushed } from '../telemetry/plugin-events';
 import type { Recorder } from '../telemetry/recorder';
 import type { MeshWindowContext } from '../window/context';
+import type { Refusal } from '../work/target';
 import { relayPlatform, udsHex } from './address';
 import {
   FORWARD_TTL_MS,
@@ -15,7 +16,7 @@ import {
   removeForward,
   writeForward,
 } from './forward-record';
-import { handOverRefusal } from './hand-over-check';
+import { handOverRefusal, pinned } from './hand-over-check';
 import { type LocalSession, readLocalSession } from './local-session';
 import { tellNoRecord } from './no-record-note';
 import { pointerText } from './pointer';
@@ -52,6 +53,11 @@ const pushedHere = new Map<string, number>();
 const NO_RECORD = 'no record for that session';
 /** All the hub hears when a hand-over fails here: which check it was would tell of the session. */
 const NOT_ALLOWED = 'not allowed on this laptop';
+/**
+ * The checks that end the hand-over of a task a session has taken on. By any other, the session can't be
+ * reached just now, and the task stays its own.
+ */
+const FINAL: ReadonlySet<string> = new Set<Refusal>(['pin', 'project']);
 
 /** The guard passed the pointer, or this process pushed it, so nothing new was pushed. */
 export const ALREADY: RelayAnswer = { forwarded: true, reason: 'already forwarded' };
@@ -81,7 +87,8 @@ function sessionAddress(
  * session's local record to its address, notes the pointer for its guard, and pushes the pointer
  * with `forward_to` for Claude to send. Each refusal names its reason; a reason never holds an
  * address (the ack goes to the hub). A hand-over also has to pass this laptop's own checks, and
- * once this is a window that can take one, every refusal has the same reason.
+ * once this is a window that can take one, every refusal has the same reason; for a task it also says
+ * whether the hub may try again (`notNow`).
  */
 export async function forwardRelay(
   relay: SessionRelay,
@@ -101,7 +108,8 @@ export async function forwardRelay(
   if (!relay.handOver || answer.forwarded) return answer;
   const { threadId: thread, messageId: message, forSession: session } = relay;
   deps.logger.info({ thread, message, session, check: answer.reason }, 'a hand-over was refused');
-  return no(NOT_ALLOWED);
+  const again = relay.handOver.task && !FINAL.has(answer.reason);
+  return { ...no(NOT_ALLOWED), ...(again && { notNow: true }) };
 }
 
 /**
@@ -129,6 +137,8 @@ function noteForward(
 async function forwardToSession(relay: SessionRelay, deps: WindowRelayDeps): Promise<RelayAnswer> {
   const { window, now } = deps;
   const { handOver } = relay;
+  // First: what the owner limited ends, also while the session can't be reached.
+  if (handOver?.task && pinned('task', deps.home)) return no('pin');
   const address = sessionAddress(relay.forSession, deps);
   if ('reason' in address) {
     if (address.reason === NO_RECORD && !handOver) await tellNoRecord(relay, deps);

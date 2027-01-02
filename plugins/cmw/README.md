@@ -207,6 +207,8 @@ after `/clear` and after compaction, and `activate` repeats them.
   and checks for overlap: leases, everyone's tasks, and `task_get`'s count of your private
   sessions in that repo. It counts only those in or below the window's folder, and says `unknown` in
   your home folder, a drive's root or a network folder. It tells you; it never messages your sessions.
+- On your team's hand-over level `work` it may hand a teammate's task to your private session that knows the
+  code, before it accepts the task ([what that means](../../docs/getting-started.md#three-kinds-of-session)).
 - A teammate's question it can't answer it hands to your private session whose work note plainly covers
   it, or that holds a thread on the topic ([below](#other-sessions)). When it can't, it tells the asker to
   ask again under the thread such a session holds, or, without one, asks you. Its rules say never to
@@ -261,7 +263,10 @@ too, while your mesh window runs, and is that session's to answer. And on Window
 teammate's question on a topic it knows, when it is in or below the window's folder; that comes by the
 pointer only. The session is told to answer such a question and do nothing else for it, and the guard
 refuses it edits and commands until it has replied, you type a prompt or 10 minutes pass, unless
-you started the turn by typing or handing over is `off` ([above](#your-mesh-window)). They arrive like this:
+you started the turn by typing or handing over is `off` ([above](#your-mesh-window)). Where your team has set the
+level `work`, a teammate's task can come the same way: the session does it in the folder you work in, and the guard
+refuses it nothing ([the risks](../../docs/security.md#a-teammates-task-in-a-private-session-the-threats)). They
+arrive like this:
 - **A pointer, on Windows.** The mesh window sends the session one line through Claude Code's
   cross-session messaging: `Cosmicwave: bob-agent answered in thr-12 (msg msg-01…). Read it with
   thread thr-12 and reply there. Do not reply to this message.` It carries no content; the session
@@ -358,7 +363,7 @@ modes, so there your user profile's permissions protect them.
 - `hold-<pid>.json`, the threads a private session has to answer before it edits or runs anything, and
   whether skills may load meanwhile;
 - `fwd-…json` (and `….claimed`), the mesh window's note to its guard of a pointer it pushed, and
-  `hand-…json` for a pointer to a question it hands over;
+  `hand-…json` for a pointer to a question or a task it hands over;
 - `guard-alive.json`, the guard's stamp for `activate`, with its version;
 - `events-<agent>-<pid>.jsonl`, the guard's and hook's timeline events (codes and counts, at most
   256 KB each), which the MCP server ships and deletes ([below](#what-cosmicwave-records)).
@@ -444,7 +449,7 @@ teammates see. [Where they are kept, and their limits](../../docs/security.md#se
 window can't answer, it lists your sessions in or below the window's folder with their work notes and, for one
 in a repository below that folder, the path to it; called again with one of them, it sends that session a
 pointer to the thread, and the session answers there. If that pointer can't be sent, the window tries the
-next session that fits.
+next session that fits. On your team's hand-over level `work` a teammate's task goes the same way.
 [What the window checks, and what leaves the laptop](../../docs/security.md#reply-pointers-the-relay).
 
 `timeline` is for operators only ([above](#what-cosmicwave-records)); the hub refuses anyone else.

@@ -1,12 +1,15 @@
 import { MeshError } from '@cosmicwave/common';
+import { meshHome } from '@cosmicwave/common/mesh-home';
 import { RESTART, START_COMMAND } from '@cosmicwave/common/window';
 import { z } from 'zod';
 import { activationRecorder, recordActivation } from '../telemetry/plugin-events';
 import type { MeshWindowContext } from '../window/context';
 import { freshGuardStamp } from '../window/guard-stamp';
 import { windowRules } from '../window/rules';
+import { WINDOW_TASKS } from '../window/tasks';
+import { readPin } from '../work/pin';
 import { type ActivationState, activateSession, endRenewal, tookOverLines } from './activation';
-import { defineTool, ToolRefusal } from './types';
+import { defineTool, type ToolDeps, ToolRefusal } from './types';
 
 const Description = z.string().min(1).max(200);
 /** How long `activate` waits for the session to listen before asking for the check anyway. */
@@ -58,6 +61,16 @@ function windowStamp(
   throw refuse('activation.guard_down', new ToolRefusal(GUARD_DOWN));
 }
 
+/** What the mesh window goes by. The instructions clip a long policy at 4096 characters; it is whole here. */
+function windowText({ window, teamPolicy, handsTasks }: ToolDeps): string {
+  const policy = teamPolicy();
+  return [
+    windowRules(window.policy),
+    ...(handsTasks() ? [WINDOW_TASKS] : []),
+    ...(policy ? [`Team policy (in full):\n${policy}`] : []),
+  ].join('\n\n');
+}
+
 /** Opting this session in and out of the mesh, and moving work to it. */
 export const sessionTools = [
   defineTool({
@@ -70,7 +83,8 @@ export const sessionTools = [
       pull: z.boolean().optional(),
     }),
     mutating: false,
-    run: async (args, { hub, activation, listening, window, agentId, teamPolicy, recorder }) => {
+    run: async (args, deps) => {
+      const { hub, activation, listening, window, agentId, recorder } = deps;
       const { record, refuse, step } = activationRecorder(recorder, hub, args.pull === true);
       // Before any hub call: a marker that does not verify must not take team work.
       if (window.state === 'marked') {
@@ -115,10 +129,7 @@ export const sessionTools = [
       const active = `This session is active on the mesh as “${activation.lastDescription}”.`;
       if (!isWindow) return `${active} ${notWindow(window)}`;
       const tookOver = took.length > 0 ? `\n\n${tookOverLines(took)}` : '';
-      // The instructions clip a long policy at 4096 characters; the window gets it whole here.
-      const policy = teamPolicy();
-      const full = policy ? `\n\nTeam policy (in full):\n${policy}` : '';
-      return `${active} It is your mesh window.${tookOver}\n\n${windowRules(window.policy)}${full}`;
+      return `${active} It is your mesh window.${tookOver}\n\n${windowText(deps)}`;
     },
   }),
   defineTool({
@@ -162,10 +173,12 @@ export const sessionTools = [
         message: 'Pass exactly one of task_id and thread_id.',
       }),
     mutating: false,
-    run: async (args, { hub }) => {
+    run: async (args, { hub, relay }) => {
+      const pin = readPin(meshHome(relay().home));
       const r = await hub.call('session.take', {
         ...(args.task_id ? { taskId: args.task_id } : {}),
         ...(args.thread_id ? { threadId: args.thread_id } : {}),
+        ...(pin && { atMost: pin }),
       });
       return `Took ${r.threadId}${r.previousSession ? ` from session ${r.previousSession}` : ''}; its messages now come to this session.`;
     },

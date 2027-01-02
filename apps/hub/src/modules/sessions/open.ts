@@ -19,7 +19,7 @@ export function openSession(
   ctx: HubContext,
   repo: SessionsRepo,
   orphans: OrphanDecisions,
-  handOvers: Pick<HandOvers, 'resumed'> | null | undefined,
+  handOvers: HandOvers | null | undefined,
   agentId: string,
   input: OpenInput,
 ): { sessionId: string; reclaimed: number[] } {
@@ -42,11 +42,11 @@ export function openSession(
       back = repo.markLive(sessionId);
     } else {
       sessionId = newSessionId();
-      evicted = evictStalest(ctx, repo, agentId, at);
+      evicted = evictStalest(ctx, repo, agentId, at, handOvers);
       repo.insert({ id: sessionId, agentId, clientVersion, meshWindow, ...git, at });
       if (mine) {
         reclaimed = reclaimReleased(repo, mine, sessionId, at);
-        resumeHandOvers(repo, handOvers, mine, sessionId);
+        resumeHandOvers(repo, handOvers, mine, sessionId, at);
       }
     }
     const s = { agentId, sessionId, claudeSessionId, at };

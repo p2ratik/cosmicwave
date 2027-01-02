@@ -61,7 +61,13 @@ export const SessionRelay = z.object({
   from: ParticipantId,
   forSession: SessionId,
   /** Set (0.10.0 and later) when the thread was handed to `forSession`, for this long. */
-  handOver: z.object({ returnMinutes: z.number().int().positive() }).optional(),
+  handOver: z
+    .object({
+      returnMinutes: z.number().int().positive(),
+      /** The thread is a task's (0.11.0 and later), not a question's. */
+      task: z.literal(true).optional(),
+    })
+    .optional(),
 });
 export type SessionRelay = z.infer<typeof SessionRelay>;
 
@@ -99,6 +105,8 @@ export const SessionAck = z.object({
    * use) or absent is not done: the hub asks again and holds that thread's messages back.
    */
   withdrawn: z.boolean().optional(),
+  /** On a relay (0.11.0 and later): the session can't be reached just now; the task stays its own. */
+  notNow: z.literal(true).optional(),
 });
 export type SessionAck = z.infer<typeof SessionAck>;
 
@@ -106,4 +114,5 @@ export type SessionAck = z.infer<typeof SessionAck>;
 export interface RelayAnswer {
   forwarded: boolean;
   reason: string;
+  notNow?: true;
 }

@@ -1,93 +1,10 @@
 import { HAND_OVER_MIN_VERSION, isAtLeast, VERSION } from '@cosmicwave/common';
 import { describe, expect, it } from 'vitest';
+import { AT, helloFrom, inboxOf, MESSAGE, read, relay, SESSION, THREAD } from './hand-over.fixture';
 import { HAND_OVER_ENDINGS, HOOK_NOTES, HubEvent, REASON_CODES } from './observe';
 import * as released from './released-0.9.0.fixture';
 import { RPC_METHODS } from './rpc';
 import { SessionAck, SessionInbound } from './sessions';
-
-const THREAD = 'thr-41';
-const SESSION = 's-abc123def456';
-const MESSAGE = 'msg-01J8ZZZZZZZZZZZZZZZZZZZZZZ';
-const AT = '2026-12-30T10:00:00.000Z';
-
-const helloFrom = (policy: object) => ({
-  self: {
-    id: 'bob-agent',
-    kind: 'agent',
-    displayName: 'Bob',
-    owner: 'bob',
-    status: 'online',
-    statusNote: null,
-    lastSeen: null,
-    repo: null,
-    branch: null,
-    skills: [],
-    areas: [],
-    activeTasks: 0,
-    sessions: [],
-  },
-  mesh: { name: 'm', prefix: 'mesh' },
-  policy: {
-    instructions: '',
-    git: {
-      integrationBranch: 'agents',
-      protectedBranches: ['main'],
-      branchTemplate: 'x',
-      agentsMayMergeInto: ['agents'],
-    },
-    closedAskerEscalationMinutes: 15,
-    ...policy,
-  },
-  unreadThreads: 0,
-  sessionId: SESSION,
-  reclaimed: [],
-  observability: { enabled: true, maxBufferedEvents: 500 },
-});
-
-const message = {
-  id: MESSAGE,
-  threadId: THREAD,
-  kind: 'ask',
-  from: { id: 'alice-agent', kind: 'agent', displayName: 'Alice' },
-  to: ['bob-agent'],
-  subject: 's',
-  body: 'b',
-  status: null,
-  trust: 'team',
-  depth: 0,
-  refs: {},
-  createdAt: AT,
-};
-const thread = {
-  id: THREAD,
-  kind: 'conversation',
-  subject: 's',
-  createdBy: 'alice-agent',
-  createdAt: AT,
-  updatedAt: AT,
-  depth: 0,
-  parentId: null,
-  participants: ['alice-agent', 'bob-agent'],
-  taskId: null,
-  planId: null,
-  status: 'open',
-  messageCount: 1,
-};
-const relay = {
-  type: 'relay',
-  threadId: THREAD,
-  messageId: MESSAGE,
-  from: 'alice-agent',
-  forSession: SESSION,
-};
-const read = { thread, messages: [message] };
-const inboxOf = (more: object) => ({
-  threads: [{ ...read, unread: 1, fyi: false, ...more }],
-  remainingThreads: 0,
-  otherSessions: [],
-  waiting: 0,
-  paused: false,
-});
 
 const hello = RPC_METHODS['session.hello'].result;
 const threadGet = RPC_METHODS['thread.get'].result;

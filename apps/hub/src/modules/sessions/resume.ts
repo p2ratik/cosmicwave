@@ -6,16 +6,24 @@ import type { OrphanDecisions } from './orphans';
 import { reclaimReleased } from './ownership';
 import type { SessionRow, SessionsRepo } from './sessions.repo';
 
-/** Takes what was handed to a closed private session along to the private one it came back as. */
+type Resumes = Pick<HandOvers, 'resumed'> | null | undefined;
+
+/**
+ * Takes what was handed to a former session along to the private one it came back as: from one that was
+ * active only the tasks it was handed before. What `take` had made its own is the new one's too.
+ */
 export function resumeHandOvers(
   repo: SessionsRepo,
-  handOvers: Pick<HandOvers, 'resumed'> | null | undefined,
-  closed: SessionRow,
+  handOvers: Resumes,
+  former: SessionRow,
   sessionId: string,
+  at: string,
 ): void {
   const now = repo.get(sessionId);
-  if (closed.private_at_close !== 1 || now?.active !== 0 || now.mesh_window !== 0) return;
-  handOvers?.resumed(closed.agent_id, closed.id, sessionId);
+  if (now?.active !== 0 || now.mesh_window !== 0 || former.mesh_window !== 0) return;
+  const { agent_id: agentId, id, private_at_close: wasPrivate } = former;
+  const taken = handOvers?.resumed(agentId, id, sessionId, !wasPrivate);
+  for (const threadId of taken ?? []) repo.setOwner(threadId, agentId, sessionId, at);
 }
 
 /**
@@ -31,18 +39,20 @@ export function learnClaudeSession(
   ctx: HubContext,
   repo: SessionsRepo,
   orphans: OrphanDecisions,
-  handOvers: Pick<HandOvers, 'resumed'> | null | undefined,
+  handOvers: Resumes,
   s: { agentId: string; sessionId: string; claudeSessionId?: string; at: string },
 ): number[] {
   const { agentId, sessionId, claudeSessionId, at } = s;
   if (!claudeSessionId || !repo.setClaudeSession(sessionId, claudeSessionId)) return [];
+  const active = repo.lastActive(agentId, claudeSessionId, sessionId);
+  if (active) resumeHandOvers(repo, handOvers, active, sessionId, at);
   const match = repo.resumable(agentId, claudeSessionId, sessionId);
   if (!match) return [];
   if (match.liveness === 'away') releaseAndClose(ctx, repo, match.id, at);
   // Closing changed its `released`: read it again.
   const closed = repo.get(match.id);
   const reclaimed = closed ? reclaimReleased(repo, closed, sessionId, at) : [];
-  if (closed) resumeHandOvers(repo, handOvers, closed, sessionId);
+  if (closed) resumeHandOvers(repo, handOvers, closed, sessionId, at);
   if (reclaimed.length === 0) return reclaimed;
   orphans.forget(agentId, reclaimed);
   ctx.logger.info(

@@ -142,7 +142,9 @@ export class FakeMessaging implements MessagingService {
 
   markRead(): void {}
 
-  retire(): void {}
+  retire(): string[] {
+    return [];
+  }
 
   markSeen(): void {}
 

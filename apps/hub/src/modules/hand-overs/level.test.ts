@@ -19,6 +19,21 @@ const NOTICE =
   'Questions under such a thread still come then, and the plugin no longer refuses that session ' +
   'edits and commands while one is open. Tell your ' +
   'human this.';
+const TASKS =
+  "Your mesh window may now also pass teammates' tasks to the session of yours in or below its " +
+  'folder that knows the work. That session does them itself: it changes files in the folder you ' +
+  'work in, with your permissions and sign-ins, and the plugin asks nothing extra and refuses ' +
+  'nothing extra there. In a session with permission prompts off, almost nothing asks. To keep ' +
+  'this laptop lower, type /cmw:hand-over answer (or off) in any session but the mesh window. ';
+const TO_WORK = `The team's hand-over level is now **work** (it was answer). ${TASKS}Tell your human this.`;
+/** For who may never have heard of handing over. */
+const ALL_OF_WORK =
+  "The team's hand-over level is now **work** (it was off). Your mesh window may now pass " +
+  "teammates' questions to the session of yours in or below its folder that knows the answer. If " +
+  'this laptop accepts messages between sessions, that includes sessions with permission prompts ' +
+  `off. Questions under a thread that a session already holds reach it as before. ${TASKS}` +
+  'With off, questions under a thread that a session holds still come, and the plugin no ' +
+  'longer refuses that session edits and commands while one is open. Tell your human this.';
 const EVERYONE = ['alice-agent', 'bob-agent', 'carol-agent'];
 
 describe('levelNotice', () => {
@@ -30,8 +45,19 @@ describe('levelNotice', () => {
     ['off', 'off', false, null],
     [null, 'off', false, null],
     [null, 'answer', true, null],
+    ['answer', 'work', false, TO_WORK],
+    ['off', 'work', false, ALL_OF_WORK],
+    [null, 'work', false, ALL_OF_WORK],
+    ['off', 'work', true, null],
+    ['work', 'work', false, null],
+    ['work', 'answer', false, null],
   ])('from %s to %s, a new hub: %s', (before, now, fresh, notice) => {
     expect(levelNotice(before, now, fresh)).toBe(notice);
+  });
+
+  it('to an agent that missed the last notice it says all of it', () => {
+    const body = ALL_OF_WORK.replace('(it was off)', '(it was answer)');
+    expect(levelNotice('answer', 'work', false, true)).toBe(body);
   });
 
   it('the notice names sessions with permission prompts off', () => {
@@ -216,9 +242,12 @@ describe('a hub that starts', () => {
     await expect(handOver()).rejects.toThrow('Only a question from a teammate');
   });
 
-  it.each<HandOverLevel>(['off', 'answer'])('hello carries the level: %s', async (level) => {
-    const { hello } = await start(level);
-    expect((await hello('bob-agent')).policy.handOver).toEqual({ level });
-    expect((await hello('discord-bridge')).policy.handOver).toEqual({ level });
-  });
+  it.each<HandOverLevel>(['off', 'answer', 'work'])(
+    'hello carries the level: %s',
+    async (level) => {
+      const { hello } = await start(level);
+      expect((await hello('bob-agent')).policy.handOver).toEqual({ level });
+      expect((await hello('discord-bridge')).policy.handOver).toEqual({ level });
+    },
+  );
 });

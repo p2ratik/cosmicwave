@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Hub } from '../../apps/hub/src/app';
 import { everyFile, laptops, PLUGIN_RUNS, pushed, threadOf } from './hand-over-laptop';
 import { NATS, startHub } from './hand-over-support';
+import { PR } from './hand-over-tasks';
 
 /**
  * What stays on Bob's laptop, on any system: NATS (no auth), the hub, the bundled plugin over MCP
@@ -70,7 +71,7 @@ describe.skipIf(!PLUGIN_RUNS)(
       });
       await tap.flush();
       logger = createLogger('hub', { level: 'debug', destination: { file: join(dir, 'hub.txt') } });
-      hub = await startHub(PREFIX, dir, logger);
+      hub = await startHub(PREFIX, dir, { level: 'work', logger });
     }, 30_000);
     afterEach(close);
     afterAll(async () => {
@@ -116,22 +117,36 @@ describe.skipIf(!PLUGIN_RUNS)(
     // The last one: it stops the hub to read all that it kept.
     it('a marker planted in a note is in no message, event, log or table', async () => {
       const { laptop, alice, priv, win, threadId } = await asked();
-      let answering = win;
-      if (WINDOWS) {
+      const made = await alice.call('task_create', { title: 'Add retries', assignee: 'bob-agent' });
+      const [task_id] = /task-\d+/.exec(made) ?? [];
+      const threads = [threadId, threadOf(made)];
+      await win.waitFor((e) => e.meta.thread_id === threads[1]);
+      const worker = WINDOWS ? priv : win;
+      for (const thread_id of WINDOWS ? threads : []) {
         // The one place that shows it: the list, to the window's own model.
-        expect(await win.call('hand_over', { thread_id: threadId })).toContain(MARKER);
-        await win.call('hand_over', { thread_id: threadId, session: priv.id });
-        await priv.call('thread', { thread_id: threadId });
-        answering = priv;
+        expect(await win.call('hand_over', { thread_id })).toContain(MARKER);
+        await win.call('hand_over', { thread_id, session: priv.id });
+        await priv.call('thread', { thread_id });
       }
       await priv.prompt('Go on.');
-      await answering.call('reply', { thread_id: threadId, text: 'Three times.' });
+      await worker.call('reply', { thread_id: threadId, text: 'Three times.' });
       await alice.waitFor((e) => e.content.includes('Three times.'));
+      for (const action of ['accept', 'submit']) {
+        await worker.call('task_act', {
+          task_id,
+          action,
+          pr_url: PR,
+        });
+      }
+      await alice.waitFor((e) => e.content.includes('Review requested'));
 
       const agents = [alice, priv, win];
       const shown = [
         ...agents.flatMap((a) => a.events.map((e) => JSON.stringify(e))),
-        ...(await Promise.all(agents.map((a) => a.call('thread', { thread_id: threadId })))),
+        ...(await Promise.all(
+          agents.flatMap((a) => threads.map((thread_id) => a.call('thread', { thread_id }))),
+        )),
+        ...(await Promise.all(agents.map((a) => a.call('task_get', { task_id })))),
         ...(await Promise.all(agents.map((a) => a.call('peers', {})))),
       ].join('\n');
       const shared = everyFile(laptop.data);
@@ -145,6 +160,7 @@ describe.skipIf(!PLUGIN_RUNS)(
       // What each place must hold shows that it was searched.
       const places: Array<[string, string, string]> = [
         ['what the clients saw', shown, QUESTION],
+        ['what they saw of the task', shown, 'Add retries'],
         ['the plugin data folder', shared, 'bob-agent'],
         ['the prompt hook', priv.hookOutput(), 'UserPromptSubmit'],
         ['NATS', wire.join('\n'), QUESTION],

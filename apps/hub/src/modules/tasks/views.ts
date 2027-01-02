@@ -2,7 +2,7 @@ import { MeshError } from '@cosmicwave/common';
 import type { ConfigIndex, WorkflowConfig, WorkflowRole } from '@cosmicwave/config';
 import type { Task, TaskDetail } from '@cosmicwave/protocol';
 import type { HubContext } from '../../context';
-import type { Actor } from '../../contracts';
+import type { Actor, TaskHandOverFacts } from '../../contracts';
 import { taskKey } from '../../core/ids';
 import { toTask } from './mappers';
 import type { TaskRecord, TaskRepos } from './repo';
@@ -85,6 +85,18 @@ export class TaskViews {
 
   dependenciesDone(taskId: number): boolean {
     return this.dependencies(taskId).every((d) => d.done);
+  }
+
+  handOverFacts(record: TaskRecord): TaskHandOverFacts {
+    const { state, assignee, createdBy, trust } = record;
+    const workflow = this.workflowOf(record);
+    const mayAccept =
+      workflow !== undefined &&
+      assignee !== null &&
+      availableActions(workflow, state, this.rolesOfParticipant(assignee, record)).includes(
+        'accept',
+      );
+    return { assignee, createdBy, trust, mayAccept, terminal: this.isTerminal(record) };
   }
 
   task(record: TaskRecord): Task {

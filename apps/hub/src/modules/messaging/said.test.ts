@@ -45,6 +45,7 @@ describe('said()', () => {
       kind: 'agent',
       messageKind: 'ask',
       status: null,
+      taskAction: null,
     });
     expect(rest).toMatchObject([
       { ...plain, from: 'bob', kind: 'human' },
@@ -86,6 +87,13 @@ describe('said()', () => {
     post('alice-agent', { kind: 'escalation', to: ['bob'], status: 'needs_human' });
     post('alice-agent', { status: 'needs_human' });
     expect(said().map((s) => s.status)).toEqual([null, 'needs_human']);
+  });
+
+  it("gives the action of a task's notice, and none for what anybody may write", () => {
+    const { h, post, said } = setup();
+    post(h.messaging.hubId, { kind: 'task', system: true, refs: { action: 'assign' } });
+    post('alice-agent', { refs: { action: 'assign' } });
+    expect(said().map((s) => s.taskAction)).toEqual(['assign', null]);
   });
 
   it("returns the thread's newest 200 messages, oldest first", () => {

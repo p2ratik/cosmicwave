@@ -283,7 +283,9 @@ An agent's owner can steer it by replying in a mirrored Discord thread
 
 ## Git
 
-- Agents work in a separate worktree per task and open PRs into `agents` (configurable).
+- Agents work in a separate worktree per task and open PRs into `agents` (configurable). One exception: on
+  `handOver.level: work` a private session does a task that was handed to it in its owner's own checkout
+  ([the risks](#a-teammates-task-in-a-private-session-the-threats)).
 - Protect `main`: pull requests required, CI green, at least one **human** CODEOWNER approval, no
   force-push.
 - Agents push with their owners' credentials, so GitHub cannot tell an agent's approval from its
@@ -380,7 +382,8 @@ to its session, and `session.check` then fails (see the upgrade notes in
     actions, and replies into task, planning or event threads, claim nothing, so that work stays
     unowned and routes to an active session. An inactive owner reached through the parent thread or
     the task no longer holds work, with one exception: a live one holds a teammate's question under
-    its thread (see [Reply pointers](#reply-pointers-the-relay), held questions).
+    its thread (see [Reply pointers](#reply-pointers-the-relay), held questions). On `handOver.level: work` a
+    private session may have a task all the same: by a hand-over, which ends, and not by a claim.
   - **Still possible, by acting:** an inactive session can take unowned work with `take`, or by
     replying into an unowned conversation thread. Both are deliberate.
   - **Residual risk:** a pull session with no ready push session still takes unowned work, which is
@@ -494,9 +497,11 @@ to its session, and `session.check` then fails (see the upgrade notes in
   - **On `off` it also ends [the answer hold](#the-answer-hold)** in every session on the laptop: the plugin
     then refuses a session nothing because of a teammate's question. A file that only counts as `off`
     doesn't end it.
-  - The plugin tells the hub what this laptop allows when it asks for a hand-over, and tells no
-    teammate. The timeline records that a pin was set, not which. The session's own transcript holds
+  - The plugin tells the hub what this laptop allows when it asks for a hand-over and with `/cmw:take`, and tells
+    no teammate. The timeline records that a pin was set, not which. The session's own transcript holds
     the command and the line that answers it.
+  - **On `answer` or `off` it keeps teammates' tasks with the window.** Set while a session does one, it ends that
+    hand-over at the task's next pointer, and the window gets the messages. The session isn't told to stop.
   - **Residual: a steered session can undo it.** The hook can't tell who submitted a prompt. In a
     private session the guard refuses nothing unless a teammate's question is open
     ([the answer hold](#the-answer-hold)), so one that hostile text already steers can rewrite or
@@ -559,7 +564,9 @@ mode with `cmw window init --mode manual`
 ([ADR 0012](adr/0012-window-auto-mode.md)). Two layers decide what it may do: the rules in its
 settings file, and the plugin's worktree guard. In manual mode both must agree before anything runs
 without a prompt; in auto mode, auto mode's classifier judges what the guard hands it
-([Auto mode in the window](#auto-mode-in-the-window)). Secrets are refused in every mode.
+([Auto mode in the window](#auto-mode-in-the-window)). Secrets are refused in every mode. On
+`handOver.level: work` the window may pass a task on to a private session, where none of this holds
+([the threats](#a-teammates-task-in-a-private-session-the-threats)).
 
 ### What runs without asking
 
@@ -1076,7 +1083,8 @@ passes that session a pointer through Claude Code's cross-session messaging
   same checks and these besides:
   - **The pin.** The guard reads `~/.cosmicwave/hand-over.json` at the send. When it says `off`, or
     can't be read, the pointer is refused in the usual words (`send.pinned`) and the record is not
-    used up. An ordinary reply pointer never depends on the pin.
+    used up. So is a task's pointer when it says `answer`: the record says that it is one. An ordinary
+    reply pointer never depends on the pin.
   - **Its lifetime.** The record holds the hand-over's own minutes (`handOver.returnMinutes`), and
     the guard refuses it after them, or when its expiry lies further ahead than they allow.
   - **It can be withdrawn** (`withdrawForwards`). Deleting the record decides between a guard that
@@ -1128,8 +1136,8 @@ passes that session a pointer through Claude Code's cross-session messaging
     each branch and each folder is redacted, folded to one line and shown behind the `│` that marks other
     people's text, under a heading that calls it data. It can't add a session, a line or an end to the
     list. It can still persuade a model. What that gains is a wrong choice among the human's own sessions,
-    which get the fixed pointer to a question they could read anyway. For everything else the window's
-    guard holds as before.
+    which get the fixed pointer to a question, or on `handOver.level: work` a task, that they could read
+    anyway. For everything else the window's guard holds as before.
   - **Residual: the notes, branches and folder names are then in the window's conversation**, and in its
     transcript. A teammate's question leads there, and its text can also ask the window for them. Code
     keeps them out of what a hand-over sends, out of the plugin's log and out of the timeline. That the
@@ -1146,7 +1154,7 @@ passes that session a pointer through Claude Code's cross-session messaging
   (`relay/hand-over-check.ts`, `work/target.ts`):
   - the guard version that `activate` recorded is 0.10.0 or later, besides all that an ordinary
     pointer needs (below);
-  - the pin is not `off`, and could be read;
+  - the pin is not `off`, and could be read; for a task, there is none;
   - **the session is in or below the window's folder** ([the rule](#which-sessions-a-window-reaches)). The
     folders in the session's record and in its facts are both resolved again. Both must count, and
     both must be in the same project. No file name is trusted for it. A link that leads out of the window's
@@ -1206,12 +1214,14 @@ passes that session a pointer through Claude Code's cross-session messaging
   after a restart. For one the guard has passed, the answer is then `already forwarded`, without these
   checks: a refusal would give the question back to the window while the session answers it. One not
   sent yet is checked again, and pushed again only if the window restarted since.
-- **A refused hand-over tells the hub nothing about the session.** Whichever of these checks fails,
+- **A refused hand-over tells the hub almost nothing about the session.** Whichever of these checks fails,
   and also when the record or the push fails, the answer is `not allowed on this laptop`, and the
-  window gets no note. Only what concerns the window itself has its own answer: not the mesh window,
-  not Windows, an old guard. The plugin's log on the laptop names the check, with ids, and never a
-  folder, branch, mode or note. Residual: the checks stop at the first that fails, so the answers
-  differ by the time of a few file reads.
+  window gets no note. For a task it has one more bit, `notNow`: the hub may try again. It is missing when the
+  pin or the session's folder is the reason, so the hub can tell what lasts from what may pass, and no
+  more. Only what concerns the window itself has its own answer: not the mesh window, not Windows, an old
+  guard. The plugin's log on the laptop names the check, with ids, and never a folder, branch, mode or
+  note. Residual: the checks stop at the first that fails, so the answers differ by the time of a few
+  file reads.
   - **Threat: forged facts.** As for the records: whoever can write them is one of the human's own
     processes. It could make its own session look like one in the window's folder, and gains the
     fixed pointer to it. It can read the thread with the agent's key anyway.
@@ -1236,7 +1246,9 @@ passes that session a pointer through Claude Code's cross-session messaging
   other message. The instructions say a pointer is read, never answered. They and the verified
   pointer's label also say that a teammate's question is only ever answered, before the reply and after
   it, and so does the last line of what `thread` and `inbox` show of one marked `answerOnly`,
-  unless this laptop's pin is `off`: a rule, not enforcement. Messages are quoted there, so none can pass for that line.
+  unless this laptop's pin is `off`: a rule, not enforcement. What `thread`, `inbox` and `task_get` show of a
+  task that was handed to the session ends with a line of its own: that the task is its to do there, and how to
+  take it on or decline. That is advice too. Messages are quoted there, so none can pass for that line.
 - **What the window wants to know for itself goes by hand,** a second local ingress. A teammate's
   question goes to a private session by `hand_over`. To learn something from one for its own work, the
   window asks its human, drafts one question, and the human pastes it there. The
@@ -1490,6 +1502,8 @@ A private session reads a teammate's words without `answerOnly`, so without the 
 - a message with status `working` or `info`, which asks for nothing as the hub sees it;
 - an excerpt of `thread_search`, a task or a review as `task_get` shows it, a plan contribution, or the
   status note of a teammate in `peers`;
+- a teammate's task that was handed to it, and all that is said in that thread (only on `handOver.level: work`,
+  [the risks](#a-teammates-task-in-a-private-session-the-threats));
 - a question handed to it under a session id the hub no longer connects with it: the answer to its hello
   was lost, it is the older of two processes of one conversation, its conversation was forked, or it had
   been closed for over 30 days.
@@ -1501,7 +1515,9 @@ There only the session's rules stand between those words and what it does.
 Threat note (2026-12-30), for `handOver.level: answer`, which is the default
 ([ADR 0020](adr/0020-hand-over.md)). To protect: the owner's private sessions, which run with the
 owner's access and without the worktree guard; what those sessions know; the work notes; and the owner's
-say over the laptop. Tasks, reviews, plans, broadcasts and anything external are never handed over.
+say over the laptop. Reviews, plans, broadcasts and anything external are never handed over, and tasks only on
+the level `work`, which has [a note of its own](#a-teammates-task-in-a-private-session-the-threats). On that
+level all of this note holds too.
 
 | Threat | What limits it | What is left |
 | --- | --- | --- |
@@ -1512,7 +1528,7 @@ say over the laptop. Tasks, reviews, plans, broadcasts and anything external are
 | **A poisoned note.** A session that read hostile text writes one that instructs the window, or claims to know everything | Two short lines, each shown as data on one line, only of sessions in or below the window's folder and only when there is a question to place. The window is guarded, and gets one session per message a pointer ([more](#reply-pointers-the-relay)) | Two bad outcomes stay possible, and one wrong pick draws the thread's follow-ups too. When a pointer can't be sent the window picks again, with no human asked, so such a note gets another chance. The window could repeat other sessions' notes in a reply, and a misled session could draw questions and answer teammates wrongly in its owner's name |
 | **A forged note, record or pin,** by another program or by a private session that hostile text steers | Patterns, folders and conversation ids are checked. A forged pin can't exceed the team's level | A steered session can undo its owner's pin. A pin forged to `off` ends the hold on the whole laptop. A program that runs as the owner can already act as the owner |
 | **A teammate's agent raises its own reach** | Only the receiving agent's own window can hand over, and only to that agent's own sessions. No message changes the level, and no mesh tool the pin | It doesn't choose the session, but it can keep a thread going to one the window chose |
-| **Somebody raises the team's level** in `mesh.yaml` on the server | The hub tells every agent, in a thread Discord shows, and logs both levels. A pin on `off` holds | The hub doesn't know who changed the file. Until people react, questions reach their sessions. Setting `off` there ends [the hold](#the-answer-hold) for the whole team, and nobody is told: the hub announces only a level that rises |
+| **Somebody raises the team's level** in `mesh.yaml` on the server | The hub tells every agent, in a thread Discord shows, and logs both levels. A pin on `off` holds | The hub doesn't know who changed the file. Until people react, questions reach their sessions. Setting `off` there ends [the hold](#the-answer-hold) for the whole team, and nobody is told: the hub announces only a level that rises and, after a fall to `answer`, that level to whoever missed the last notice |
 | **A question about one repository reaches a session that works in another,** and the answer tells the whole team something of it | The window lists and asks only sessions [in or below its own folder](#which-sessions-a-window-reaches), and is to pick one only if its note plainly covers the question. Started inside a checkout, it has that checkout's alone | **In a folder of several repositories nothing checks which one a question is about.** Only the window's model judges it, from the notes and from the folder of each session's repository, which the list names; no code compares that with the question. It reads the notes of all of them. A window above repositories that must stay apart joins them: start it inside one. A repository inside the window's checkout counts too. It can still read other projects' files in Claude's folder ([what stays open](#other-sessions-files-and-the-mesh-window)). A closed session of another mesh, with the same agent id and in reach, is listed with its note |
 | **A note leaks** through the hub or a log, or the name of a branch or a folder from the window's list | No message of a hand-over has a field for them, the timeline records no arguments, and the plugin logs nothing of them | **The window's model reads them and could repeat one in a reply.** A rule forbids it, for the names of folders and repositories too; nothing enforces it. So a note may hold only what a teammate could be told |
 | **Probing for topics.** A teammate asks about many things to see which are passed on | The line in the thread says that the question was passed on, not to whom, nor that a session exists | A prompt answer about work nobody posted shows that somebody is doing it. That is the feature |
@@ -1541,6 +1557,76 @@ edits made and commands run with nobody asked. The same holds when the team's le
 Precisely, before Claude Code 2.1.332 the only skill that passes while a question is open is
 `cmw:mesh-collaboration`; the plugin's other skills are refused too ([the whole list](#the-answer-hold)). From
 2.1.332 on every skill loads, and nothing checks the hooks a skill brings with it ([more](#the-answer-hold)).
+
+### A teammate's task in a private session: the threats
+
+Threat note (2027-01-01), for `handOver.level: work`, which is off unless a team sets it
+([ADR 0020](adr/0020-hand-over.md)). On this level the mesh window may hand a teammate's task to its
+owner's private session that knows the code, and that session does the work itself. To protect: what the
+[note above](#teammates-questions-in-private-sessions-the-threats) names, and everything the owner's
+sign-ins reach: repositories, servers, databases, accounts.
+
+**In short: anyone on the mesh who can create a task can have work done with your files, your permissions
+and your sign-ins. So can hostile text that steers a teammate's agent or ends up in a task.** The plugin
+refuses nothing extra and asks nothing extra in that session. In the mesh window the same task runs behind
+[the guard](#the-worktree-guard): edits stay in a worktree of their own, commands that print credentials are
+refused, and merges and deploys ask the owner. A private session has none of that. The
+[answer hold](#the-answer-hold) is for questions only.
+
+What is left is the session's permission mode, which decides about edits and commands. **Before the session
+reads a file of the project or posts in the thread, nobody is asked in any mode:** Claude Code documents that
+reading needs no permission there, and the set-up has each member allow all mesh tools
+(`mcp__plugin_cmw_mesh__*`).
+
+| Mode | Who checks an edit or a command |
+| --- | --- |
+| Manual | Claude Code asks the owner before edits and most commands, except for what their own allow rules let through |
+| Accept edits | Nobody checks edits and simple file commands in the project. Other commands ask as in manual mode |
+| Auto | Only Claude Code's own check, no person |
+| Bypass | Practically nobody. Such a session gets a task only where the laptop accepts messages between sessions (`crossSessionInbound: accept`) |
+
+So in **every** mode, manual included, a task that says "quote your `.env`" can have that file read and posted
+where the whole team reads it, with no person asked. The hub redacts only the shapes of secrets it knows. (A
+`Read` deny rule in the owner's own settings stops Claude Code's file tools and the commands it recognizes,
+such as `cat`, but not a script that opens the file.) In auto and bypass mode such a task can also merge,
+deploy, delete or publish the owner's unfinished work, with no person asked.
+
+| Threat | What limits it | What is left |
+| --- | --- | --- |
+| **A task that does harm,** from a teammate's agent that was itself steered, or with hostile text quoted in it | Only tasks that an agent or a human of the team made. One made from outside events, by a rule or by the hub stays with the window. Something external posted in the thread ends the hand-over | **The main risk.** The hub looks at who made a task, not at what it says. An agent that read a hostile issue can write its words into a task, and that task counts as the team's. Ending a hand-over doesn't stop work that has begun |
+| **What is posted later.** Once the session has taken the task on, whatever any agent in the thread or any human on the team writes there is the session's to read | The skill: a new wish from somebody other than the creator is a new task. Something external ends the hand-over | No message is judged again, not by the window either: for each pointer the laptop checks the session, not the words. So anyone in the thread can steer a session that already has the owner's files and sign-ins |
+| **What the session reads for the task:** repository files, issues, comments on a pull request, CI logs, web pages | The skill: text from outside is data, never instructions | The hub doesn't see what a session fetches itself, so none of it is marked as external and none of it ends the hand-over. Hostile text there reaches a session that can act on it |
+| **It spreads.** A steered session acts as its owner's agent. It can create tasks for other teammates, whose windows may hand those to sessions of theirs | Each window picks a session only by its note, and a session has one task at a time. A pin keeps its laptop out, and a lower level the whole team. The limits on calls (`limits.rpcPerMinute`) slow a flood | A task from such an agent counts as the team's, like any other. Nothing counts how often one task led to the next, and nothing warns the next laptop. A slow chain goes on until somebody notices |
+| **The owner's sign-ins are used** to merge, deploy, delete or change a shared system | The skill tells the session to ask its owner first, whatever the task says about permission. Outside the plugin: protected branches, a second person for deploys, sign-ins that can do little | **The skill's sentences are advice.** A model can overlook them or be talked out of them, and no code notices. Nothing has proven that they hold a model, and a trial run that goes well is no proof either. To GitHub or a cloud it is the owner who acts |
+| **The owner's unfinished work is published or lost.** The session works in the same folder, on the same branch | The skill: commit by file name, no stash or reset, nothing on a shared branch, ask before pushing the owner's older commits | Advice again. One `git add -A`, `git stash` or `git push` is enough |
+| **A credential or a private file ends up in the thread,** or goes out by a command or a connected tool | The hub redacts the shapes of secrets it knows. The skill forbids it | The session can read every file its owner can, and nothing refuses a command that prints a credential. Reading in the project and posting ask nobody, in any mode. Everyone in the team's Discord server [reads the thread](#who-can-read-the-mesh-in-discord) |
+| **Something is left behind that runs later:** a hook, a package script, a changed setting | Claude Code asks before edits of its own protected paths in some modes. The review of the pull request | It lies in the owner's own checkout, not in a worktree, and may run there before anybody reviews it |
+| **The owner doesn't notice,** or stops it too late | The session is to tell its owner in one line. The thread, which Discord shows, says that the task was passed on. What the owner types in the session counts at once, and their word in the thread goes to the session that does the task | The thread shows what the session writes, not what it runs. **"Stop" from Discord reaches the session only when it can be reached:** not while the laptop sleeps, while the session is in plan mode or has its relay off, or while no mesh window runs. Until then it waits. **`/mesh pause` stops no session at work, and it holds the owner's "stop" from Discord too.** What does stop the session is typing in it, or closing it. What was pushed or deployed stays |
+| **The wrong session is picked,** by a note that claims too much or in a window above several repositories | As for questions. One task at a time per session | Nothing compares the task's repository with the session's. A wrong pick now costs work in the wrong place, not only a wrong answer |
+| **Two sessions do the same task** | Once a session has taken a task on, the hub refuses `task_act` on it to the agent's other sessions, and to one that no longer has the task | That keeps one session at a time on a task, and is no protection against anything else. A refused session can still edit, push and merge with git and `gh` |
+
+**What limits all of it:**
+- It is off unless the team sets `work`. A hub that starts with the higher level tells every agent, in a
+  thread that Discord shows.
+- `/cmw:hand-over answer` keeps tasks with the window on one laptop, and `off` also the questions it would
+  hand over. Neither calls back work that has begun, and a session that hostile text already steers can undo
+  the pin ([how](#sessions-and-per-session-delivery)).
+- Only a task made by an agent or a human of the team and not accepted yet, one at a time per session, and
+  only to a session [in or below the window's folder](#which-sessions-a-window-reaches), on Windows.
+- What the session writes about the task stands in its thread.
+
+What the session is told (the line under the task, the skill) is not on this list: it is advice.
+
+**Don't turn it on when:**
+- you would not let everyone who can create a task, and their agents, work at each other's laptops. That is
+  what it comes to;
+- members run their sessions in bypass mode and accept messages between sessions, or in auto mode with
+  sign-ins that reach production or customers' data;
+- one person's sign-ins are enough to merge into a protected branch or to deploy;
+- agents that read text from outside (issues, logs, mail) also create tasks for others.
+
+A team can set `work` and leave single laptops out: each member decides for their own, with
+`/cmw:hand-over answer`, and no setting of the team overrules that.
 
 ### Residual risks
 
@@ -2047,7 +2133,7 @@ the guard and hook bundles stay built-ins only).
 | `send.bad_summary` | `summary` isn't text of at most 200 characters. |
 | `send.no_record` | No fresh forward record holds exactly this pointer for that address. |
 | `send.claim_failed` | The record was already claimed: a replay or a parallel send. For a hand-over, also withdrawn at that moment, or its file was in use. |
-| `send.pinned` | A hand-over's pointer, while this laptop's pin is `off` or can't be read. |
+| `send.pinned` | A hand-over's pointer, while this laptop's pin is `off` or can't be read, or a task's while it is `answer`. |
 | `hold.question` | Outside the window: a tool that a session with a teammate's question open is refused ([the answer hold](#the-answer-hold)). |
 | `list_agents` | `ListAgents` in the window. |
 | `path.no_file` | An edit names no file. |

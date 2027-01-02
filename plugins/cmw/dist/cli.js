@@ -25798,7 +25798,7 @@ var sleep = (ms, signal) => new Promise((resolve3, reject) => {
 });
 
 // ../../packages/common/src/version.ts
-var VERSION = "0.10.0";
+var VERSION = "0.11.0";
 var DOTTED = /^\d+(\.\d+)*$/;
 function isAtLeast(version2, min) {
   if (!DOTTED.test(version2) || !DOTTED.test(min)) return false;
@@ -46092,6 +46092,10 @@ var TaskDetail = Task.extend({
   /** Actions the caller may take right now, according to the workflow. */
   availableActions: external_exports.array(external_exports.string())
 });
+var TaskDoneBy = external_exports.object({
+  /** The agent's own session that has the task. */
+  doneBy: SessionId.optional()
+});
 
 // ../../packages/protocol/src/events.ts
 var event = (type, data) => external_exports.object({ id: external_exports.string(), type: external_exports.literal(type), at: IsoDate, data });
@@ -46295,9 +46299,9 @@ var HAND_OVER_ENDINGS = [
   "external",
   /** A session took the thread with `take`. */
   "taken",
-  /** The window replied there itself. */
+  /** The window replied there itself, or another session accepted the task that was only offered. */
   "window",
-  /** The thread closed. */
+  /** The thread closed; for a task, it is finished or no longer this agent's. */
   "over",
   /** The team's level no longer allows it. */
   "level"
@@ -46582,7 +46586,7 @@ var enrollmentMethods = {
 };
 
 // ../../packages/common/src/hand-over.ts
-var HAND_OVER_LEVELS = ["off", "answer"];
+var HAND_OVER_LEVELS = ["off", "answer", "work"];
 
 // ../../packages/protocol/src/sessions.ts
 var SessionView = external_exports.object({
@@ -46613,7 +46617,11 @@ var SessionRelay = external_exports.object({
   from: ParticipantId,
   forSession: SessionId,
   /** Set (0.10.0 and later) when the thread was handed to `forSession`, for this long. */
-  handOver: external_exports.object({ returnMinutes: external_exports.number().int().positive() }).optional()
+  handOver: external_exports.object({
+    returnMinutes: external_exports.number().int().positive(),
+    /** The thread is a task's (0.11.0 and later), not a question's. */
+    task: external_exports.literal(true).optional()
+  }).optional()
 });
 var SessionInbound = external_exports.discriminatedUnion("type", [
   external_exports.object({
@@ -46636,7 +46644,9 @@ var SessionAck = external_exports.object({
    * On a `withdraw`: true once every pointer it names is dropped. False (a pointer's file was in
    * use) or absent is not done: the hub asks again and holds that thread's messages back.
    */
-  withdrawn: external_exports.boolean().optional()
+  withdrawn: external_exports.boolean().optional(),
+  /** On a relay (0.11.0 and later): the session can't be reached just now; the task stays its own. */
+  notNow: external_exports.literal(true).optional()
 });
 
 // ../../packages/protocol/src/rpc/hand-over.ts
@@ -46659,7 +46669,9 @@ var handOverMethods = {
         open: external_exports.boolean(),
         /** This message was handed over before; that hand-over is the answer. */
         repeated: external_exports.boolean()
-      }).nullable()
+      }).nullable(),
+      /** What the thread is; missing (before 0.11.0) means a question. */
+      kind: external_exports.enum(["question", "task"]).optional()
     })
   }),
   "session.hand_over_undo": defineMethod({
@@ -46746,7 +46758,9 @@ var messagingMethods = {
        * Somebody else's words wait in a thread that was handed to the calling session, or in a
        * teammate's question under a thread it owns: it answers there, and does nothing else for it.
        */
-      answerOnly: external_exports.literal(true).optional()
+      answerOnly: external_exports.literal(true).optional(),
+      /** The thread is a task's that was handed to the calling session. */
+      handedTask: external_exports.literal(true).optional()
     })
   }),
   "thread.list": defineMethod({
@@ -46819,7 +46833,9 @@ var messagingMethods = {
           /** True when every unread message in the thread is status for the caller. */
           fyi: external_exports.boolean().default(false),
           /** As in `thread.get`: this session only answers there. */
-          answerOnly: external_exports.literal(true).optional()
+          answerOnly: external_exports.literal(true).optional(),
+          /** As in `thread.get`: this task was handed to this session. */
+          handedTask: external_exports.literal(true).optional()
         })
       ),
       remainingThreads: external_exports.number().int().nonnegative(),
@@ -47054,7 +47070,12 @@ var sessionMethods = {
   "session.take": defineMethod({
     description: "Take over a thread or task from the session that owns it.",
     callers: ["agent"],
-    params: external_exports.object({ threadId: IdRef.optional(), taskId: IdRef.optional() }).refine((p) => p.threadId === void 0 !== (p.taskId === void 0), {
+    params: external_exports.object({
+      threadId: IdRef.optional(),
+      taskId: IdRef.optional(),
+      /** The most this laptop allows to be handed over, as in `session.hand_over`. */
+      atMost: external_exports.enum(HAND_OVER_LEVELS).optional()
+    }).refine((p) => p.threadId === void 0 !== (p.taskId === void 0), {
       message: "Pass exactly one of `threadId` and `taskId`."
     }),
     result: external_exports.object({ threadId: external_exports.string(), previousSession: external_exports.string().nullable() })
@@ -47104,7 +47125,11 @@ var taskMethods = {
     description: "Fetch a task with its history, reviews and the actions you can take.",
     callers: ANY_CALLER,
     params: external_exports.object({ taskId: IdRef }),
-    result: TaskDetail
+    result: TaskDetail.extend({
+      ...TaskDoneBy.shape,
+      /** As in `thread.get`: the task was handed to the calling session. */
+      handedTask: external_exports.literal(true).optional()
+    })
   }),
   "task.list": defineMethod({
     description: 'List tasks. `assignee: "me"` means the caller; `unassigned` lists the board.',
@@ -47117,7 +47142,7 @@ var taskMethods = {
       includeTerminal: external_exports.boolean().default(false),
       limit: external_exports.number().int().min(1).max(200).default(50)
     }),
-    result: external_exports.object({ tasks: external_exports.array(Task) })
+    result: external_exports.object({ tasks: external_exports.array(Task.extend(TaskDoneBy.shape)) })
   }),
   "task.act": defineMethod({
     description: "Apply a workflow action (accept, decline, start, block, unblock, submit, complete, handoff, claim, cancel\u2026). Valid actions depend on the workflow and current state.",
@@ -47357,7 +47382,7 @@ var HandOverConfig = external_exports.object({
   level: external_exports.enum(HAND_OVER_LEVELS, {
     error: ({ input: input2 }) => `this version has no such level: ${JSON.stringify(input2)} (the levels it knows: ${HAND_OVER_LEVELS.join(", ")})`
   }).default("answer"),
-  /** A question handed over and not answered goes back to the mesh window after this long. */
+  /** A question not answered, or a task not taken on, goes back to the mesh window after this long. */
   returnMinutes: external_exports.number().int().min(1).max(1440).default(30)
 });
 var ObservabilityConfig = external_exports.object({

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { meshWindowContext } from '../window/context';
 import { writeGuardStamp } from '../window/guard-stamp';
 import { windowRules } from '../window/rules';
+import { WINDOW_TASKS } from '../window/tasks';
 import { fakeHub, text } from './fake-hub';
 import { callTool } from './registry';
 
@@ -159,6 +160,17 @@ describe('activate and the mesh window', () => {
     const result = await callTool('activate', { code: 'c-1', description: 'mesh window' }, deps);
     expect(text(result)).toBe(
       `This session is active on the mesh as “mesh window”. It is your mesh window.\n\nTook over thr-1 from your earlier mesh window, which had gone away; read it with thread thr-1 to pick up where it left off.\n\n${windowRules(policy)}`,
+    );
+  });
+
+  // The instructions are fixed when the session starts; the hub may have been out of reach then.
+  it('on the hand-over level work it also hears what it may hand over and what to leave alone', async () => {
+    const { deps } = fakeHub(answers('mesh window'));
+    verified(deps);
+    deps.handsTasks = () => true;
+    const result = await callTool('activate', { code: 'c-1', description: 'mesh window' }, deps);
+    expect(text(result)).toBe(
+      `This session is active on the mesh as “mesh window”. It is your mesh window.\n\n${windowRules(policy)}\n\n${WINDOW_TASKS}`,
     );
   });
 

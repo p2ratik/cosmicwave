@@ -2,14 +2,19 @@
  * What the mesh window may hand to a private session of the same agent, what follows to that
  * session, and when a hand-over ends. Pure: no I/O, and the clock comes in.
  */
-import type { HandOverLevel } from '@cosmicwave/common/hand-over';
-import { HAND_OVER_MIN_VERSION, isAtLeast } from '@cosmicwave/common/version';
-import type { HandOverEnding, MeshMessage } from '@cosmicwave/protocol';
-import type { Said, ThreadRecord } from '../../contracts';
+import { allows, type HandOverLevel } from '@cosmicwave/common/hand-over';
+import {
+  HAND_OVER_MIN_VERSION,
+  isAtLeast,
+  TASK_HAND_OVER_MIN_VERSION,
+} from '@cosmicwave/common/version';
+import type { HandOverEnding, MeshMessage, ParticipantKind } from '@cosmicwave/protocol';
+import type { Said, TaskHandOverFacts, ThreadRecord } from '../../contracts';
 import { heldQuestion } from '../sessions/held-question';
 import { type RouteSession, ready } from '../sessions/routing';
-import { answeredTo, canPass, toPass } from './answers';
+import { answeredTo, assignment, canPass, toPass } from './answers';
 import type { HandOverRow } from './hand-overs.repo';
+import { pointedTo } from './task-messages';
 
 /** After this long without a word, the window decides anew who should answer. */
 export const QUIET_MS = 2 * 3_600_000;
@@ -40,6 +45,13 @@ function notAQuestion({ agentId, thread, opening }: QuestionFacts): string | nul
 /** A session a thread can go to: its human's own, open and reachable, and taking no team work. */
 const isPrivate = (s: RouteSession): boolean => !s.meshWindow && !s.active && s.liveness === 'live';
 
+export interface TaskToOffer extends TaskHandOverFacts {
+  /** Who made it; undefined once they left the team, and a service for a rule or the hub. */
+  maker: ParticipantKind | undefined;
+  /** The agent's sessions that have a task now. */
+  busy: readonly string[];
+}
+
 export interface HandOverFacts extends QuestionFacts {
   /** The session that calls. */
   callerId: string;
@@ -57,7 +69,17 @@ export interface HandOverFacts extends QuestionFacts {
   /** The thread as this agent sees it, and this agent's rows there; both oldest first. */
   said: readonly Said[];
   rows: readonly HandOverRow[];
+  /** The thread's task, when the team's level and the laptop allow tasks; `task-rules.ts`. */
+  task: TaskToOffer | null;
 }
+
+/** What the window hands over now: the task's newest assignment, or what waits for an answer. */
+export const newestOf = ({
+  task,
+  said,
+  rows,
+}: Pick<HandOverFacts, 'task' | 'said' | 'rows'>): Said | undefined =>
+  task ? assignment(said) : toPass(said, rows);
 
 /** The agent's active mesh window: no other session may call. */
 export const isWindow = (caller: RouteSession | undefined): caller is RouteSession =>
@@ -77,9 +99,13 @@ function turnedOff({ level, atMost }: HandOverFacts): string | null {
   return atMost === 'off' ? `Handing over is turned off on this laptop, so ${INSTEAD}` : null;
 }
 
-function notNow({ paused }: HandOverFacts, caller: RouteSession): string | null {
+export function notNow({ paused, task }: HandOverFacts, caller: RouteSession): string | null {
   if (!isAtLeast(caller.clientVersion, HAND_OVER_MIN_VERSION)) {
     return "This window's plugin is too old to hand over, so ask your human to update it and restart the window.";
+  }
+  // It would drop the mark of a task and tell the session that it got a question.
+  if (task && !isAtLeast(caller.clientVersion, TASK_HAND_OVER_MIN_VERSION)) {
+    return "This window's plugin is too old to hand a task over, so do it yourself as usual and ask your human to update the plugin and restart the window.";
   }
   return paused
     ? 'The mesh is paused, so nothing can be handed over until a human resumes it.'
@@ -100,7 +126,7 @@ export function refusedNow(facts: HandOverFacts): string | null {
  * that the push failed. Given again, by the hub or to a repeated call, an earlier one may be with the
  * session, and the hub never hears of a push that went.
  */
-const neverLeft = (row: HandOverRow): boolean =>
+export const neverLeft = (row: HandOverRow): boolean =>
   row.passed_by === 'window' && row.ended === 'refused' && row.resent === 0;
 
 /**
@@ -109,13 +135,33 @@ const neverLeft = (row: HandOverRow): boolean =>
  * whose pointer never left is over: `refusal` says so, and that another session may be chosen.
  */
 export function repeated(facts: HandOverFacts): HandOverRow | null {
-  const { sessions, callerId, targetId, said, rows } = facts;
+  const { sessions, callerId, targetId, rows } = facts;
   if (!isWindow(sessions.find((s) => s.id === callerId))) return null;
   const last = rows.findLast((r) => r.passed_by === 'window');
   if (!last || last.session_id !== targetId || neverLeft(last)) return null;
-  const newest = toPass(said, rows);
+  // On a level without tasks the window hears what it hears there for any task.
+  if (last.task_id !== null && !facts.task) return null;
+  const newest = newestOf(facts);
   return last.ended_at === null || !newest || newest.seq <= last.message_seq ? last : null;
 }
+
+/** Another open session of the agent holds the thread. */
+export const heldElsewhere = ({ holder }: HandOverFacts, caller: RouteSession): string | null =>
+  holder !== null && holder !== caller.id
+    ? 'Another open session of your human holds this thread, so leave the answer to that session, or ask your human if it is gone.'
+    : null;
+
+/** The sessions the window chose for this message before, and whether that was its one choice. */
+export function chosenBefore(rows: readonly HandOverRow[], message: Said) {
+  const tries = rows.filter((r) => r.passed_by === 'window' && r.message_seq === message.seq);
+  return { tries, used: !tries.every(neverLeft) };
+}
+
+/** A withdrawal names only the message, so it would drop the window's new pointer as well. */
+export const beingWithdrawn = (rows: readonly HandOverRow[], message: Said): string | null =>
+  rows.some((r) => r.withdraw === 1 && pointedTo(r) === message.seq)
+    ? 'The last hand-over of this message is still being taken back, so try again in a moment.'
+    : null;
 
 /**
  * Why the window may not hand this over, as the sentence its model reads; null when it may. What the
@@ -123,7 +169,7 @@ export function repeated(facts: HandOverFacts): HandOverRow | null {
  * A repeat of a call that already made a row is recognised by `repeated`, before this is asked.
  */
 export function refusal(facts: HandOverFacts): string | null {
-  const { sessions, holder, said, rows } = facts;
+  const { sessions, targetId, said, rows } = facts;
   const caller = sessions.find((s) => s.id === facts.callerId);
   if (!isWindow(caller)) return NOT_THE_WINDOW;
   const fixed = turnedOff(facts) ?? notAQuestion(facts);
@@ -131,35 +177,27 @@ export function refusal(facts: HandOverFacts): string | null {
   if (rows.some((r) => r.ended_at === null)) {
     return 'This thread is already handed over and still waits for its answer, so post nothing there.';
   }
-  if (holder !== null && holder !== caller.id) {
-    return 'Another open session of your human holds this thread, so leave the answer to that session, or ask your human if it is gone.';
-  }
+  const held = heldElsewhere(facts, caller);
+  if (held) return held;
   const newest = toPass(said, rows);
   if (!newest) {
     return 'The hub finds no message here that can still be handed over, so answer anything that is still open yourself or ask your human.';
   }
-  const tries = rows.filter((r) => r.passed_by === 'window' && r.message_seq === newest.seq);
-  if (!tries.every(neverLeft)) {
+  const { tries, used } = chosenBefore(rows, newest);
+  if (used) {
     return 'You already chose a session for this message once, so now answer it yourself or ask your human.';
   }
-  const now = notNow(facts, caller);
+  const now = notNow(facts, caller) ?? beingWithdrawn(rows, newest);
   if (now) return now;
-  // A withdrawal names only the message, so it would drop the window's new pointer as well.
-  if (rows.some((r) => r.withdraw === 1 && r.message_seq === newest.seq)) {
-    return 'The last hand-over of this message is still being taken back, so try again in a moment.';
-  }
-  return badTarget(facts, tries);
-}
-
-/** `tries`: the sessions the window chose for this message before. */
-function badTarget(
-  { sessions, targetId }: HandOverFacts,
-  tries: readonly HandOverRow[],
-): string | null {
-  if (targetId === null) return null;
   if (tries.some((r) => r.session_id === targetId)) {
     return `A pointer for this message could not be sent to that session, which is not tried again, so choose another from the list whose note plainly covers the question; without one, ${INSTEAD}`;
   }
+  return badTarget(facts);
+}
+
+/** Why the session that is named can be handed nothing. */
+export function badTarget({ sessions, targetId }: HandOverFacts): string | null {
+  if (targetId === null) return null;
   const target = sessions.find((s) => s.id === targetId);
   if (!target) {
     return 'No open session of your human has that id, so look at the list again and choose one from it.';
@@ -231,9 +269,20 @@ export interface EndFacts {
   level: HandOverLevel;
 }
 
-/** Whether the session it was handed to can no longer answer for the window. */
+/** Whether a pointer can reach the session it was handed to. */
+export const reachable = (row: HandOverRow, sessions: readonly RouteSession[]): boolean =>
+  sessions.some((s) => s.id === row.session_id && isPrivate(s));
+
+/** Whether the session can no longer answer for the window. A closed lid ends no work that was begun. */
 export const gone = (row: HandOverRow, sessions: readonly RouteSession[]): boolean =>
-  !sessions.some((s) => s.id === row.session_id && isPrivate(s));
+  !sessions.some(
+    (s) =>
+      s.id === row.session_id && isPrivate(row.taken_at === null ? s : { ...s, liveness: 'live' }),
+  );
+
+/** Whether the team's level no longer allows what the row handed over. */
+export const levelEnds = (row: HandOverRow, level: HandOverLevel): boolean =>
+  !allows(level, row.task_id === null ? 'question' : 'task');
 
 /**
  * How an open row ends when nobody wrote anything; null while it goes on. At exactly its due time it
@@ -242,7 +291,9 @@ export const gone = (row: HandOverRow, sessions: readonly RouteSession[]): boole
  */
 export function endOf(row: HandOverRow, facts: EndFacts): HandOverEnding | null {
   if (facts.thread.status === 'closed') return 'over';
-  if (facts.level === 'off') return 'level';
+  if (levelEnds(row, facts.level)) return 'level';
   if (gone(row, facts.sessions)) return 'gone';
+  // Work can take hours.
+  if (row.taken_at !== null) return null;
   return Date.parse(facts.now) >= Date.parse(row.due_at) ? 'returned' : null;
 }

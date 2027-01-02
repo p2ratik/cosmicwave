@@ -9,6 +9,7 @@ import {
   type SessionSummary,
   type Task,
   type TaskDetail,
+  type TaskDoneBy,
   type ThreadSummary,
 } from '@cosmicwave/protocol';
 import { decides, EXTERNAL_TAG, oneLine, quoteBody } from '../inbox/render';
@@ -139,18 +140,29 @@ const holder = (h: NonNullable<Found['threads'][number]['heldBy']>): string =>
     ? 'held by this session'
     : `held by your other session ${h.sessionId} (${h.private ? 'private' : 'active'}, ${h.liveness})`;
 
-export function formatTaskLine(t: Task): string {
+/** Which of this agent's own sessions does the task, where the hub names one. A restarted mesh window may
+ * read no more than this before it resumes what is in progress. */
+const doneBy = ({ doneBy: session }: TaskDoneBy, ownSession: string | null): string | null => {
+  if (!session) return null;
+  return session === ownSession
+    ? 'being done by this session'
+    : `being done by your session ${session}: not yours to resume, answer or finish`;
+};
+
+export function formatTaskLine(t: Task & TaskDoneBy, ownSession: string | null = null): string {
   const who = t.assignee ? `→ ${t.assignee}` : '→ unassigned';
   const repo = t.repo ? ` · repo ${ref(t.repo)}` : '';
   const branch = t.branch ? ` · branch ${ref(t.branch)}` : '';
-  return `- ${t.id} [${t.state}] ${titleOf(t)} ${who} · ${t.priority}${t.area ? ` · ${t.area}` : ''}${repo}${branch}${t.prUrl ? ` · ${t.prUrl}` : ''}`;
+  const by = doneBy(t, ownSession);
+  return `- ${t.id} [${t.state}] ${titleOf(t)} ${who} · ${t.priority}${t.area ? ` · ${t.area}` : ''}${repo}${branch}${t.prUrl ? ` · ${t.prUrl}` : ''}${by ? ` · ${by}` : ''}`;
 }
 
-export function formatTask(t: TaskDetail): string {
+export function formatTask(t: TaskDetail & TaskDoneBy, ownSession: string | null = null): string {
   const lines = [
     `${t.id} · ${titleOf(t)}`,
     `state: ${t.state}${t.terminal ? ' (final)' : ''} · workflow: ${t.workflow} · priority: ${t.priority}`,
     `assignee: ${t.assignee ?? 'none'} · creator: ${t.createdBy} · reviewers: ${t.reviewers.join(', ') || 'none'} (round ${t.reviewRound})`,
+    doneBy(t, ownSession),
     [
       t.repo && `repo: ${ref(t.repo)}`,
       t.area && `area: ${t.area}`,
